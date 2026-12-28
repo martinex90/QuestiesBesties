@@ -4552,9 +4552,9 @@ local function BuildMinimap()
     mm:SetSize(31, 31); mm:SetFrameStrata("MEDIUM"); mm:SetFrameLevel(8)
     mm:RegisterForClicks("LeftButtonUp", "RightButtonUp"); mm:RegisterForDrag("LeftButton")
 
-    -- The medallion is the whole button (its rim is the edge).
-    local icon = mm:CreateTexture(nil, "ARTWORK"); icon:SetAllPoints(); icon:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon")
-    local hl = mm:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon"); hl:SetBlendMode("ADD"); hl:SetAlpha(0.35)
+    -- The medallion brings its own rim, so it's as big as the ring around other addons' icons, not as the whole button.
+    local icon = mm:CreateTexture(nil, "ARTWORK"); icon:SetSize(26, 26); icon:SetPoint("CENTER"); icon:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon")
+    local hl = mm:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(icon); hl:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon"); hl:SetBlendMode("ADD"); hl:SetAlpha(0.35)
 
     -- Follows the minimap's edge: round, square (square map addons set GetMinimapShape) and the corner/side shapes.
     -- true = that quarter is round. Quarters: 1 bottom-right, 2 bottom-left, 3 top-right, 4 top-left.
@@ -4583,8 +4583,8 @@ local function BuildMinimap()
         if type(GetMinimapShape) == "function" then local ok, v = pcall(GetMinimapShape); if ok and type(v) == "string" then shape = v end end
 
         local quads = SHAPES[shape] or SHAPES.ROUND
-        local width = (Minimap:GetWidth() or 140) / 2 + 10
-        local height = (Minimap:GetHeight() or 140) / 2 + 10
+        local width = (Minimap:GetWidth() or 140) / 2 + 5
+        local height = (Minimap:GetHeight() or 140) / 2 + 5
 
         if quads[q] then x, y = x * width, y * height
         else
