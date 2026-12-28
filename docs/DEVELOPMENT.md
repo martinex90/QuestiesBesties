@@ -6,8 +6,8 @@ It grew out of [Sterling Quest Sync](https://github.com/SterlingAddons/SterlingQ
 
 - Code: `QuestiesBesties/` (load order is in `QuestiesBesties.toc`).
 - Icons: `python3 tools/icons.py` draws them all, and `docs/logo.png`.
-- Tests: `qa/`. Run `bash qa/all.sh` (Python 3 with `lupa` and `Pillow`). `qa/fixtures/sterling-6.29/` is an old Sterling Quest Sync, used to test that the two still sync.
-- Releases: zipped `QuestiesBesties/` folder plus `release.json` (for WowUp) on the GitHub releases page. `python3 qa/zipcheck.py <zip>` checks a zip holds no runnable files.
+- Tests: `qa/`. Run `python3 qa/run.py` (Python 3 with `lupa` and `Pillow`). `qa/fixtures/sterling-6.29/` is an old Sterling Quest Sync, used to test that the two still sync.
+- Releases: `python3 tools/release.py` makes the zip and `release.json` (for WowUp). The steps are in `CLAUDE.md`.
 
 ## What must stay the same as Sterling Quest Sync
 
@@ -18,6 +18,15 @@ The two sync with each other, so these keep Sterling's names: the message prefix
 - With both add-ons on, partners get everything twice. `S.SterlingToo` asks at login to turn Sterling's off.
 
 Gone since the split: sessions (recording, sending, following), the Flat look, the Companion app, the Leatrix Maps data, and every conversion of old saved data. The saved data is new: `QuestiesBestiesDB` per character, `QuestiesBestiesAccountDB` for the account.
+
+## How fast a change arrives
+
+Measured in the simulator, not in the game.
+
+- A quest picked up or handed in reaches the partner after about 4.6 seconds: half a second after the quest event, plus 4 seconds in which `S.ScheduleBroadcast` collects more changes. That's on purpose and fast enough.
+- When that one message is lost, the change arrives with the next one, or with the check every 5 minutes.
+- A partner who isn't in your guild, friends list or group, and has been quiet for 5 minutes, isn't sent anything: whispering someone who's offline puts an error in chat.
+- If changes ever arrive late or not at all, sending again when no `ACK` comes helps more than a shorter wait. That needs no new messages.
 
 ## Code style
 
@@ -33,7 +42,7 @@ All Lua in `QuestiesBesties/` and `qa/` follows one style:
 - Local names say what they hold (`partner`, `snap`, `step`, `row`), not `p`, `sn`, `st`, `r`. Short names stay for loop counters and the usual pairs (`i`, `k, v`, `x, y`, `dx, dy`, `ok`). Shared names never change: `S.*` functions, saved variables, message tags. `qa/scopes.py` finds every local and its uses, so a rename can't touch anything else, and `qa/bytecode.sh` proves the file still compiles to the same code.
 - A one-line comment above each function says what it's for.
 
-`python3 qa/style.py QuestiesBesties/*.lua` applies it (formatting only: whitespace and line breaks, never the order of anything). `qa/t_style.py` (part of `all.sh`) fails if a file isn't formatted. To prove a change is formatting only, compare what the file compiles to: `diff <(qa/bytecode.sh old/Core.lua) <(qa/bytecode.sh QuestiesBesties/Core.lua)` must print nothing (needs `luac5.1`; the listing leaves out line numbers and local names).
+`python3 qa/style.py QuestiesBesties/*.lua` applies it (formatting only: whitespace and line breaks, never the order of anything). `qa/t_style.py` fails if a file isn't formatted. To prove a change is formatting only, compare what the file compiles to: `diff <(qa/bytecode.sh old/Core.lua) <(qa/bytecode.sh QuestiesBesties/Core.lua)` must print nothing (needs `luac5.1`; the listing leaves out line numbers and local names).
 
 ## Versions
 
@@ -81,7 +90,7 @@ All Lua in `QuestiesBesties/` and `qa/` follows one style:
 
 - A stub WoW API (frames, textures, timers, events) loaded into lupa, then the addon files run against it. It catches load errors, nil calls, wrong argument shapes and logic bugs.
 - Two lupa runtimes wired together simulate two players syncing, including reloads and dropped messages.
-- **The suite lives in `qa/`** (geometry stub, multi-player simulator, layout audit; `all.sh` runs it all). Run the layout audit after any UI change: it catches overlaps, text under buttons and things off the edge without a screenshot.
+- **The suite lives in `qa/`** (geometry stub, multi-player simulator, layout audit; `run.py` runs it all, several parts side by side). Run the layout audit after any UI change: it catches overlaps, text under buttons and things off the edge without a screenshot.
 - Older scenario files in `qa/old-scenarios/`: smoke.lua (every button, hover, wheel, log style, preset and slash command), rebuild.lua (Reset all settings builds the windows again), appear.lua (colour picker and Custom look), place.lua (side window placement), cu.lua / cupath.lua (catch-up), npc.lua (tooltips), sect.lua, me.lua / me2.lua (self detection), stranger.lua.
 - It does not catch: missing textures, layering, exact font widths. Those need a look in game. (Layout overlap is now measured, with estimated text widths.)
 
@@ -214,7 +223,7 @@ Syncs quest logs between any number of partners, compares them, plans what to ca
     - Title bar: title left; version, Help and Options right-aligned; a long title is cut short.
     - Options: every control and label starts 4 in; section titles sit 8 inside their bar.
     - With more than 6 partners the "N more" line sits under the list (it used to land on + Add). The Everyone window widens and narrows its columns up to 10 partners.
-  - **Test harness (in `qa/`):** `wow.lua` is a stub with real geometry (anchors, scale, visibility, scroll children); `sim.py` loads the addon from its toc with the real libraries and wires any number of players together; `audit.lua` reports overlaps, things outside the window, text cut off, tight buttons and ambiguous anchors; `render.py` draws rough previews. `all.sh` runs everything: sync, offline, packing, ten partners, guide, smoke, 6.29 interop, layout at normal and 25% wider fonts in both looks, the 19 older scenario files, and a lint.
+  - **Test harness (in `qa/`):** `wow.lua` is a stub with real geometry (anchors, scale, visibility, scroll children); `sim.py` loads the addon from its toc with the real libraries and wires any number of players together; `audit.lua` reports overlaps, things outside the window, text cut off, tight buttons and ambiguous anchors; `render.py` draws rough previews (`python3 qa/shots.py`). `run.py` runs everything: sync, offline, packing, ten partners, guide, smoke, 6.29 interop, layout at normal and 25% wider fonts in both looks, the 19 older scenario files, and a lint.
 - **0.2.31 (Nov 14, released): stops the repeated full syncs.** the author's Sync tab showed 8 full copies out in one session; a simulated idle hour gave 15 full copies and 367 messages (now 1 and 66). `qa/t_resync.py` covers it.
   - Cause 1: `FRIENDLIST_UPDATE` / `GUILD_ROSTER_UPDATE` with the list momentarily empty counted as "went offline", which called `S.ResetSync` and cleared `pinged`, so the next contact sent the whole log again. Now the sync state is kept (the receiver's SINCE sorts out anything missed) and a partner only counts as "came online" after 3 minutes of looking offline (`S.offSince`).
   - Cause 2: at login both sides sent REQ at once and each answered every REQ with a full copy. Now a REQ is not answered with a second full copy while one sent under 20 seconds ago is still unconfirmed (`st.fullAt`, `st.acked`). A REQ after the confirmation is deliberate and gets a fresh copy.

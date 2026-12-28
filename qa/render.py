@@ -7,8 +7,14 @@ def font(name):
     if "Large" in name or "Title" in name: size = 15
     elif name in ("GameFontNormal", "GameFontHighlight", "QuestiesBestiesFont", "QuestFont"): size = 12
     key = size
-    if key not in FONTS: FONTS[key] = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf", int(size * K * 0.92))
+    if key not in FONTS: FONTS[key] = load(int(size * K * 0.92))
     return FONTS[key], size
+# DejaVu on Linux, Arial on Windows, else the one Pillow brings along
+def load(size):
+    for name in ("/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf", "DejaVuSansCondensed.ttf", "DejaVuSans.ttf", "arial.ttf"):
+        try: return ImageFont.truetype(name, size)
+        except OSError: pass
+    return ImageFont.load_default(size)
 def col(s, default=(40, 40, 40, 255)):
     if not s: return None
     p = [float(x) for x in s.split(",")]
