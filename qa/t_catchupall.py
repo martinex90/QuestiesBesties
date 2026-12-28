@@ -7,7 +7,7 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 HERE, THERE, FAR = 500, 600, 33
 MAPS = { HERE: 1500, THERE: 1600, FAR: 1434 }
 BRAN = "Brannoc Ashvale"
@@ -64,8 +64,8 @@ DB.IsDoable = open
 DB.IsDoableVerbose = function(id, a) if open(id) then return "Available", true, 0 end return "Unavailable: Incomplete pre-quest", true, 7 end
 DB.GetQuest = function(id) local q = QUESTIE_Q[id]; return q and { ObjectiveData = q.mob and { { Type = "monster", Id = q.mob } } or q.objective and { { Type = "event", Text = "Do it", Coordinates = { [q.objective] = { { 50, 50 } } } } } or {} } or nil end
 S.ReadCompleted = function() local t = {}; for k in pairs(DONE) do t[k] = true end return t end
-SterlingQuestDB.partners = { { name = "%s", on = true, k1 = "aa", k2 = "bb", class = "WARRIOR" } }
-SterlingQuestDB.opts.catchupOrder = "%s"
+QuestiesBestiesDB.partners = { { name = "%s", on = true, k1 = "aa", k2 = "bb", class = "WARRIOR" } }
+QuestiesBestiesDB.opts.catchupOrder = "%s"
 ''' % (MAPS[at], BRAN, order))
         for q in done: self.do('DONE[%d] = true' % q)
         rank = ", ".join("[%d] = %d" % (q, i + 1) for i, q in enumerate(bran))
@@ -75,7 +75,7 @@ SterlingQuestDB.opts.catchupOrder = "%s"
 
     # one more partner: the quests they finished, and the ones in their log
     def partner(self, name, quests, cls="MAGE", held=()):
-        self.do('table.insert(SterlingQuestDB.partners, { name = "%s", on = true, k1 = "aa", k2 = "bb", class = "%s" }); S.snaps["%s"] = { log = { %s }, completed = { %s }, seq = 5, at = time() - 50, level = 39, source = "live", name = "%s" }; S.Refresh()'
+        self.do('table.insert(QuestiesBestiesDB.partners, { name = "%s", on = true, k1 = "aa", k2 = "bb", class = "%s" }); S.snaps["%s"] = { log = { %s }, completed = { %s }, seq = 5, at = time() - 50, level = 39, source = "live", name = "%s" }; S.Refresh()'
                 % (name, cls, name, ", ".join('[%d] = { title = "%s" }' % (q, self.quests[q]["name"]) for q in held), ", ".join("[%d] = true" % q for q in quests), name))
     def do(self, code): return self.P.L.eval("function(S) " + code + " end")(self.P.S)
     def wait(self, frames=400): 
@@ -132,7 +132,7 @@ check("no pick-up comes too early", g.early()[0] == [], g.steps())
 c = " ".join(g.chat())
 check("chat says how long and where it starts", "13 steps, 4 stops, shortest route, starting in Riverglades" in c, c)
 check("and how many quests stay out", "1 quest stays out" in c, c)
-check("it's saved as the path you're on", g.do('return SterlingQuestDB.catchup.zone') == "all" and "in all zones" in g.do('return S.catchupLabel'))
+check("it's saved as the path you're on", g.do('return QuestiesBestiesDB.catchup.zone') == "all" and "in all zones" in g.do('return S.catchupLabel'))
 check("no errors", g.P.errors() == 0)
 
 # ---- at each new zone the rest is worked out again
@@ -161,13 +161,13 @@ check("Questie not there for a moment: the rest of the path stays", g.steps() ==
 g = Game({ 60: dict(name="Not This One"), 61: dict(name="Its Follow-up", zone=THERE, giver=12, single=[60]), 62: dict(name="Plain", zone=THERE, giver=12), 63: dict(name="Far One", zone=FAR, giver=13) }, [60, 61, 62, 63])
 g.start()
 check("the follow-up is in at first", 61 in [q for _, q in g.steps()])
-while g.now()[1] == 60: g.do('SterlingQuestDB.manual[S.CurrentIndex()] = true; S.Recalc(false)'); g.wait()
+while g.now()[1] == 60: g.do('QuestiesBestiesDB.manual[S.CurrentIndex()] = true; S.Recalc(false)'); g.wait()
 check("a quest you checked off by hand doesn't come back in the next zone", 60 not in [q for _, q in g.left()], g.left())
 check("nor does what it opens", 61 not in [q for _, q in g.left()], g.left())
 check("the rest does", [q for k, q in g.left() if k == "turnin"] == [62, 63], g.left())
-check("your check-offs are kept", g.do('return SterlingQuestDB.manual[1]') == True)
+check("your check-offs are kept", g.do('return QuestiesBestiesDB.manual[1]') == True)
 before = g.steps()
-g.do('SterlingQuestDB.manual[1] = nil; S.Recalc(false)'); g.wait()
+g.do('QuestiesBestiesDB.manual[1] = nil; S.Recalc(false)'); g.wait()
 check("going back to an earlier step leaves the path alone", g.steps() == before and g.now() == ("pickup", 60), g.now())
 g.start(); check("Restart brings it all back", { 60, 61, 62, 63 } == { q for _, q in g.steps() }, g.steps())
 
@@ -237,11 +237,11 @@ check("nothing to do: chat says why and there's no path", "Nothing you can catch
 g = Game(Q, bran); g.start(wait=False); g.wait(2); g.do('S.StopFollowing()'); g.wait()
 check("stopped while it was being worked out: no path turns up", g.steps() == [] and g.do('return S.CatchupBusy()') is None)
 g = Game(Q, bran); g.start(wait=False); g.wait(2); g.start(zone=FAR); check("another zone picked meanwhile wins", { q for _, q in g.steps() } == { 55 }, g.steps())
-g = Game(Q, bran); g.do('SterlingQuestDB.catchup = { who = "%s", zone = "all", name = "all zones" }; S.CatchupRestore()' % BRAN); g.wait()
+g = Game(Q, bran); g.do('QuestiesBestiesDB.catchup = { who = "%s", zone = "all", name = "all zones" }; S.CatchupRestore()' % BRAN); g.wait()
 check("the path is back after a /reload, without a word in chat", len(g.legs()) == 4 and g.chat() == [], g.legs())
 g = Game({ 60: dict(name="Not This One"), 62: dict(name="Plain", zone=THERE, giver=12) }, [60, 62]); g.start()
-g.do('SterlingQuestDB.manual[1] = true; S.Recalc(false)'); before = g.steps(); g.P.fire("PLAYER_ENTERING_WORLD", False, False); g.wait()
-check("a loading screen (a boat, a portal) leaves the path and its check-offs alone", g.steps() == before and g.do('return SterlingQuestDB.manual[1]') == True and g.now() == ("do", 60), g.now())
+g.do('QuestiesBestiesDB.manual[1] = true; S.Recalc(false)'); before = g.steps(); g.P.fire("PLAYER_ENTERING_WORLD", False, False); g.wait()
+check("a loading screen (a boat, a portal) leaves the path and its check-offs alone", g.steps() == before and g.do('return QuestiesBestiesDB.manual[1]') == True and g.now() == ("do", 60), g.now())
 g = Game(Q, bran); g.start(wait=False); g.wait(4); g.do('S.snaps["%s"].seq = 4; S.snaps["%s"].completed[99] = true' % (BRAN, BRAN)); g.wait()
 check("his quests changed meanwhile: they count", 99 in [q for _, q in g.steps()] and 56 in [q for _, q in g.steps()], g.steps())
 
@@ -278,9 +278,9 @@ check("in a fight the route waits", not any(l.startswith("go") for l in g.spf())
 g.P.lua("INFIGHT = false"); g.P.fire("PLAYER_REGEN_ENABLED"); check("and starts after it", any(l.startswith("go") for l in g.spf()))
 g = Game(T, [54, 55, 62], spf=True); g.P.lua("SPF.active = true"); g.start(); g.spf(); g.turnin(54)
 check("a route of your own is left alone", not any(l.startswith("go") or l == "cancel" for l in g.spf()))
-g = Game(T, [54, 55, 62], spf=True); g.do('SterlingQuestDB.opts.catchupTrips = false'); g.start(); g.spf(); g.turnin(54)
+g = Game(T, [54, 55, 62], spf=True); g.do('QuestiesBestiesDB.opts.catchupTrips = false'); g.start(); g.spf(); g.turnin(54)
 check("switched off in Options: no route", not any(l.startswith("go") for l in g.spf()))
-g = Game(T, [54, 55, 62], spf=True); g.do('SterlingQuestDB.path = false'); g.start(); g.spf(); g.turnin(54)
+g = Game(T, [54, 55, 62], spf=True); g.do('QuestiesBestiesDB.path = false'); g.start(); g.spf(); g.turnin(54)
 check("no route when Auto arrow is off", not any(l.startswith("go") for l in g.spf()))
 g = Game(T, [54, 55, 62], spf=True); g.P.lua('SPF.why = "loading"'); g.start(); check("still loading: asked once, then our own guess", g.spf() == ["estimate 1600"] and len(g.legs()) == 3, g.legs())
 g = Game(T, [54, 55, 62], spf=True); g.start(zone=FAR); check("a path for one zone gets the way there too", "go 1434 0.27 0.77" in g.spf())
@@ -305,8 +305,8 @@ click = lambda text: g.do('for _, r in ipairs(S.UI_Page("catchup").planRows) do 
 click("Riverpaw Hollow"); p = plan(); check("a click on a stop shows its quests", len(p) == 9 and "Chain One" in p[4][0] and p[4][1] == "turn in" and "Chain Two" in p[5][0], p)
 click("1.  "); click("Riverpaw Hollow"); check("another click hides them", len(plan()) == 4, plan())
 click("Stranglethorn Vale"); check("the last one too", len(plan()) == 5 and "Loner Far" in plan()[4][0], plan())
-click("Loner Far"); check("a click on a quest under a stop opens its details", g.do('return SterlingQuestDetails ~= nil and SterlingQuestDetails:IsShown() and SterlingQuestDetails.qid') == 55)
-g.do('SterlingQuestDetails:Hide()')
+click("Loner Far"); check("a click on a quest under a stop opens its details", g.do('return QuestiesBestiesDetails ~= nil and QuestiesBestiesDetails:IsShown() and QuestiesBestiesDetails.qid') == 55)
+g.do('QuestiesBestiesDetails:Hide()')
 check("the line above says what's in it", "6 quests to go" in g.do('return S.UI_Page("catchup").summary:GetText()') and "The path has 4 stops:" in g.do('return S.UI_Page("catchup").summary:GetText()'), g.do('return S.UI_Page("catchup").summary:GetText()'))
 check("looking at it starts nothing", g.steps() == [] and g.do('return S.catchupLabel') is None)
 check("Show on map is for one zone", not g.do('return S.UI_Page("catchup").map:IsEnabled()'))
@@ -326,14 +326,14 @@ zones = lambda who: { str(z.name): sorted(z.quests.values()) for z in g.do('retu
 check("one name for both, the same whoever is ticked first", both == BRAN + "+" + YSO == g.do('return S.CatchupJoin({ "%s", "%s" })' % (BRAN, YSO)), both)
 check("their quests in one list, each of them once", zones(both) == { "Riverglades": [100, 101, 102], "Riverpaw Hollow": [103] }, zones(both))
 check("a partner alone keeps their own", zones(BRAN) == { "Riverglades": [100, 101] } and zones(YSO) == { "Riverglades": [100, 102], "Riverpaw Hollow": [103] })
-g.do('SterlingQuestDB.opts.catchupLog = true'); check("what one of them only holds comes along when you ask for that", 104 in zones(both)["Riverglades"]); g.do('SterlingQuestDB.opts.catchupLog = nil')
+g.do('QuestiesBestiesDB.opts.catchupLog = true'); check("what one of them only holds comes along when you ask for that", 104 in zones(both)["Riverglades"]); g.do('QuestiesBestiesDB.opts.catchupLog = nil')
 who = lambda q: [(str(d.name), str(d.how)) for d in g.do('return S.CatchupDoers("%s", %d)' % (both, q)).values()]
 check("who did it", who(100) == [(BRAN, "done"), (YSO, "done")] and who(102) == [(YSO, "done")] and who(104) == [(YSO, "log")])
 g.start(who=both); c = " ".join(g.chat())
 check("one path for all of them", { q for _, q in g.steps() } == { 100, 101, 102, 103 } and "in all zones" in g.do('return S.catchupLabel') and "2 partners" in g.do('return S.catchupLabel'), g.steps())
 check("in the shortest order, also when one partner's order is chosen", "shortest route" in c and "send the order" not in c and g.do('return S.CatchupOrder("%s")' % both) == "route" and g.do('return S.CatchupOrder("%s")' % BRAN) == "theirs", c)
 g.do('S.snaps["%s"].completed[104] = true; S.snaps["%s"].seq = 6' % (YSO, YSO)); check("a quest one of them hands in shows up", 104 in zones(both)["Riverglades"])
-g.do('S.catchupLabel = nil; S.CatchupRestore()'); g.wait(); check("the path is there again after a /reload", g.do('return SterlingQuestDB.catchup.who') == both and len(g.legs()) == 2, g.legs())
+g.do('S.catchupLabel = nil; S.CatchupRestore()'); g.wait(); check("the path is there again after a /reload", g.do('return QuestiesBestiesDB.catchup.who') == both and len(g.legs()) == 2, g.legs())
 g.do('S.CatchupStart("%s", 500)' % both); check("one zone works too", { q for _, q in g.steps() } == { 100, 101, 102, 104 } and "2 partners in Riverglades" in g.do('return S.catchupLabel'), g.steps())
 g.do('S.RemovePartner = S.RemovePartner; S.snaps["%s"] = nil' % YSO); check("one of them removed: the other one's quests", zones(both) == zones(BRAN) and g.do('return S.CatchupLabel("%s")' % both) == g.do('return S.PartnerLabel("%s")' % BRAN), zones(both))
 check("no errors with several partners", g.P.errors() == 0)
@@ -342,8 +342,8 @@ check("no errors with several partners", g.P.errors() == 0)
 g = Game(P, [100, 101], order="theirs"); g.partner(YSO, [100, 102, 103], held=[104]); g.partner(BREG, [100, 103], cls="WARRIOR")
 g.P.lua('RAID_CLASS_COLORS = { WARRIOR = { r = .78, g = .61, b = .43 }, MAGE = { r = .25, g = .78, b = .92 } }; C_ClassColor = false')
 g.do('S.UI_Toggle(true); S.UI_Tab("catchup"); S.UI_Update()'); g.wait()
-menu = lambda: [(str(r.text.GetText(r.text)), bool(r.box.IsShown(r.box)), bool(r.check.IsShown(r.check))) for r in g.do('return SterlingQuestMenu1.rows').values() if r.IsShown(r)] if g.do('return SterlingQuestMenu1 ~= nil and SterlingQuestMenu1:IsShown()') else None
-tick = lambda name: (g.do('for _, r in ipairs(SterlingQuestMenu1.rows) do if r:IsShown() and r.text:GetText():find("%s", 1, true) then r:GetScript("OnClick")(r) return end end' % name), g.wait())
+menu = lambda: [(str(r.text.GetText(r.text)), bool(r.box.IsShown(r.box)), bool(r.check.IsShown(r.check))) for r in g.do('return QuestiesBestiesMenu1.rows').values() if r.IsShown(r)] if g.do('return QuestiesBestiesMenu1 ~= nil and QuestiesBestiesMenu1:IsShown()') else None
+tick = lambda name: (g.do('for _, r in ipairs(QuestiesBestiesMenu1.rows) do if r:IsShown() and r.text:GetText():find("%s", 1, true) then r:GetScript("OnClick")(r) return end end' % name), g.wait())
 press = lambda what: g.do('local b = S.UI_Page("catchup").%s; b:GetScript("OnClick")(b)' % what)
 by = lambda: { str(r.it.name): [str(m.GetText(m) or "") for m in r.by.values()] for r in g.do('return S.UI_Page("catchup").planRows').values() if r.IsShown(r) and r.it and r.by }
 hdr = lambda: bool(g.do('return S.UI_Page("catchup").hdrWho:IsShown()'))
@@ -367,7 +367,7 @@ tick("Bran"); g.do('S.catchupWho = nil; S.UI_Update()'); check("the ticks are ke
 g.do('local page = S.UI_Page("catchup"); page.zoneRows[1]:GetScript("OnClick")(page.zoneRows[1])'); g.wait(); p = plan()
 check("All zones: one path, with who did what under each stop", len(g.do('return S.CatchupOverview("%s").legs' % both)) == 2 and clean(by()["Both Did"][:2]) == ["B", "Y"], p)
 tick("Bregan"); check("another tick works it out again", "3 partners" == g.do('return S.UI_Page("catchup").who.text:GetText()') and len(plan()) > 0, plan())
-press("start"); g.wait(); check("Start path follows them all", g.do('return SterlingQuestDB.catchup.who').count("+") == 2 and { q for _, q in g.steps() } == { 100, 101, 102, 103 }, g.steps())
+press("start"); g.wait(); check("Start path follows them all", g.do('return QuestiesBestiesDB.catchup.who').count("+") == 2 and { q for _, q in g.steps() } == { 100, 101, 102, 103 }, g.steps())
 g.do('S.UI_Tab("catchup"); S.UI_Update()'); check("and the button says Restart", g.do('return S.UI_Page("catchup").start:GetText()') == "Restart")
 for i in range(3): g.partner("Extra%s Person" % "abc"[i], [100, 101] if i else [101])
 for i in range(3): press("who"); tick("Extra" + "abc"[i])

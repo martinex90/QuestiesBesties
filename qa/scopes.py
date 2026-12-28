@@ -1,6 +1,6 @@
 """Finds every local variable in a Lua file and every place it is used, so locals can be renamed safely.
 
-    python3 qa/scopes.py Sterling/Core.lua          lists the locals (line, name, uses)
+    python3 qa/scopes.py QuestiesBesties/Core.lua          lists the locals (line, name, uses)
 
 Used for the readability pass: a rename touches only the declaration and the uses this finds, and
 qa/bytecode.sh then proves the file still compiles to the same code.

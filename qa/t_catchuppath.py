@@ -8,7 +8,7 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 HERE, THERE, FAR = 500, 600, 33
 BRAN = "Brannoc Ashvale"
 
@@ -40,8 +40,8 @@ DB.IsDoable = open
 DB.IsDoableVerbose = function(id, a) if open(id) then return "Available", true, 0 end return "Unavailable: Incomplete pre-quest", true, 7 end
 DB.GetQuest = function(id) local q = QUESTIE_Q[id]; return q and { ObjectiveData = q.objective and { { Type = "event", Text = "Do it", Coordinates = { [500] = { { 50, 50 } } } } } or {} } or nil end
 S.ReadCompleted = function() local t = {}; for k in pairs(DONE) do t[k] = true end return t end
-SterlingQuestDB.partners = { { name = "%s", on = true, k1 = "aa", k2 = "bb", class = "WARRIOR" } }
-SterlingQuestDB.opts.catchupOrder = "%s"
+QuestiesBestiesDB.partners = { { name = "%s", on = true, k1 = "aa", k2 = "bb", class = "WARRIOR" } }
+QuestiesBestiesDB.opts.catchupOrder = "%s"
 ''' % (BRAN, order))
         for q in done: self.do('DONE[%d] = true' % q)
         rank = ", ".join("[%d] = %d" % (q, i + 1) for i, q in enumerate(bran))

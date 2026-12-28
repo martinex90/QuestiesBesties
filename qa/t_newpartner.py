@@ -5,18 +5,18 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 random.seed(3)
 R = sim.Player("Kaelith Emberfall", [(5000 + k, "Q%d" % k) for k in range(20)], random.sample(range(1, 3000), 450), account=ACC, level=38)
 D = sim.Player("Tovak Stoneroot", [(6000 + k, "D%d" % k) for k in range(18)], random.sample(range(1, 3000), 420), account=ACC, level=39)
 sim.pump(40)
 # Tovak types Kaelith's name in the Add window: adds him and invites
-D.lua('SlashCmdList.STERLINGQUEST("partner Kaelith Emberfall"); STQ_S = ...') if False else None
-D.L.eval('function(S) SlashCmdList.STERLINGQUEST("partner Kaelith Emberfall"); S.Invite("Kaelith Emberfall") end')(D.S)
+D.lua('SlashCmdList.QUESTIESBESTIES("partner Kaelith Emberfall"); STQ_S = ...') if False else None
+D.L.eval('function(S) SlashCmdList.QUESTIESBESTIES("partner Kaelith Emberfall"); S.Invite("Kaelith Emberfall") end')(D.S)
 sim.pump(3)
-shown = R.ev('SterlingQuestInvite ~= nil and SterlingQuestInvite:IsShown()')
+shown = R.ev('QuestiesBestiesInvite ~= nil and QuestiesBestiesInvite:IsShown()')
 check("Kaelith gets the invite prompt", shown)
-if shown: R.lua('SterlingQuestInvite.yes:Click()')
+if shown: R.lua('QuestiesBestiesInvite.yes:Click()')
 def live(P, who): return P.L.eval('function(S) local s = S.snaps["%s"]; return s ~= nil and s.source == "live" end' % who)(P.S)
 t = 0
 while t < 180 and not (live(R, "Tovak Stoneroot") and live(D, "Kaelith Emberfall")): sim.pump(1); t += 1
@@ -35,17 +35,17 @@ D2 = sim.Player("Tovak Stoneroot", [(6000 + k, "D%d" % k) for k in range(18)], r
 sim.pump(40)
 D2.L.eval('function(S) S.Invite("Kaelith Emberfall") end')(D2.S)
 sim.pump(480)
-inv = D2.ev('SterlingQuestDB.invites and SterlingQuestDB.invites["Kaelith Emberfall"] ~= nil')
+inv = D2.ev('QuestiesBestiesDB.invites and QuestiesBestiesDB.invites["Kaelith Emberfall"] ~= nil')
 check("Tovak's invite is kept in saved data", inv)
-check("Kaelith's prompt is still up 8 minutes later", R2.ev('SterlingQuestInvite ~= nil and SterlingQuestInvite:IsShown()'))
-R2.lua('SterlingQuestInvite.yes:Click()')
+check("Kaelith's prompt is still up 8 minutes later", R2.ev('QuestiesBestiesInvite ~= nil and QuestiesBestiesInvite:IsShown()'))
+R2.lua('QuestiesBestiesInvite.yes:Click()')
 t = 0
 while t < 180 and not (live(R2, "Tovak Stoneroot") and live(D2, "Kaelith Emberfall")): sim.pump(1); t += 1
 rc = [clean(c) for c in R2.chat()]; dc = [clean(c) for c in D2.chat()]
 check("a late accept still pairs them: Kaelith has Tovak's log", live(R2, "Tovak Stoneroot"))
 check("...and Tovak has Kaelith's", live(D2, "Kaelith Emberfall"))
 check("nobody muted", not any("Ignoring" in c for c in rc + dc))
-check("invite cleared after use", not D2.ev('SterlingQuestDB.invites["Kaelith Emberfall"] ~= nil'))
+check("invite cleared after use", not D2.ev('QuestiesBestiesDB.invites["Kaelith Emberfall"] ~= nil'))
 check("no Lua errors", R2.errors() == 0 and D2.errors() == 0)
 
 # today's case after the reload: Kaelith has Tovak listed, Tovak lost the invite and doesn't have Kaelith.
@@ -59,7 +59,7 @@ check("Tovak isn't told she's ignoring Kaelith", not any("Ignoring" in c for c i
 check("Tovak is told Kaelith is trying to sync", any("trying to sync" in c for c in dc), dc)
 check("Kaelith is told Tovak hasn't added him", any("hasn't added you" in c for c in rc), rc)
 # Tovak adds Kaelith with + Add (adds and invites); Kaelith's copy answers by itself
-D3.L.eval('function(S) SlashCmdList.STERLINGQUEST("partner Kaelith Emberfall"); S.Invite("Kaelith Emberfall") end')(D3.S)
+D3.L.eval('function(S) SlashCmdList.QUESTIESBESTIES("partner Kaelith Emberfall"); S.Invite("Kaelith Emberfall") end')(D3.S)
 t = 0
 while t < 120 and not (live(R3, "Tovak Stoneroot") and live(D3, "Kaelith Emberfall")): sim.pump(1); t += 1
 check("after she adds him, both have each other's log (%ds)" % t, live(R3, "Tovak Stoneroot") and live(D3, "Kaelith Emberfall"))
@@ -80,7 +80,7 @@ def said(P): P.lines = getattr(P, "lines", []) + [clean(c) for c in P.chat()]; r
 def has(P, text): return any(text in c for c in said(P))
 def count(P, text): return sum(text in c for c in said(P))
 def listed(P, who): return call(P, "return S.FindPartner(a) ~= nil", who)
-def prompt(P): return P.ev('SterlingQuestInvite ~= nil and SterlingQuestInvite:IsShown() == true')
+def prompt(P): return P.ev('QuestiesBestiesInvite ~= nil and QuestiesBestiesInvite:IsShown() == true')
 def newpc(lose=(), wait=0):
     sim.reset()
     a = sim.Player(ME, [(5000 + k, "Q%d" % k) for k in range(8)], range(1, 60), account=ACC, level=39, pre=FRIEND % HIM)
@@ -114,7 +114,7 @@ check("new PC, he does nothing: my Sterling invites him by itself", prompt(b) an
 check("he isn't added without clicking", not listed(b, ME))
 sim.pump(1500)
 check("one invite, however long he leaves it: sent again twice, always the same code", len(a.out["INV"]) == 3 and len(set(a.out["INV"])) == 1, a.out.get("INV"))
-b.lua('SterlingQuestInvite.yes:Click()')
+b.lua('QuestiesBestiesInvite.yes:Click()')
 check("he accepts: linked", both(a, b))
 check("signed both ways here too", call(a, "return S.KeyState(a)", HIM) == "signed" and call(b, "return S.KeyState(a)", ME) == "signed")
 check("the prompt doesn't come back", not prompt(b))
@@ -128,7 +128,7 @@ check("...and that he has an invite", has(a, "They have an invite from you"), sa
 check("the Sync page's Last line fits it", "hasn't added you yet" in str(call(a, "return S.sync.lastEvent and (S.sync.lastEvent.text or S.sync.lastEvent[1]) or ''")), call(a, "return S.sync.lastEvent and S.sync.lastEvent.text"))
 
 # Not now means no
-b.lua('SterlingQuestInvite.no:Click()'); sim.pump(5)
+b.lua('QuestiesBestiesInvite.no:Click()'); sim.pump(5)
 check("'Not now' is remembered", call(a, "return S.FindPartner(a).saidNo", HIM) is True)
 n = len(a.out.get("INV", []))
 a.lua('ADVANCE(0)'); call(a, "S.InviteBack(S.FindPartner(a))", HIM); sim.pump(700); call(a, "S.InviteBack(S.FindPartner(a))", HIM); sim.pump(5)
@@ -139,8 +139,8 @@ check("inviting him yourself still works", len(a.out.get("INV", [])) == n + 1 an
 # The Add window: Sent, then Resend after a minute, with the same code
 a, b = newpc(lose=["INV"], wait=20)
 call(a, "S.RemovePartner(a)", HIM); a.out.clear(); sim.pump(20)
-btn = 'function() for _, r in ipairs(SterlingQuestAddPartner.rowsForTest) do if r.who == "%s" then return r.inv end end end' % ME
-call(b, "S.UI_AddPartner(); SterlingQuestAddPartner.rowsForTest = SterlingQuestAddPartner.rows")
+btn = 'function() for _, r in ipairs(QuestiesBestiesAddPartner.rowsForTest) do if r.who == "%s" then return r.inv end end end' % ME
+call(b, "S.UI_AddPartner(); QuestiesBestiesAddPartner.rowsForTest = QuestiesBestiesAddPartner.rows")
 def button(): return b.L.eval("(function() local r = (%s)(); if not r then return 'no row' end return r:GetText() .. (r:IsEnabled() and '' or ' (off)') end)()" % btn)
 check("the Add window offers Invite", button() == "Invite", button())
 b.lua("(%s)():Click()" % btn)
@@ -151,7 +151,7 @@ b.lua("(%s)():Click()" % btn); sim.pump(3)
 check("sent again with the same code", len(b.out["INV"]) == 3 and len(set(b.out["INV"])) == 1, b.out.get("INV"))
 check("it arrives this time", prompt(a))
 sim.pump(63); b.lua("(%s)():Click()" % btn); sim.pump(3)
-a.lua('SterlingQuestInvite.yes:Click()')
+a.lua('QuestiesBestiesInvite.yes:Click()')
 check("accepted", both(a, b))
 sim.pump(3)
 check("sent twice, one prompt", not prompt(a))
@@ -159,7 +159,7 @@ check("sent twice, one prompt", not prompt(a))
 # Consent: nobody gets in without it
 a, b = newpc(wait=40)
 check("I had an invite open to him", call(a, "return S.PendingInvite(a)", HIM))
-call(a, "S.RemovePartner(a)", HIM); b.lua('SterlingQuestInvite.yes:Click()'); sim.pump(20)
+call(a, "S.RemovePartner(a)", HIM); b.lua('QuestiesBestiesInvite.yes:Click()'); sim.pump(20)
 check("I remove him, then he accepts: he stays off my list", not listed(a, HIM), said(a))
 a, b = newpc()
 call(a, "S.RemovePartner(a)", HIM); call(b, "S.AddPartner(a, true)", ME); sim.pump(5); call(b, "S.RequestPartner(a)", ME); sim.pump(5)
@@ -184,23 +184,23 @@ a, b = strangers(lose_a=["INV"])
 call(a, "S.Invite(a)", HIM); sim.pump(30); check("the invite got lost: no prompt", not prompt(b))
 sim.pump(20); check("it's sent again after 45 seconds, and there's the prompt", prompt(b) and sent(a) == 2, a.out)
 check("said in chat only once", count(a, "Invite sent to") == 1, said(a))
-b.lua('SterlingQuestInvite.yes:Click()'); check("accepted", both(a, b)); n = sent(a); sim.pump(300); check("then it stops", sent(a) == n)
+b.lua('QuestiesBestiesInvite.yes:Click()'); check("accepted", both(a, b)); n = sent(a); sim.pump(300); check("then it stops", sent(a) == n)
 a, b = strangers()
-call(a, "S.Invite(a)", HIM); sim.pump(3); b.lose = ["INVOK", "REQ", "SNAP", "KEY", "SINCE"]; b.lua('SterlingQuestInvite.yes:Click()'); sim.pump(10)
+call(a, "S.Invite(a)", HIM); sim.pump(3); b.lose = ["INVOK", "REQ", "SNAP", "KEY", "SINCE"]; b.lua('QuestiesBestiesInvite.yes:Click()'); sim.pump(10)
 check("his yes got lost, and the sync with it", not listed(a, HIM) and listed(b, ME))
 check("the next try gets a yes again", both(a, b, 200), (said(a), said(b)))
 a, b = strangers()
-call(a, "S.Invite(a)", HIM); sim.pump(3); b.lua('SterlingQuestInvite:Hide()'); sim.pump(240)
+call(a, "S.Invite(a)", HIM); sim.pump(3); b.lua('QuestiesBestiesInvite:Hide()'); sim.pump(240)
 check("closed without an answer: it doesn't pop up again by itself", sent(a) == 3 and not prompt(b), sent(a))
 sim.pump(100); call(a, "S.Invite(a)", HIM); sim.pump(3); check("sent again by hand later: it does", prompt(b))
 a, b = strangers()
-call(a, "S.Invite(a)", HIM); sim.pump(3); b.lua('SterlingQuestInvite.no:Click()'); sim.pump(300); check("'Not now' stops it", sent(a) == 1)
+call(a, "S.Invite(a)", HIM); sim.pump(3); b.lua('QuestiesBestiesInvite.no:Click()'); sim.pump(300); check("'Not now' stops it", sent(a) == 1)
 a, b = strangers()
 a.lua('ERR_CHAT_PLAYER_NOT_FOUND_S = "No player named \'%s\' is currently playing."')
 call(a, "S.Invite(a)", HIM); a.fire("CHAT_MSG_SYSTEM", "No player named '%s' is currently playing." % HIM); sim.pump(300); check("the game says he isn't online: no more tries", sent(a) == 1, sent(a))
 a, b = strangers()
 call(a, "S.Invite(a)", HIM); sim.pump(600); n = sent(a)
-b.lose = ["INVOK", "REQ", "SNAP", "KEY", "SINCE"]; b.lua('SterlingQuestInvite.yes:Click()'); sim.pump(20)
+b.lose = ["INVOK", "REQ", "SNAP", "KEY", "SINCE"]; b.lua('QuestiesBestiesInvite.yes:Click()'); sim.pump(20)
 a.fire("PLAYER_ENTERING_WORLD", False, False); check("a yes that came in on my loading screen: asked for once more", both(a, b) and sent(a) == n + 1, (n, sent(a)))
 a, b = strangers()
 call(a, "S.Invite(a)", HIM); sim.pump(600); n = sent(a)

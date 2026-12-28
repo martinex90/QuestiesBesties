@@ -1,4 +1,4 @@
--- Sterling UI: one tabbed window (Catch-up / Path / Sync), Compare, Options, the small pop-ups,
+-- QuestiesBesties UI: one tabbed window (Catch-up / Path / Sync), Compare, Options, the small pop-ups,
 -- export/import box, minimap button.
 local _, S = ...
 local msg = S.msg
@@ -25,12 +25,12 @@ local function Movable(frame, name)
 
         local p, _, rp, x, y = self:GetPoint()
 
-        SterlingQuestDB.pos = SterlingQuestDB.pos or {}; SterlingQuestDB.pos[name] = { p, rp, x, y }
+        QuestiesBestiesDB.pos = QuestiesBestiesDB.pos or {}; QuestiesBestiesDB.pos[name] = { p, rp, x, y }
     end)
 
     -- Puts the window back where it was last dragged to
     frame.Restore = function(self)
-        local p = SterlingQuestDB.pos and SterlingQuestDB.pos[name]
+        local p = QuestiesBestiesDB.pos and QuestiesBestiesDB.pos[name]
 
         if p then self:ClearAllPoints(); self:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
     end
@@ -49,20 +49,20 @@ end
 
 local function hits(a, b) return a and b and a[1] < b[3] - 2 and a[3] > b[1] + 2 and a[2] < b[4] - 2 and a[4] > b[2] + 2 end
 
--- Opens a side window next to the main window, clear of other Sterling windows (or where you dragged it)
+-- Opens a side window next to the main window, clear of other QuestiesBesties windows (or where you dragged it)
 function S.PlaceSide(self)
-    local saved = SterlingQuestDB.pos and SterlingQuestDB.pos[self:GetName() or ""]
+    local saved = QuestiesBestiesDB.pos and QuestiesBestiesDB.pos[self:GetName() or ""]
 
     if saved then self:Restore() end
 
-    local m = _G.SterlingQuestFrame
+    local m = _G.QuestiesBestiesFrame
 
     if not (m and m ~= self and m:IsShown()) then return end
 
     local others = {}
 
     for _, window in ipairs(S.windows or {}) do
-        if window ~= self and window:IsShown() and (window == m or window.sterlingSide) then others[#others + 1] = winRect(window) end
+        if window ~= self and window:IsShown() and (window == m or window.bestiesSide) then others[#others + 1] = winRect(window) end
     end
 
     -- Is this spot free of other open windows?
@@ -111,7 +111,7 @@ function S.PlaceSide(self)
     self:SetPoint(pick[1], m, pick[2], pick[3] / k, pick[4] / k)
 end
 
--- A Sterling window: skinned, movable, closes with Escape, follows the size and opacity settings
+-- A QuestiesBesties window: skinned, movable, closes with Escape, follows the size and opacity settings
 local function Window(name, w, h, title)
     local frame = CreateFrame("Frame", name, UIParent, BD)
 
@@ -128,23 +128,23 @@ local function Window(name, w, h, title)
     pcall(frame.SetToplevel, frame, true)
 
     -- remember the window you last opened or clicked, so pop-ups can open over it
-    local function front(self) pcall(self.Raise, self); if self.sterlingSide ~= nil then S.activeWin = self end end
+    local function front(self) pcall(self.Raise, self); if self.bestiesSide ~= nil then S.activeWin = self end end
 
     frame:HookScript("OnShow", front)
     frame:HookScript("OnMouseDown", front)
 
     -- side windows never sit on top of the main window or each other: each time one opens (or the
     -- main window opens) it keeps its saved spot if that is clear, else moves beside the main window
-    if name ~= "SterlingQuestSaveFrame" and name ~= "SterlingQuestShareAsk" and name ~= "SterlingQuestInvite" then
+    if name ~= "QuestiesBestiesSaveFrame" and name ~= "QuestiesBestiesShareAsk" and name ~= "QuestiesBestiesInvite" then
         frame:HookScript("OnShow", function(self)
-            if name == "SterlingQuestFrame" then
-                for _, window in ipairs(S.windows or {}) do if window ~= self and window.sterlingSide and window:IsShown() then pcall(S.PlaceSide, window) end end
+            if name == "QuestiesBestiesFrame" then
+                for _, window in ipairs(S.windows or {}) do if window ~= self and window.bestiesSide and window:IsShown() then pcall(S.PlaceSide, window) end end
             else
                 pcall(S.PlaceSide, self)
             end
         end)
 
-        frame.sterlingSide = name ~= "SterlingQuestFrame"
+        frame.bestiesSide = name ~= "QuestiesBestiesFrame"
     end
 
     Movable(frame, name)
@@ -161,7 +161,7 @@ local function Window(name, w, h, title)
     if rawget(frame, "titleTile") then frame.titleTile:SetParent(head); frame.titleTile:ClearAllPoints(); frame.titleTile:SetPoint("TOPLEFT", head, "TOPLEFT", 10, -8); frame.titleTile:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -10, 1) end
     if rawget(frame, "titleLine") then frame.titleLine:SetParent(head); frame.titleLine:ClearAllPoints(); frame.titleLine:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 10, 0); frame.titleLine:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -10, 0) end
 
-    local logo = head:CreateTexture(nil, "OVERLAY"); logo:SetSize(16, 16); logo:SetPoint("LEFT", head, "LEFT", 16, 0); logo:SetTexture("Interface\\AddOns\\Sterling\\Media\\icon")
+    local logo = head:CreateTexture(nil, "OVERLAY"); logo:SetSize(16, 16); logo:SetPoint("LEFT", head, "LEFT", 16, 0); logo:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon")
 
     frame.title = head:CreateFontString(nil, "OVERLAY", "GameFontNormal"); frame.title:SetPoint("LEFT", logo, "RIGHT", 7, 0); frame.title:SetText(title)
 
@@ -467,8 +467,8 @@ local function BuildPath(page)
     -- Done sits on the card (it acts on this step); Undo lives on the bottom row
     card.done = Button(card, "Done", 54); card.done:SetPoint("BOTTOMRIGHT", -8, 6)
 
-    card.done:SetScript("OnClick", function() SterlingQuestDB.manual[S.CurrentIndex()] = true; S.Recalc(false) end)
-    card.done:HookScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Mark this step done"); GameTooltip:AddLine("For steps Sterling can't see finish. Undo puts it back.", 1, 1, 1, true); GameTooltip:Show() end)
+    card.done:SetScript("OnClick", function() QuestiesBestiesDB.manual[S.CurrentIndex()] = true; S.Recalc(false) end)
+    card.done:HookScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Mark this step done"); GameTooltip:AddLine("For steps the add-on can't see finish. Undo puts it back.", 1, 1, 1, true); GameTooltip:Show() end)
     card.done:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
     card.way = card:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); card.way:SetPoint("RIGHT", card, "RIGHT", -10, 0); card.way:SetPoint("TOP", card.pill, "TOP", 0, -1); card.way:SetTextColor(.72, .8, .96)
@@ -498,7 +498,7 @@ local function BuildPath(page)
 
     page.sb:SetPoint("TOPRIGHT", page.listArea, "TOPRIGHT", 0, 0); page.sb:SetPoint("BOTTOMRIGHT", page.listArea, "BOTTOMRIGHT", 0, 0)
     page.listArea:SetScript("OnMouseWheel", function(_, delta)
-        local maxRows = SterlingQuestDB.opts.expanded and pathRowsFit(page) or SHOW_SMALL
+        local maxRows = QuestiesBestiesDB.opts.expanded and pathRowsFit(page) or SHOW_SMALL
 
         if maxRows == 0 then return end
 
@@ -560,7 +560,7 @@ local function BuildPath(page)
 
             if self.done then
                 -- go back: forget check-offs from here on
-                for k = target, #S.steps do SterlingQuestDB.manual[k] = nil end
+                for k = target, #S.steps do QuestiesBestiesDB.manual[k] = nil end
 
                 S.lastJump = nil
 
@@ -579,7 +579,7 @@ local function BuildPath(page)
             -- jump: everything before this step counts as done
             S.lastJump = {}
 
-            for k = 1, target - 1 do if not SterlingQuestDB.manual[k] and not S.StepSatisfied(S.steps[k]) then SterlingQuestDB.manual[k] = true; S.lastJump[#S.lastJump + 1] = k end end
+            for k = 1, target - 1 do if not QuestiesBestiesDB.manual[k] and not S.StepSatisfied(S.steps[k]) then QuestiesBestiesDB.manual[k] = true; S.lastJump[#S.lastJump + 1] = k end end
 
             S.Recalc(false); msg("Jumped to step " .. target .. ". Undo puts the skipped steps back.")
         end)
@@ -601,9 +601,9 @@ local function BuildPath(page)
 
     page.auto.text:SetWidth(70); page.auto.text:SetJustifyH("LEFT"); page.auto.text:SetWordWrap(false)
     page.auto:SetScript("OnClick", function(self)
-        SterlingQuestDB.path = self:GetChecked() and true or false
+        QuestiesBestiesDB.path = self:GetChecked() and true or false
 
-        if SterlingQuestDB.path then local step = S.steps[S.CurrentIndex()]; if step then S.SetWaypoint(step) end else S.ClearWaypoint() end
+        if QuestiesBestiesDB.path then local step = S.steps[S.CurrentIndex()]; if step then S.SetWaypoint(step) end else S.ClearWaypoint() end
 
         S.Recalc(false)
     end)
@@ -613,7 +613,7 @@ local function BuildPath(page)
 
     page.undo = Button(page, "Undo", 46); page.undo:SetPoint("BOTTOMLEFT", 94, 0)
 
-    page.undo:SetScript("OnClick", function() SlashCmdList.STERLINGQUEST("undo") end)
+    page.undo:SetScript("OnClick", function() SlashCmdList.QUESTIESBESTIES("undo") end)
 
     page.b2 = page.undo
     page.clear = Button(page, "Clear", 46); page.clear:SetPoint("LEFT", page.undo, "RIGHT", 4, 0)
@@ -636,14 +636,14 @@ local function BuildPath(page)
     page.more = Button(page, "More", 44); page.more:SetPoint("RIGHT", page.b3, "LEFT", -4, 0)
     page.scrollHint = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.scrollHint:SetPoint("BOTTOM", page.undo, "TOP", 0, 6); page.scrollHint:SetPoint("LEFT", 0, 0); page.scrollHint:SetJustifyH("LEFT"); page.scrollHint:SetTextColor(.42, .46, .55)
 
-    page.more:SetScript("OnClick", function() SterlingQuestDB.opts.expanded = not SterlingQuestDB.opts.expanded; S.UI_Update() end)
+    page.more:SetScript("OnClick", function() QuestiesBestiesDB.opts.expanded = not QuestiesBestiesDB.opts.expanded; S.UI_Update() end)
 
     page.empty = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.empty:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -16); page.empty:SetWidth(330); page.empty:SetJustifyH("LEFT"); page.empty:SetTextColor(.56, .6, .7)
 end
 
 -- The Compare tab: what differs between your log and a partner's
 local function BuildCompare(page)
-    local sf = CreateFrame("ScrollFrame", "SterlingQuestDiffScroll", page, "UIPanelScrollFrameTemplate")
+    local sf = CreateFrame("ScrollFrame", "QuestiesBestiesDiffScroll", page, "UIPanelScrollFrameTemplate")
 
     sf:SetPoint("TOPLEFT", 0, -28); sf:SetPoint("BOTTOMRIGHT", -22, 28)
 
@@ -694,7 +694,7 @@ local function Check(parent, label, key, default, y, onchange, get)
 
     checkbox.text = checkbox:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); checkbox.text:SetPoint("LEFT", checkbox, "RIGHT", 2, 0); checkbox.text:SetText(label); checkbox.text:SetTextColor(.84, .86, .92)
 
-    -- Reads the value again: something else (a /st command, the "hide" on Catch-up's Not available heading) may have changed it
+    -- Reads the value again: something else (a /qb command, the "hide" on Catch-up's Not available heading) may have changed it
     checkbox.Sync = function()
         local on = S.Opt(key, default)
 
@@ -704,7 +704,7 @@ local function Check(parent, label, key, default, y, onchange, get)
     end
 
     checkbox.Sync()
-    checkbox:SetScript("OnClick", function(self) SterlingQuestDB.opts[key] = self:GetChecked() and true or false; if onchange then onchange() end end)
+    checkbox:SetScript("OnClick", function(self) QuestiesBestiesDB.opts[key] = self:GetChecked() and true or false; if onchange then onchange() end end)
 
     return checkbox
 end
@@ -748,7 +748,7 @@ local profWin
 
 -- The Your profile window: display name, colour, face
 local function buildProfile()
-    profWin = Window("SterlingQuestProfile", 340, 274, "Your profile")
+    profWin = Window("QuestiesBestiesProfile", 340, 274, "Your profile")
 
     local page = CreateFrame("Frame", nil, profWin); page:SetPoint("TOPLEFT", 12, -38); page:SetPoint("BOTTOMRIGHT", -12, 12)
     local inset = S.Inset(profWin); if inset then inset:SetPoint("TOPLEFT", 6, -30); inset:SetPoint("BOTTOMRIGHT", -6, 6); page:SetFrameLevel(inset:GetFrameLevel() + 2) end
@@ -933,7 +933,7 @@ local function BuildSync(page)
     ph:SetJustifyH("LEFT"); ph:SetWordWrap(false); ph:SetTextColor(.54, .58, .66)
 
     -- icons instead of words, so it fits beside + Add
-    ph:SetText("|TInterface\\AddOns\\Sterling\\Media\\star:11:11:0:0:32:32:0:32:0:32:255:209:64|t favourite   |TInterface\\AddOns\\Sterling\\Media\\eye:11:11|t tooltips   right-click: more")
+    ph:SetText("|TInterface\\AddOns\\QuestiesBesties\\Media\\star:11:11:0:0:32:32:0:32:0:32:255:209:64|t favourite   |TInterface\\AddOns\\QuestiesBesties\\Media\\eye:11:11|t tooltips   right-click: more")
 
     page.phint = ph
 
@@ -1007,14 +1007,14 @@ local function BuildSync(page)
 
         row.star.tex = row.star:CreateTexture(nil, "ARTWORK"); row.star.tex:SetAllPoints()
 
-        if not S.TexOK(row.star.tex, "Interface\\AddOns\\Sterling\\Media\\star") then pcall(row.star.tex.SetAtlas, row.star.tex, "PetJournal-FavoritesIcon") end
+        if not S.TexOK(row.star.tex, "Interface\\AddOns\\QuestiesBesties\\Media\\star") then pcall(row.star.tex.SetAtlas, row.star.tex, "PetJournal-FavoritesIcon") end
 
         row.star:SetScript("OnClick", function()
             if not row.p then return end
 
             local ok, why = S.ToggleFav(row.p)
 
-            if not ok and why == "noid" then S.msg("Favourites need one live sync with " .. S.PartnerLabel(row.p.name) .. " first (Sterling 0.2.38 or newer on their side).") end
+            if not ok and why == "noid" then S.msg("Favourites need one live sync with " .. S.PartnerLabel(row.p.name) .. " first.") end
 
             S.UI_Update()
         end)
@@ -1063,7 +1063,7 @@ local function BuildSync(page)
         row.last = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.last:SetPoint("TOPRIGHT", -4, -16); row.last:SetJustifyH("RIGHT"); row.last:SetWordWrap(false)
 
         -- left column: name, then character · level · version
-        -- their Sterling version, just left of the status word (amber "Outdated" / red when they can't sync)
+        -- their version, just left of the status word (amber "Outdated" / red when they can't sync)
         row.ver = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.ver:SetPoint("TOPRIGHT", row.stat, "TOPLEFT", -8, 0); row.ver:SetJustifyH("RIGHT"); row.ver:SetWordWrap(false)
         row.name = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.name:SetPoint("TOPLEFT", 58, -3); row.name:SetPoint("RIGHT", row.ver, "LEFT", -8, 0); row.name:SetJustifyH("LEFT"); row.name:SetWordWrap(false)
         row.st = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.st:SetPoint("TOPLEFT", 58, -16); row.st:SetPoint("RIGHT", row.last, "LEFT", -8, 0); row.st:SetJustifyH("LEFT"); row.st:SetTextColor(.6, .64, .74); row.st:SetWordWrap(false)
@@ -1144,7 +1144,7 @@ function S.UI_PartnerTooltip(owner, partner, attention)
 
     do
         local online, how = S.PartnerStatus(partner.name)
-        local txt = online and (({ addon = "online, Sterling answering", group = "online, in your group", friend = "online (friends list)", guild = "online (guild)" })[how] or "online") or (how and "offline" or "can't tell (not a friend or guildmate)")
+        local txt = online and (({ addon = "online, add-on answering", group = "online, in your group", friend = "online (friends list)", guild = "online (guild)" })[how] or "online") or (how and "offline" or "can't tell (not a friend or guildmate)")
 
         GameTooltip:AddDoubleLine("Status", txt, .56, .6, .7, online and .49 or 1, online and .89 or .61, online and .64 or .57)
     end
@@ -1157,14 +1157,14 @@ function S.UI_PartnerTooltip(owner, partner, attention)
 
     if vs == "nosync" then vr, vg, vb = 1, .61, .57 elseif vs == "older" or vs == "newer" then vr, vg, vb = .95, .77, .42 end
 
-    GameTooltip:AddDoubleLine("Sterling version", ver and ("v" .. ver) or "not known yet", .56, .6, .7, vr, vg, vb)
+    GameTooltip:AddDoubleLine("Version", (vs == "sterling" and ("Sterling Quest Sync v" .. ver)) or (ver and ("v" .. ver)) or "not known yet", .56, .6, .7, vr, vg, vb)
 
     if vs == "nosync" then
-        GameTooltip:AddLine(S.Mark("bad") .. "Can't sync: update needed. " .. (vwho == "they" and "Their copy is too old to talk to yours (v" .. tostring(S.ADDON_VER) .. "). Have them update in WowUp, or send them your zip." or "Their copy is newer than yours. Update Sterling in WowUp, or get their zip."), 1, .61, .57, true)
+        GameTooltip:AddLine(S.Mark("bad") .. "Can't sync: update needed. " .. (vwho == "they" and "Their copy is too old to talk to yours (v" .. tostring(S.ADDON_VER) .. "). Have them update in WowUp, or send them your zip." or "Their copy is newer than yours. Update yours in WowUp, or get their zip."), 1, .61, .57, true)
     elseif vs == "older" then
         GameTooltip:AddLine(S.Mark("warn") .. "Outdated: they're on an older version than you (v" .. tostring(S.ADDON_VER) .. "). Sync still works; newer features may not until they update.", .95, .77, .42, true)
     elseif vs == "newer" then
-        GameTooltip:AddLine(S.Mark("warn") .. "They're on a newer version than you. Sync still works; update Sterling to match.", .95, .77, .42, true)
+        GameTooltip:AddLine(S.Mark("warn") .. "They're on a newer version than you. Sync still works; update yours to match.", .95, .77, .42, true)
     end
 
     do
@@ -1191,7 +1191,7 @@ end
 
 -- Asks for a nickname for a partner
 function S.UI_SetNicknamePrompt(name)
-    S.UI_Prompt("Nickname for " .. name, "Only you see this. It replaces their name everywhere in Sterling on your screen. Leave empty to use the name they chose.", S.Nickname(name) or "", "Save",
+    S.UI_Prompt("Nickname for " .. name, "Only you see this. It replaces their name everywhere in the add-on on your screen. Leave empty to use the name they chose.", S.Nickname(name) or "", "Save",
         function(text) S.SetNickname(name, text); S.UI_Update() end)
 end
 
@@ -1247,7 +1247,7 @@ local function UpdateSync(page)
         c.sub:SetText("Click + Add and enter a friend's character name.")
     elseif online > 0 then
         SetStatus(c.dot, "online"); c.title:SetText(online .. " of " .. enabled .. " online")
-        c.sub:SetText(not SterlingQuestDB.sync and "Live sync is off. /sterling sync turns it on." or "Live sync and auto sync are on.")
+        c.sub:SetText(not QuestiesBestiesDB.sync and "Live sync is off. /qb sync turns it on." or "Live sync and auto sync are on.")
     else
         SetStatus(c.dot, "offline"); c.title:SetText("Everyone offline")
         c.sub:SetText(enabled > 0 and "Nothing is sent while they're away." or "All partners are switched off.")
@@ -1282,7 +1282,7 @@ local function UpdateSync(page)
 
         local shown = S.PartnerShown(p)
 
-        row.eye.tex:SetTexture("Interface\\AddOns\\Sterling\\Media\\" .. (shown and "eye" or "eye-off"))
+        row.eye.tex:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\" .. (shown and "eye" or "eye-off"))
         row.eye.tex:SetVertexColor(shown and 1 or .5, shown and 1 or .55, shown and 1 or .65, 1)
 
         local online, how = S.PartnerStatus(p.name)
@@ -1308,7 +1308,7 @@ local function UpdateSync(page)
         if vs == "nosync" then row.ver:SetText(S.Mark("bad") .. "Update needed"); row.ver:SetTextColor(1, .61, .57)
         elseif vs == "older" then row.ver:SetText(S.Mark("warn") .. "Outdated v" .. ver); row.ver:SetTextColor(.95, .77, .42)
         elseif vs == "newer" then row.ver:SetText("v" .. ver .. " (newer)"); row.ver:SetTextColor(.95, .77, .42)
-        elseif ver then row.ver:SetText("v" .. ver); row.ver:SetTextColor(.6, .64, .74)
+        elseif ver then row.ver:SetText(vs == "sterling" and "Sterling" or "v" .. ver); row.ver:SetTextColor(.6, .64, .74)
         else row.ver:SetText("") end
         local bits = {}
 
@@ -1388,7 +1388,7 @@ local function UpdateSync(page)
         v.last:SetText("|cff8a93a8" .. date("%I:%M", le.at) .. "|r  " .. (good and "|cff7ee2a2" or "|cffd6dbe8") .. le.text .. "|r")
     else v.last:SetText("|cff8a93a8nothing yet this session|r") end
 
-    page.autoNote:SetText(SterlingQuestDB.sync and "Auto sync: at login, when partners come online, and every 5 min." or "")
+    page.autoNote:SetText(QuestiesBestiesDB.sync and "Auto sync: at login, when partners come online, and every 5 min." or "")
     main.right:SetText("")
 end
 
@@ -1400,7 +1400,7 @@ local info
 -- The Detailed info window for one partner
 function S.UI_PartnerInfo(name)
     if not info then
-        info = Window("SterlingQuestPartnerInfo", 400, 250, "Detailed info")
+        info = Window("QuestiesBestiesPartnerInfo", 400, 250, "Detailed info")
 
         info:SetFrameStrata("HIGH")
 
@@ -1411,7 +1411,7 @@ function S.UI_PartnerInfo(name)
         info.reset:SetScript("OnClick", function()
             if not info.who then return end
 
-            SterlingQuestDB.syncStats = SterlingQuestDB.syncStats or {}; SterlingQuestDB.syncStats[info.who] = nil
+            QuestiesBestiesDB.syncStats = QuestiesBestiesDB.syncStats or {}; QuestiesBestiesDB.syncStats[info.who] = nil
             S.sync.per[info.who] = nil
 
             S.UI_PartnerInfo(info.who)
@@ -1595,8 +1595,8 @@ local function BuildOptions(outer)
     Row("Chat line when the next step changes", "chat", true)
 
     Section("Map")
-    Row("Show the minimap button", "mmbtn", true, function() SterlingQuestDB.hideMinimap = not S.Opt("mmbtn", true); if SterlingQuestMinimapButton then if SterlingQuestDB.hideMinimap then SterlingQuestMinimapButton:Hide() else SterlingQuestMinimapButton:Show() end end end, nil,
-        function() return not SterlingQuestDB.hideMinimap end)
+    Row("Show the minimap button", "mmbtn", true, function() QuestiesBestiesDB.hideMinimap = not S.Opt("mmbtn", true); if QuestiesBestiesMinimapButton then if QuestiesBestiesDB.hideMinimap then QuestiesBestiesMinimapButton:Hide() else QuestiesBestiesMinimapButton:Show() end end end, nil,
+        function() return not QuestiesBestiesDB.hideMinimap end)
 
     Section("Window")
     Row("Lock the window in place", "lock", false, function() S.UI_Update() end)
@@ -1604,17 +1604,17 @@ local function BuildOptions(outer)
     y = y - 6
 
     local lbl = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); lbl:SetPoint("TOPLEFT", 4, y); lbl:SetTextColor(.84, .86, .92)
-    local sl = CreateFrame("Slider", "SterlingQuestScaleSlider", page, "OptionsSliderTemplate")
+    local sl = CreateFrame("Slider", "QuestiesBestiesScaleSlider", page, "OptionsSliderTemplate")
 
     sl:SetPoint("TOPLEFT", 4, y - 18); sl:SetWidth(200); sl:SetHeight(16)
     sl:SetMinMaxValues(0.6, 1.6); sl:SetValueStep(0.05); sl:SetObeyStepOnDrag(true); sl:SetValue(S.Opt("scale", 1))
 
-    if SterlingQuestScaleSliderLow then SterlingQuestScaleSliderLow:SetText("60%"); SterlingQuestScaleSliderHigh:SetText("160%"); SterlingQuestScaleSliderText:SetText("") end
+    if QuestiesBestiesScaleSliderLow then QuestiesBestiesScaleSliderLow:SetText("60%"); QuestiesBestiesScaleSliderHigh:SetText("160%"); QuestiesBestiesScaleSliderText:SetText("") end
 
     local normal = Button(page, "100%", 48); normal:SetPoint("LEFT", sl, "RIGHT", 12, 0)
 
     normal:SetScript("OnClick", function() S.UI_SetScale(1) end)
-    normal:HookScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Normal size"); GameTooltip:AddLine("Puts every Sterling window back to 100%. /st scale 1 does the same.", 1, 1, 1, true); GameTooltip:Show() end)
+    normal:HookScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Normal size"); GameTooltip:AddLine("Puts every QuestiesBesties window back to 100%. /qb scale 1 does the same.", 1, 1, 1, true); GameTooltip:Show() end)
     normal:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Applies the size once the mouse button is up. Applying it while dragging rescaled the Options window,
@@ -1638,7 +1638,7 @@ local function BuildOptions(outer)
 
     sl:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil); if self.want and self.want ~= S.Opt("scale", 1) then S.UI_SetScale(self.want) end end)
 
-    -- Shows the size in use, however it was set (here, /st scale, Reset all settings)
+    -- Shows the size in use, however it was set (here, /qb scale, Reset all settings)
     sl.Sync = function()
         local v = S.Opt("scale", 1)
 
@@ -1654,15 +1654,15 @@ local function BuildOptions(outer)
 
     -- see-through: the whole window (frame, text and buttons) at this opacity
     local albl = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); albl:SetPoint("TOPLEFT", 4, y); albl:SetTextColor(.84, .86, .92)
-    local asl = CreateFrame("Slider", "SterlingQuestAlphaSlider", page, "OptionsSliderTemplate")
+    local asl = CreateFrame("Slider", "QuestiesBestiesAlphaSlider", page, "OptionsSliderTemplate")
 
     asl:SetPoint("TOPLEFT", 4, y - 18); asl:SetWidth(200); asl:SetHeight(16)
     asl:SetMinMaxValues(0.2, 1); asl:SetValueStep(0.05); asl:SetObeyStepOnDrag(true); asl:SetValue(S.Opt("alpha", 1))
 
-    if SterlingQuestAlphaSliderLow then SterlingQuestAlphaSliderLow:SetText("20%"); SterlingQuestAlphaSliderHigh:SetText("100%"); SterlingQuestAlphaSliderText:SetText("") end
+    if QuestiesBestiesAlphaSliderLow then QuestiesBestiesAlphaSliderLow:SetText("20%"); QuestiesBestiesAlphaSliderHigh:SetText("100%"); QuestiesBestiesAlphaSliderText:SetText("") end
 
     albl:SetText(("Window opacity  %d%%"):format(S.Opt("alpha", 1) * 100))
-    asl:SetScript("OnValueChanged", function(_, v) v = math.floor(v * 20 + .5) / 20; SterlingQuestDB.opts.alpha = v; albl:SetText(("Window opacity  %d%%"):format(v * 100)); S.UI_ApplyOptions() end)
+    asl:SetScript("OnValueChanged", function(_, v) v = math.floor(v * 20 + .5) / 20; QuestiesBestiesDB.opts.alpha = v; albl:SetText(("Window opacity  %d%%"):format(v * 100)); S.UI_ApplyOptions() end)
 
     y = y - 50
 
@@ -1688,9 +1688,9 @@ local function BuildOptions(outer)
     use("sync")
     Section("Quest sharing")
     Row("Quest sharing hints in a group", "groupHints", true, nil, "When a partner joins your group: what each of you could share. Ask sends them a one-click Share prompt.")
-    Section("Finding other Sterling users")
-    Row("Let others see I have Sterling", "discoverable", true, nil, "Says a quiet hello to your party, guild and friends, and answers theirs. Off: you can still invite people, but nobody finds you.")
-    Row("Chat line when someone in my party has Sterling", "partyNote", true, nil, "Once per person per session, with a link to invite them.")
+    Section("Finding friends to sync with")
+    Row("Let others see I have QuestiesBesties", "discoverable", true, nil, "Says a quiet hello to your party, guild and friends, and answers theirs. Off: you can still invite people, but nobody finds you.")
+    Row("Chat line when someone in my party can sync", "partyNote", true, nil, "Once per person per session, with a link to invite them.")
 
     do
         local bl = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); bl:SetPoint("TOPLEFT", 4, y - 5); bl:SetTextColor(.84, .86, .92)
@@ -1711,7 +1711,7 @@ local function BuildOptions(outer)
 
     -- Rebuilds the catch-up path you're following after a Catch-up option changes
     local function catchupChanged()
-        if SterlingQuestDB.catchup then local catchup = SterlingQuestDB.catchup; S.CatchupStart(catchup.who, catchup.zone, true) end
+        if QuestiesBestiesDB.catchup then local catchup = QuestiesBestiesDB.catchup; S.CatchupStart(catchup.who, catchup.zone, true) end
 
         S.UI_Update(); S.UI_ShareRefresh()
     end
@@ -1721,14 +1721,14 @@ local function BuildOptions(outer)
     Row("Hide unavailable quests", "catchupHideUnavailable", false, catchupChanged, "On: quests you can't take (another class or race, a profession, replaced by another quest...) are left out. Off: listed under Not available to you. Never in the path. Quest sharing in a group leaves out whatever can't be taken right now.")
 
     if S.HasAddon("ShortestPathForever") then
-        Row("Shortest Path Forever leads to the next zone", "catchupTrips", true, function() S.Recalc(false) end, "When the next step of a Catch-up path is on another map, Shortest Path Forever shows the way there, with flights and boats. Sterling's arrow takes over again when you arrive. Turn off \"Follow TomTom's arrow\" in its own options, or it works out a new route at every step.")
+        Row("Shortest Path Forever leads to the next zone", "catchupTrips", true, function() S.Recalc(false) end, "When the next step of a Catch-up path is on another map, Shortest Path Forever shows the way there, with flights and boats. The usual arrow takes over again when you arrive. Turn off \"Follow TomTom's arrow\" in its own options, or it works out a new route at every step.")
     end
 
     Section("Chat detail")
     Note("Quiet prints only failures. Simple adds the syncs you start and partners logging in. Advanced adds auto syncs, resends and timeouts. Full prints everything, for debugging.")
 
     Choice("Sync", { { 0, "Quiet" }, { 1, "Simple" }, { 2, "Advanced" }, { 3, "Full" } }, function() return S.ChatLevel("sync") end,
-        function(v) SterlingQuestDB.opts.chat_sync = v; SterlingQuestDB.opts.debug_sync = nil end)
+        function(v) QuestiesBestiesDB.opts.chat_sync = v; QuestiesBestiesDB.opts.debug_sync = nil end)
 
     done("sync")
 
@@ -1747,12 +1747,12 @@ local function BuildOptions(outer)
     Row("On quest givers and map pins", "tipStatus", true, refresh, "Hover a quest giver or turn-in NPC: their quests a partner has started or finished. On world map and minimap pins: under the quest's progress. Nothing is added for quests no one has started.")
     Row("Also on mobs and objects you need for quests", "tipMobs", false, refresh, "Off keeps mob tooltips clean. On adds the status under Questie's progress lines there too.")
     Choice("Tooltip style", { { "labels", "Labels (Done: Bran)" }, { "compact", "Colored names only" } }, function() return S.Opt("tipStyle", "labels") end,
-        function(v) SterlingQuestDB.opts.tipStyle = v; refresh() end)
+        function(v) QuestiesBestiesDB.opts.tipStyle = v; refresh() end)
     Row("In the quest log and the NPC quest window", "logStatus", true, refresh)
     Row("Include partners who haven't started it", "logNone", true, refresh, "Quest log only. Shows them as Not started.")
-    Choice("Quest log style", S.LOG_STYLES, function() return S.Opt("logStyle", "tooltip") end, function(v) SterlingQuestDB.opts.logStyle = v; refresh() end)
+    Choice("Quest log style", S.LOG_STYLES, function() return S.Opt("logStyle", "tooltip") end, function(v) QuestiesBestiesDB.opts.logStyle = v; refresh() end)
     Note("Tooltip bar: the game's tooltip frame under the title, warm colours. Party progress section: its own heading under the objectives, like Required items. Plain lines: one line per partner under the title. The rest are the older looks. Changes show right away on an open quest.")
-    Choice("Quest log text size", { { "small", "Small" }, { "normal", "Normal" } }, function() return S.Opt("logFont", "normal") end, function(v) SterlingQuestDB.opts.logFont = v; refresh() end)
+    Choice("Quest log text size", { { "small", "Small" }, { "normal", "Normal" } }, function() return S.Opt("logFont", "normal") end, function(v) QuestiesBestiesDB.opts.logFont = v; refresh() end)
     Row("Show progress like 3/8", "statusProgress", true, refresh)
     Row("Only people in my group right now", "statusGroupOnly", false, refresh, "Off: everyone with the eye on.")
 
@@ -1776,7 +1776,7 @@ local function BuildOptions(outer)
     presetDD = Choice("Preset", list, function() return S.Opt("tipLook", "warm") end, function(v)
         if v == "custom" then S.TipCustom() end
 
-        SterlingQuestDB.opts.tipLook = v; refresh()
+        QuestiesBestiesDB.opts.tipLook = v; refresh()
     end)
 
     -- the preview: a strip of quest page with a title and the block under it
@@ -1934,10 +1934,10 @@ local function BuildOptions(outer)
     reset:SetScript("OnClick", function()
         -- only Custom has anything to reset; a preset stays the preset it is
         if S.Opt("tipLook", "warm") == "custom" then
-            local c = SterlingQuestDB.opts.tipCustom
+            local c = QuestiesBestiesDB.opts.tipCustom
 
-            SterlingQuestDB.opts.tipLook = (c and c.base and c.base ~= "custom") and c.base or "warm"
-            SterlingQuestDB.opts.tipCustom = nil
+            QuestiesBestiesDB.opts.tipLook = (c and c.base and c.base ~= "custom") and c.base or "warm"
+            QuestiesBestiesDB.opts.tipCustom = nil
         end
 
         refresh()
@@ -1981,7 +1981,7 @@ function S.UI_ApplyOptions()
 
     for _, window in ipairs(S.windows or {}) do window:SetAlpha(al); window:SetScale(sc) end
 
-    if SterlingQuestScaleSlider and SterlingQuestScaleSlider.Sync then SterlingQuestScaleSlider.Sync() end
+    if QuestiesBestiesScaleSlider and QuestiesBestiesScaleSlider.Sync then QuestiesBestiesScaleSlider.Sync() end
     if main and main:IsShown() then S.UI_Update() end     -- a bigger scale leaves less room, and a locked window has no corner grip
 end
 
@@ -2001,9 +2001,9 @@ function S.UI_SetScale(v)
         if window:IsShown() and window:GetLeft() and window:GetTop() and (rel == nil or rel == UIParent) then corners[window] = { window:GetLeft() * k, window:GetTop() * k } end
     end
 
-    for _, spot in pairs(SterlingQuestDB.pos or {}) do if type(spot[3]) == "number" and type(spot[4]) == "number" then spot[3], spot[4] = spot[3] * k, spot[4] * k end end
+    for _, spot in pairs(QuestiesBestiesDB.pos or {}) do if type(spot[3]) == "number" and type(spot[4]) == "number" then spot[3], spot[4] = spot[3] * k, spot[4] * k end end
 
-    SterlingQuestDB.opts.scale = v
+    QuestiesBestiesDB.opts.scale = v
 
     S.UI_ApplyOptions()
 
@@ -2012,7 +2012,7 @@ function S.UI_SetScale(v)
 
         window:ClearAllPoints(); window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", corner[1], corner[2])
 
-        if name and SterlingQuestDB.pos and SterlingQuestDB.pos[name] then SterlingQuestDB.pos[name] = { "TOPLEFT", "BOTTOMLEFT", corner[1], corner[2] } end
+        if name and QuestiesBestiesDB.pos and QuestiesBestiesDB.pos[name] then QuestiesBestiesDB.pos[name] = { "TOPLEFT", "BOTTOMLEFT", corner[1], corner[2] } end
     end
 end
 
@@ -2183,11 +2183,11 @@ local function BuildCatchup(page)
 
         row.hide:SetWidth((row.hide.label:GetStringWidth() or 22) + 4); row.hide:Hide()
         row.hide:SetScript("OnClick", function()
-            SterlingQuestDB.opts.catchupHideUnavailable = true
+            QuestiesBestiesDB.opts.catchupHideUnavailable = true
 
             msg("Catch-up: unavailable quests are hidden. Options > Sync turns them back on.")
 
-            if SterlingQuestDB.catchup then local catchup = SterlingQuestDB.catchup; S.CatchupStart(catchup.who, catchup.zone, true) end
+            if QuestiesBestiesDB.catchup then local catchup = QuestiesBestiesDB.catchup; S.CatchupStart(catchup.who, catchup.zone, true) end
 
             S.UI_Update()
         end)
@@ -2271,7 +2271,7 @@ local function BuildCatchup(page)
     page.order = Dropdown(page, 92, function() return S.CatchupOrder(S.catchupWho) == "theirs" and "Their order" or "Shortest" end, function()
         local many = #S.CatchupMembers(S.catchupWho) > 1
 
-        local function pick(v) SterlingQuestDB.opts.catchupOrder = v; page.order:Refresh(); if S.catchupLabel and SterlingQuestDB.catchup then local catchup = SterlingQuestDB.catchup; S.CatchupStart(catchup.who, catchup.zone) end; S.UI_Update() end
+        local function pick(v) QuestiesBestiesDB.opts.catchupOrder = v; page.order:Refresh(); if S.catchupLabel and QuestiesBestiesDB.catchup then local catchup = QuestiesBestiesDB.catchup; S.CatchupStart(catchup.who, catchup.zone) end; S.UI_Update() end
 
         return { { text = "Path order", isTitle = true },
                  { text = many and "Their order (one partner at a time)" or "Their order (how " .. (S.catchupWho and S.PartnerLabel(S.catchupWho) or "they") .. " did it)", disabled = many, checked = S.CatchupOrder(S.catchupWho) == "theirs", func = function() pick("theirs") end },
@@ -2370,7 +2370,7 @@ local function UpdateCatchup(page)
     fitWindow(); main.right:SetText("")
 
     -- the partners you ticked, else the ones from last time, else the first one
-    S.catchupWho = S.CatchupJoin(S.CatchupMembers(S.catchupWho)) or S.CatchupJoin(S.CatchupMembers(SterlingQuestDB.catchupWho))
+    S.catchupWho = S.CatchupJoin(S.CatchupMembers(S.catchupWho)) or S.CatchupJoin(S.CatchupMembers(QuestiesBestiesDB.catchupWho))
 
     if not S.catchupWho then
         for _, partner in ipairs(S.Partners()) do if S.snaps[partner.name] and not S.catchupWho then S.catchupWho = partner.name end end
@@ -2435,7 +2435,7 @@ local function UpdateCatchup(page)
 
     -- keep the chosen zone if it's still in the list; only pick a new one when the search filtered it out
     if page.follow and q == "" then
-        local catchup = SterlingQuestDB.catchup
+        local catchup = QuestiesBestiesDB.catchup
         local here = S.CatchupHere(zones)
 
         -- on a path through every zone that's the one to show, whichever zone you're in
@@ -2611,7 +2611,7 @@ local function UpdateCatchup(page)
     page.psb:Set(page.offset, visible, #flat)
     page.planEmpty:SetText(#flat > 0 and "" or plan.zone.key ~= S.ALL_ZONES and "Nothing to catch up on here." or plan.legs and "Nothing you can do right now." or "Working out the path...")
 
-    local active = SterlingQuestDB.catchup and SterlingQuestDB.catchup.who == who and SterlingQuestDB.catchup.zone == page.zone
+    local active = QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who == who and QuestiesBestiesDB.catchup.zone == page.zone
 
     page.start:SetEnabled(plan.total > 0); page.start:SetText(active and "Restart" or "Start path")
     page.map:SetEnabled(plan.zone.map ~= nil)
@@ -2619,7 +2619,7 @@ local function UpdateCatchup(page)
 end
 
 ---------------------------------------------------------------------------
--- Show on map: the Catch-up list, or the catch-up path you're on, as numbered pins in Sterling's map window.
+-- Show on map: the Catch-up list, or the catch-up path you're on, as numbered pins in the map window.
 -- What the window shows is kept in its tag: { what = "list", who =, zone = } or { what = "path" }, plus sig, to spot changes.
 ---------------------------------------------------------------------------
 -- The Catch-up list as places, with the numbers its rows have: where to pick a quest up, or hand it in once it's in your
@@ -2679,7 +2679,7 @@ local function pathPlaces()
     for i = S.CurrentIndex(), #S.steps do
         local step = S.steps[i]
 
-        if not SterlingQuestDB.manual[i] and not S.StepSatisfied(step) then
+        if not QuestiesBestiesDB.manual[i] and not S.StepSatisfied(step) then
             if step.kind == "deliver" then
                 local from, to = (step.npc or ""):match("^(.-) >> (.*)$")
 
@@ -2727,7 +2727,7 @@ end
 function S.UI_ListMap(tag)
     local shown = S.ViewerTag()
 
-    if shown and shown.what == tag.what and shown.who == tag.who and shown.zone == tag.zone then SterlingQuestMapViewer:Hide() return end
+    if shown and shown.what == tag.what and shown.who == tag.who and shown.zone == tag.zone then QuestiesBestiesMapViewer:Hide() return end
 
     local title, places, map = listMapContent(tag)
 
@@ -2762,12 +2762,12 @@ local function refreshListMap()
     local before = tag.sig
     local title, places = listMapContent(tag)
 
-    if not title or #places == 0 then SterlingQuestMapViewer:Hide() elseif tag.sig ~= before then S.ViewerShowPlaces(title, places, nil, tag) end
+    if not title or #places == 0 then QuestiesBestiesMapViewer:Hide() elseif tag.sig ~= before then S.ViewerShowPlaces(title, places, nil, tag) end
 end
 
 ---------------------------------------------------------------------------
 -- Quest details: levels, reason, chain and partner, then where the quest starts and ends, each with a small map
--- (click it for Sterling's full map). The place line puts the arrow there.
+-- (click it for the full map). The place line puts the arrow there.
 ---------------------------------------------------------------------------
 local details
 local DETAILS_W, MAP_W, MAP_H = 290, 266, 177
@@ -2789,7 +2789,7 @@ end
 
 -- Builds the details window: the quest's name, its info lines, and two place blocks (place line and small map)
 local function buildDetails()
-    details = Window("SterlingQuestDetails", DETAILS_W, 480, "Quest details")
+    details = Window("QuestiesBestiesDetails", DETAILS_W, 480, "Quest details")
     details.name = details:CreateFontString(nil, "OVERLAY", "GameFontNormal"); details.name:SetPoint("TOPLEFT", 12, -38); details.name:SetWidth(DETAILS_W - 24); details.name:SetJustifyH("LEFT")
     details.info = details:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); details.info:SetPoint("TOPLEFT", details.name, "BOTTOMLEFT", 0, -6); details.info:SetWidth(DETAILS_W - 24)
 
@@ -2850,7 +2850,7 @@ function S.UI_QuestDetails(qid, item)
     elseif facts.after then lines[#lines + 1] = "Leads to: " .. facts.after end
 
     -- your catch-up partner's progress on it
-    local who = (item and S.catchupWho) or (SterlingQuestDB.catchup and SterlingQuestDB.catchup.who)
+    local who = (item and S.catchupWho) or (QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who)
     local did = {}
 
     for _, by in ipairs(S.CatchupDoers(who, qid)) do did[by.name] = by.how == "done" and "turned in" or "in their log" end
@@ -2936,7 +2936,7 @@ end
 
 -- The Quest sharing window
 local function buildShare()
-    share = Window("SterlingQuestShare", 320, 200, "Quest sharing")
+    share = Window("QuestiesBestiesShare", 320, 200, "Quest sharing")
 
     share:SetFrameStrata("HIGH")
 
@@ -3099,7 +3099,7 @@ local function showAsk()
 
     if not item then return end
     if not ask then
-        ask = Window("SterlingQuestShareAsk", 300, 96, "Share request")
+        ask = Window("QuestiesBestiesShareAsk", 300, 96, "Share request")
 
         ask:SetFrameStrata("DIALOG")
 
@@ -3138,7 +3138,7 @@ regen:SetScript("OnEvent", function()
     if S.AfterCombat then S.Safe("after combat", S.AfterCombat) end
 end)
 
--- Add a partner: type a name, or invite someone Sterling found in your party, guild or friends.
+-- Add a partner: type a name, or invite someone found in your party, guild or friends.
 local SRC_LABEL = { party = "In your party", guild = "In your guild", friend = "On your friends list", other = "Found elsewhere" }
 
 -- A class's colour
@@ -3155,7 +3155,7 @@ S.ClassRGB = classRGB
 -- The Add a partner window
 function S.UI_AddPartner()
     if not addWin then
-        addWin = Window("SterlingQuestAddPartner", 330, 400, "Add a partner")
+        addWin = Window("QuestiesBestiesAddPartner", 330, 400, "Add a partner")
 
         local frame = addWin
 
@@ -3169,7 +3169,7 @@ function S.UI_AddPartner()
             if n == "" then return end
             if not S.FindPartner(n) and S.PartnersFull() then frame.refresh() return end
 
-            SlashCmdList.STERLINGQUEST("partner " .. n); S.Invite(n); frame.eb:SetText(""); frame.eb:ClearFocus()
+            SlashCmdList.QUESTIESBESTIES("partner " .. n); S.Invite(n); frame.eb:SetText(""); frame.eb:ClearFocus()
         end
 
         frame.go:SetScript("OnClick", addTyped); frame.eb:SetScript("OnEnterPressed", addTyped); frame.eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -3178,7 +3178,7 @@ function S.UI_AddPartner()
 
         frame.hint:SetText("Adds them on your side and sends an invite. They need to accept, unless you're already on their list.")
 
-        frame.head = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal"); frame.head:SetPoint("TOPLEFT", 14, -96); frame.head:SetText("Found with Sterling"); frame.head:SetTextColor(S.LabelColor())
+        frame.head = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal"); frame.head:SetPoint("TOPLEFT", 14, -96); frame.head:SetText("Found near you"); frame.head:SetTextColor(S.LabelColor())
         frame.look = Button(frame, "Look now", 70); frame.look:SetPoint("TOPRIGHT", -14, -92); frame.look:SetScript("OnClick", function() S.DiscoverNow(); C_Timer.After(4, function() if frame:IsShown() then frame.refresh() end end) end)
         frame.rows = {}
 
@@ -3203,11 +3203,11 @@ function S.UI_AddPartner()
 
         frame.empty = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.empty:SetPoint("TOPLEFT", 14, -118); frame.empty:SetPoint("RIGHT", -14, 0); frame.empty:SetJustifyH("LEFT"); frame.empty:SetTextColor(.6, .64, .74)
 
-        frame.empty:SetText("No one yet. Sterling says a quiet hello to your party, guild and online friends; anyone running it shows up here. Only people on the newest version answer.")
+        frame.empty:SetText("No one yet. QuestiesBesties says a quiet hello to your party, guild and online friends; anyone who has it shows up here, and so do people with Sterling Quest Sync.")
 
         frame.more = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.more:SetPoint("BOTTOMLEFT", 14, 10); frame.more:SetTextColor(.6, .64, .74)
 
-        -- Fills the list of Sterling users found nearby
+        -- Fills the list of people found nearby
         frame.refresh = function()
             local list = S.FoundList and S.FoundList() or {}
             local full = S.PartnersFull()
@@ -3247,7 +3247,7 @@ function S.UI_AddPartner()
                         row.name:SetText(item.name); row.name:SetTextColor(.35 + .65 * cr, .35 + .65 * cg, .35 + .65 * cb)
 
                         local cmp = S.CompareVer and S.CompareVer(item.ver, S.ADDON_VER) or 0
-                        local verTxt = item.ver and ((cmp < 0 and "|cffff9b92v" .. item.ver .. " (older)|r") or ("v" .. item.ver)) or ""
+                        local verTxt = item.ver and ((S.IsSterling(item.ver) and "Sterling") or (cmp < 0 and "|cffff9b92v" .. item.ver .. " (older)|r") or ("v" .. item.ver)) or ""
 
                         row.meta:SetText((item.level and ("lvl " .. item.level .. " · ") or "") .. verTxt)
 
@@ -3289,7 +3289,7 @@ local function showInvite()
     if not item then return end
     if S.FindPartner(item.from) then return showInvite() end   -- linked while it waited
     if not invWin then
-        invWin = Window("SterlingQuestInvite", 300, 104, "Sync invite")
+        invWin = Window("QuestiesBestiesInvite", 300, 104, "Sync invite")
 
         invWin:SetFrameStrata("DIALOG")
 
@@ -3376,12 +3376,12 @@ local function buildGrip()
 
         main:GetScript("OnDragStop")(main)
 
-        SterlingQuestDB.opts.mainW, SterlingQuestDB.opts.mainH = math.floor(main:GetWidth() + .5), math.floor(main:GetHeight() + .5)
+        QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = math.floor(main:GetWidth() + .5), math.floor(main:GetHeight() + .5)
 
         paint(false)
         S.UI_Update()
 
-        for _, window in ipairs(S.windows or {}) do if window ~= main and window.sterlingSide and window:IsShown() then pcall(S.PlaceSide, window) end end
+        for _, window in ipairs(S.windows or {}) do if window ~= main and window.bestiesSide and window:IsShown() then pcall(S.PlaceSide, window) end end
     end
 
     grip:SetScript("OnEnter", function() paint(true) end)
@@ -3392,7 +3392,7 @@ local function buildGrip()
         local now = GetTime()
 
         if now - lastClick < .35 then
-            lastClick = 0; SterlingQuestDB.opts.mainW, SterlingQuestDB.opts.mainH = nil, nil
+            lastClick = 0; QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = nil, nil
 
             S.UI_Update()
 
@@ -3433,9 +3433,9 @@ end
 
 -- The main window: title row, tabs, pages
 local function BuildMain()
-    local ver = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("Sterling", "Version")) or (GetAddOnMetadata and GetAddOnMetadata("Sterling", "Version")) or "?"
+    local ver = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("QuestiesBesties", "Version")) or (GetAddOnMetadata and GetAddOnMetadata("QuestiesBesties", "Version")) or "?"
 
-    main = Window("SterlingQuestFrame", STD_W, STD_H, "Sterling Quest Sync")
+    main = Window("QuestiesBestiesFrame", STD_W, STD_H, "QuestiesBesties")
 
     buildGrip()
 
@@ -3446,7 +3446,7 @@ local function BuildMain()
     main.Tabs = {}
 
     for i, t in ipairs({ { "catchup", "Catch-up" }, { "path", "Path" }, { "sync", "Sync" } }) do
-        local button = S.BlizzTab(main, "SterlingQuestFrameTab" .. i, i, t[2])
+        local button = S.BlizzTab(main, "QuestiesBestiesFrameTab" .. i, i, t[2])
 
         button:SetScript("OnClick", function() S.UI_Tab(t[1]) end)
 
@@ -3513,13 +3513,13 @@ local function UpdatePath(page)
         local card = page.card
 
         if page.undo then
-            local any = (S.lastJump and #S.lastJump > 0) or (SterlingQuestDB.manual and next(SterlingQuestDB.manual) ~= nil)
+            local any = (S.lastJump and #S.lastJump > 0) or (QuestiesBestiesDB.manual and next(QuestiesBestiesDB.manual) ~= nil)
 
             page.undo:SetEnabled(any and true or false)
         end
 
         if card and card.done then card.done:SetEnabled(S.steps[S.CurrentIndex()] ~= nil) end
-        if page.auto then page.auto:SetChecked(SterlingQuestDB.path) end
+        if page.auto then page.auto:SetChecked(QuestiesBestiesDB.path) end
     end
 
     page.clear:SetShown(S.catchupLabel ~= nil or #S.steps > 0)
@@ -3592,9 +3592,9 @@ local function UpdatePath(page)
 
     local shown = 0
 
-    if SterlingQuestDB.opts.expanded == nil then SterlingQuestDB.opts.expanded = true end
+    if QuestiesBestiesDB.opts.expanded == nil then QuestiesBestiesDB.opts.expanded = true end
 
-    local compact = not SterlingQuestDB.opts.expanded
+    local compact = not QuestiesBestiesDB.opts.expanded
 
     -- compact: no tabs, the page right under the title
     if page.compactState ~= compact then
@@ -3610,8 +3610,8 @@ local function UpdatePath(page)
 
     fitWindow(compact and 38 + 20 + 58 + 8 + 21 + 12)
 
-    local maxRows = SterlingQuestDB.opts.expanded and pathRowsFit(page) or SHOW_SMALL
-    local gap = SterlingQuestDB.opts.expanded and (page.rowGap or 18) or 18
+    local maxRows = QuestiesBestiesDB.opts.expanded and pathRowsFit(page) or SHOW_SMALL
+    local gap = QuestiesBestiesDB.opts.expanded and (page.rowGap or 18) or 18
 
     if page.lastGap ~= gap then
         page.lastGap = gap
@@ -3620,7 +3620,7 @@ local function UpdatePath(page)
     end
 
     page.listArea:SetHeight(math.max(18, maxRows * gap))
-    page.more:SetText(SterlingQuestDB.opts.expanded and "Less" or "More")
+    page.more:SetText(QuestiesBestiesDB.opts.expanded and "Less" or "More")
 
     -- list window: by default the steps after the current one; wheel to look back at done steps
     if page.lastIndex ~= i then page.scrolled = false; page.lastIndex = i end
@@ -3759,12 +3759,12 @@ local function versionNotice()
         n:Show()
     elseif newer then
         n:SetBackdropColor(.4, .28, .06, .95); n:SetBackdropBorderColor(1, .78, .3, .6); n.text:SetTextColor(1, .92, .75)
-        n.text:SetText(S.Mark("warn") .. "Outdated: " .. newer[1] .. " has a newer Sterling (v" .. tostring(newer[2]) .. "). Sync still works; update yours.")
+        n.text:SetText(S.Mark("warn") .. "Outdated: " .. newer[1] .. " has a newer version (v" .. tostring(newer[2]) .. "). Sync still works; update yours.")
         n:Show()
     else n:Hide() end
 end
 
--- Screenshot mode tag: a clear amber "TEST DATA" in the title bar while /st testmode is on.
+-- Screenshot mode tag: a clear amber "TEST DATA" in the title bar while /qb testmode is on.
 function S.UI_TestTag()
     if not main then return end
     if not main.testTag then
@@ -3805,14 +3805,14 @@ function S.UI_Update()
     refreshProfile()
 end
 
--- Compare: its own window, opened from a partner's right-click menu (or /st compare)
+-- Compare: its own window, opened from a partner's right-click menu (or /qb compare)
 local cmpWin
 
 -- Opens the Compare window for a partner
 function S.UI_Compare(name)
     if name then S.SelectPartner(name) end
     if not cmpWin then
-        cmpWin = Window("SterlingQuestCompare", 370, STD_H, "Compare")
+        cmpWin = Window("QuestiesBestiesCompare", 370, STD_H, "Compare")
 
         local page = CreateFrame("Frame", nil, cmpWin); page:SetPoint("TOPLEFT", 12, -38); page:SetPoint("BOTTOMRIGHT", -12, 12)
         local inset = S.Inset(cmpWin); if inset then inset:SetPoint("TOPLEFT", 6, -30); inset:SetPoint("BOTTOMRIGHT", -6, 6); page:SetFrameLevel(inset:GetFrameLevel() + 2) end
@@ -3832,7 +3832,7 @@ local optWin
 -- Opens Options
 function S.UI_Options()
     if not optWin then
-        optWin = Window("SterlingQuestOptions", 480, 560, "Sterling Quest Sync options")
+        optWin = Window("QuestiesBestiesOptions", 480, 560, "QuestiesBesties options")
 
         local page = CreateFrame("Frame", nil, optWin); page:SetPoint("TOPLEFT", 12, -38); page:SetPoint("BOTTOMRIGHT", -10, 12)
         local inset = S.Inset(optWin); if inset then inset:SetPoint("TOPLEFT", 6, -30); inset:SetPoint("BOTTOMRIGHT", -6, 6); page:SetFrameLevel(inset:GetFrameLevel() + 2) end
@@ -3845,7 +3845,7 @@ function S.UI_Options()
         page.tabIndex, page.Tabs = {}, {}
 
         for i, t in ipairs(OPT_TABS) do
-            local button = S.BlizzTab(optWin, "SterlingQuestOptionsTab" .. i, i, t[2])
+            local button = S.BlizzTab(optWin, "QuestiesBestiesOptionsTab" .. i, i, t[2])
 
             button:SetScript("OnClick", function() page.ShowTab(t[1]) end)
 
@@ -3857,7 +3857,7 @@ function S.UI_Options()
         S.LayoutTabs(optWin, page.Tabs)
 
         -- tabs belong to the window, but selecting goes through the page: point it at the window's layout
-        page.sterlingApplyTabs = function() if optWin.sterlingApplyTabs then optWin.sterlingApplyTabs() end end
+        page.bestiesApplyTabs = function() if optWin.bestiesApplyTabs then optWin.bestiesApplyTabs() end end
 
         page.ShowTab("general")
         optWin:HookScript("OnShow", function() S.UI_Update() end)
@@ -3892,11 +3892,11 @@ end
 -- The Everyone window: every quest in anyone's log, one column per partner
 function S.UI_Everyone()
     if not every then
-        every = Window("SterlingQuestEveryone", 560, 420, "Everyone's quests")
+        every = Window("QuestiesBestiesEveryone", 560, 420, "Everyone's quests")
 
         every:SetFrameStrata("HIGH")
 
-        every.sf = CreateFrame("ScrollFrame", "SterlingQuestEveryoneScroll", every, "UIPanelScrollFrameTemplate")
+        every.sf = CreateFrame("ScrollFrame", "QuestiesBestiesEveryoneScroll", every, "UIPanelScrollFrameTemplate")
 
         every.sf:SetPoint("TOPLEFT", 14, -70); every.sf:SetPoint("BOTTOMRIGHT", -36, 34)
 
@@ -4080,7 +4080,7 @@ local function MenuFrame(level)
 
     if m then return m end
 
-    m = Box(UIParent, "SterlingQuestMenu" .. level)
+    m = Box(UIParent, "QuestiesBestiesMenu" .. level)
 
     m:SetFrameStrata("FULLSCREEN_DIALOG"); m:SetFrameLevel(50 + level * 5); m:SetClampedToScreen(true); m:EnableMouse(true)
     m:SetBackdropColor(.1, .12, .17, .98); m:SetBackdropBorderColor(.33, .38, .5, 1)
@@ -4090,7 +4090,7 @@ local function MenuFrame(level)
     m:Hide()
 
     if level == 1 then
-        tinsert(UISpecialFrames, "SterlingQuestMenu1")
+        tinsert(UISpecialFrames, "QuestiesBestiesMenu1")
         m:SetScript("OnHide", function() HideMenus(2) end)
         m:RegisterEvent("GLOBAL_MOUSE_DOWN")
         m:SetScript("OnEvent", function(self)
@@ -4186,7 +4186,7 @@ end
 -- Small pop-ups: a question, or one line to type
 ---------------------------------------------------------------------------
 local function BuildSave()
-    save = Window("SterlingQuestSaveFrame", 250, 120, "")
+    save = Window("QuestiesBestiesSaveFrame", 250, 120, "")
 
     save:SetFrameStrata("DIALOG")
 
@@ -4206,7 +4206,7 @@ local function BuildSave()
 
         local w = S.activeWin
 
-        if not (w and w ~= self and w:IsShown()) then w = _G.SterlingQuestFrame end
+        if not (w and w ~= self and w:IsShown()) then w = _G.QuestiesBestiesFrame end
         if w and w ~= self and w:IsShown() then self:ClearAllPoints(); self:SetPoint("CENTER", w, "CENTER", 0, 0) end
     end)
 
@@ -4252,11 +4252,11 @@ end
 -- Export / import box
 ---------------------------------------------------------------------------
 local function BuildBox()
-    box = Window("SterlingQuestBoxFrame", 460, 250, "Sterling")
+    box = Window("QuestiesBestiesBoxFrame", 460, 250, "QuestiesBesties")
 
     box:SetFrameStrata("DIALOG")
 
-    local sf = CreateFrame("ScrollFrame", "SterlingQuestBoxScroll", box, "UIPanelScrollFrameTemplate")
+    local sf = CreateFrame("ScrollFrame", "QuestiesBestiesBoxScroll", box, "UIPanelScrollFrameTemplate")
 
     sf:SetPoint("TOPLEFT", 18, -60); sf:SetPoint("BOTTOMRIGHT", -36, 42)
 
@@ -4441,7 +4441,7 @@ end
 -- name: the partner to make a string for (nil = none picked yet). text: a string to drop in the paste box.
 function S.UI_Offline(name, text)
     if not offWin then
-        offWin = Window("SterlingQuestOffline", 460, 430, "Offline sync")
+        offWin = Window("QuestiesBestiesOffline", 460, 430, "Offline sync")
 
         local frame = offWin
 
@@ -4471,7 +4471,7 @@ function S.UI_Offline(name, text)
         -- your string
         frame.outHead = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal"); frame.outHead:SetPoint("TOPLEFT", 14, -94); frame.outHead:SetText("Your string"); frame.outHead:SetTextColor(S.LabelColor())
         frame.outInfo = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.outInfo:SetPoint("TOPLEFT", frame.outHead, "TOPRIGHT", 10, -1); frame.outInfo:SetPoint("RIGHT", -14, 0); frame.outInfo:SetJustifyH("RIGHT"); frame.outInfo:SetTextColor(.56, .6, .7); frame.outInfo:SetWordWrap(false)
-        frame.out = TextField(frame, "SterlingQuestOfflineOut", "Press Make string")
+        frame.out = TextField(frame, "QuestiesBestiesOfflineOut", "Press Make string")
 
         frame.out.sf:SetPoint("TOPLEFT", 18, -116); frame.out.sf:SetPoint("TOPRIGHT", -36, -116); frame.out.sf:SetHeight(72)
 
@@ -4497,7 +4497,7 @@ function S.UI_Offline(name, text)
 
         -- their string
         frame.inHead = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal"); frame.inHead:SetPoint("TOPLEFT", 14, -234); frame.inHead:SetText("Their string"); frame.inHead:SetTextColor(S.LabelColor())
-        frame.inn = TextField(frame, "SterlingQuestOfflineIn", "Ctrl+V to paste here. Several parts can go in one after another.")
+        frame.inn = TextField(frame, "QuestiesBestiesOfflineIn", "Ctrl+V to paste here. Several parts can go in one after another.")
 
         frame.inn.sf:SetPoint("TOPLEFT", 18, -256); frame.inn.sf:SetPoint("TOPRIGHT", -36, -256); frame.inn.sf:SetHeight(72)
         frame.inn.eb:SetScript("OnTextChanged", function(self) frame.inn.placeholder:SetShown(self:GetText() == "") end)
@@ -4546,14 +4546,14 @@ local mm
 
 -- The minimap button
 local function BuildMinimap()
-    mm = CreateFrame("Button", "SterlingQuestMinimapButton", Minimap)
+    mm = CreateFrame("Button", "QuestiesBestiesMinimapButton", Minimap)
 
     mm:SetSize(31, 31); mm:SetFrameStrata("MEDIUM"); mm:SetFrameLevel(8)
     mm:RegisterForClicks("LeftButtonUp", "RightButtonUp"); mm:RegisterForDrag("LeftButton")
 
-    -- The medallion is the whole button (its brass rim is the edge), like Sterling Loot Tracker's.
-    local icon = mm:CreateTexture(nil, "ARTWORK"); icon:SetAllPoints(); icon:SetTexture("Interface\\AddOns\\Sterling\\Media\\icon")
-    local hl = mm:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetTexture("Interface\\AddOns\\Sterling\\Media\\icon"); hl:SetBlendMode("ADD"); hl:SetAlpha(0.35)
+    -- The medallion is the whole button (its rim is the edge).
+    local icon = mm:CreateTexture(nil, "ARTWORK"); icon:SetAllPoints(); icon:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon")
+    local hl = mm:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon"); hl:SetBlendMode("ADD"); hl:SetAlpha(0.35)
 
     -- Follows the minimap's edge: round, square (square map addons set GetMinimapShape) and the corner/side shapes.
     -- true = that quarter is round. Quarters: 1 bottom-right, 2 bottom-left, 3 top-right, 4 top-left.
@@ -4570,7 +4570,7 @@ local function BuildMinimap()
 
     -- Places the button around the minimap (round or square)
     local function place()
-        local a = math.rad(SterlingQuestDB.minimapAngle or 200)
+        local a = math.rad(QuestiesBestiesDB.minimapAngle or 200)
         local x, y = math.cos(a), math.sin(a)
         local q = 1
 
@@ -4606,7 +4606,7 @@ local function BuildMinimap()
     mm:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", function()
         local mx, my = Minimap:GetCenter(); local cx, cy = GetCursorPosition(); local s = UIParent:GetEffectiveScale()
 
-        SterlingQuestDB.minimapAngle = math.deg(math.atan2(cy / s - my, cx / s - mx)); place()
+        QuestiesBestiesDB.minimapAngle = math.deg(math.atan2(cy / s - my, cx / s - mx)); place()
     end) end)
 
     mm:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
@@ -4615,7 +4615,7 @@ local function BuildMinimap()
     end)
 
     mm:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine("|TInterface\\AddOns\\Sterling\\Media\\icon:16:16:0:0|t Sterling Quest Sync")
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine("|TInterface\\AddOns\\QuestiesBesties\\Media\\icon:16:16:0:0|t QuestiesBesties")
 
         local step = S.steps[S.CurrentIndex()]
 
@@ -4629,18 +4629,18 @@ local function BuildMinimap()
     mm:SetScript("OnLeave", function() GameTooltip:Hide() end)
     place()
 
-    if SterlingQuestDB.hideMinimap then mm:Hide() end
+    if QuestiesBestiesDB.hideMinimap then mm:Hide() end
 end
 
 -- Key bindings (Bindings.xml)
-BINDING_HEADER_STERLINGQUEST = "Sterling Quest Sync"
-BINDING_NAME_STERLINGQUEST_DONE = "Mark current step done"
-BINDING_NAME_STERLINGQUEST_MAP = "Path on the map"
-BINDING_NAME_STERLINGQUEST_WINDOW = "Toggle window"
+BINDING_HEADER_QUESTIESBESTIES = "QuestiesBesties"
+BINDING_NAME_QUESTIESBESTIES_DONE = "Mark current step done"
+BINDING_NAME_QUESTIESBESTIES_MAP = "Path on the map"
+BINDING_NAME_QUESTIESBESTIES_WINDOW = "Toggle window"
 
 -- The key bindings
-function SterlingQuest_Bind(what)
-    if what == "done" then SterlingQuestDB.manual[S.CurrentIndex()] = true; S.Recalc(false)
+function QuestiesBesties_Bind(what)
+    if what == "done" then QuestiesBestiesDB.manual[S.CurrentIndex()] = true; S.Recalc(false)
     elseif what == "map" then S.UI_PathMap()
     elseif what == "window" then S.UI_Toggle() end
 end
@@ -4650,13 +4650,13 @@ function S.UI_Init()
     BuildMain(); BuildSave(); BuildBox(); BuildMinimap()
     S.UI_Tab(current)
 
-    if SterlingQuestDB.shown ~= false then main:Show() end
+    if QuestiesBestiesDB.shown ~= false then main:Show() end
 
-    main:HookScript("OnShow", function() SterlingQuestDB.shown = true; S.UI_Update() end)
-    main:HookScript("OnHide", function() SterlingQuestDB.shown = false end)
+    main:HookScript("OnShow", function() QuestiesBestiesDB.shown = true; S.UI_Update() end)
+    main:HookScript("OnHide", function() QuestiesBestiesDB.shown = false end)
 end
 
--- Reset all settings: builds every Sterling window again, without a /reload.
+-- Reset all settings: builds every QuestiesBesties window again, without a /reload.
 -- The old frames are hidden and left alone (the game can't delete frames); the new ones take their names.
 function S.UI_Rebuild()
     local wasShown = main and main:IsShown()
@@ -4679,8 +4679,8 @@ function S.UI_Rebuild()
     S.tabTextPt = nil
 
     BuildMain(); BuildSave(); BuildBox()
-    main:HookScript("OnShow", function() SterlingQuestDB.shown = true; S.UI_Update() end)
-    main:HookScript("OnHide", function() SterlingQuestDB.shown = false end)
+    main:HookScript("OnShow", function() QuestiesBestiesDB.shown = true; S.UI_Update() end)
+    main:HookScript("OnHide", function() QuestiesBestiesDB.shown = false end)
     S.UI_Tab(current)
 
     if wasShown then main:Show() end

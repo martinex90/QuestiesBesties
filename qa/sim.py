@@ -1,7 +1,7 @@
 import os as _os; QA = _os.path.dirname(_os.path.abspath(__file__)); ROOT = _os.path.dirname(QA)
 import sys, re, random
 from lupa import lua51
-SRC = _os.environ.get("STERLING_SRC", _os.path.join(ROOT, "Sterling"))
+SRC = _os.environ.get("ADDON_SRC", _os.path.join(ROOT, "QuestiesBesties"))
 wire = []      # (to, prefix, text, chan, sender)
 players = {}
 LOSS = {}
@@ -10,9 +10,10 @@ UNCACHED = set()  # guids the client hasn't seen yet (returns nothing)
 def _pinfo(guid):
     if guid in UNCACHED or guid not in GUIDS: return None
     return (None, None, None, None, None, GUIDS[guid], "")
+def addon(src=SRC): return next(f[:-4] for f in _os.listdir(src) if f.endswith(".toc"))   # the old copy in fixtures is still called Sterling
 def toc(src=SRC):
     meta, files = {}, []
-    for line in open(f"{src}/Sterling.toc", encoding="utf-8"):
+    for line in open(f"{src}/{addon(src)}.toc", encoding="utf-8"):
         line = line.strip()
         m = re.match(r"##\s*([^:]+):\s*(.*)", line)
         if m: meta[m.group(1).strip()] = m.group(2).strip()
@@ -48,9 +49,9 @@ class Player:
         load = L.eval("function(src, name) local f, e = loadstring(src, name); if not f then error(e) end return f end")
         for f in files:
             if f.lower().endswith(".xml"): continue
-            load(open(f"{src}/{f}", encoding="utf-8").read(), "@" + f)("Sterling", self.S)
+            load(open(f"{src}/{f}", encoding="utf-8").read(), "@" + f)(addon(src), self.S)
         self.fire = L.eval("FIRE")
-        self.fire("ADDON_LOADED", "Sterling"); self.fire("PLAYER_LOGIN"); self.fire("PLAYER_ENTERING_WORLD", True, False)
+        self.fire("ADDON_LOADED", addon(src)); self.fire("PLAYER_LOGIN"); self.fire("PLAYER_ENTERING_WORLD", True, False)
         players[name] = self
     def lua(self, code): return self.L.execute(code)
     def ev(self, code): return self.L.eval(code)

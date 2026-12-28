@@ -8,7 +8,7 @@ def check(name, cond, extra=""):
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
 def clean(t): return re.sub(r"\|c\w{8}|\|r", "", str(t))
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 P = sim.Player("Kaelith Emberfall", [], [6], level=38, account=ACC, questie=True, tomtom=True)
 L, S = P.L, P.S
 def do(code): return L.eval("function(S) " + code + " end")(S)
@@ -27,7 +27,7 @@ C_Map.GetMapArtLayerTextures = function() local t = {}; for i = 1, 12 do t[i] = 
 WP = nil
 TomTom.AddWaypoint = function(self, map, x, y, opts) WP = { map = map, x = x, y = y, title = opts and opts.title }; return {} end
 S.ReadCompleted = function() return { [6] = true } end
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "HUNTER" } }
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "HUNTER" } }
 S.snaps["Brannoc Ashvale"] = { log = {}, completed = { [90] = true, [91] = true, [92] = true }, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = "Brannoc Ashvale" }
 S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; S.UI_Update()
 ''')
@@ -40,7 +40,7 @@ return {}''' % qid).values()]
 
 # The details window's text: name, info, and each shown block's place line
 def shown_details():
-    res = do('''local d = SterlingQuestDetails
+    res = do('''local d = QuestiesBestiesDetails
 if not (d and d:IsShown()) then return nil end
 local out = { name = d.name:GetText(), info = d.info:GetText(), blocks = {} }
 for i, b in ipairs(d.blocks) do if b:IsShown() then out.blocks[#out.blocks + 1] = { text = b.text:GetText(), map = b.map:IsShown(), pins = #b.map.st.pinList, paths = #b.map.st.paths } end end
@@ -65,39 +65,39 @@ check("details: your partner's progress", d and (do('return S.PartnerLabel("Bran
 check("details: pick up with its place", d and len(d["blocks"]) == 2 and d["blocks"][0]["text"].startswith("Pick up: Warden Tal, Riverglades, Westwind Camp (4"), d)
 check("details: hand in in another zone", d and d["blocks"][1]["text"] == "Hand in: Far Guy, Riverpaw Hollow (10, 10)", d)
 check("details: a map for each, a pin for every spawn", d and d["blocks"][0]["map"] and d["blocks"][1]["map"] and d["blocks"][0]["pins"] == 2 and d["blocks"][1]["pins"] == 1, d)
-check("details: beside the main window, not on it", do('local a, b = SterlingQuestDetails, SterlingQuestFrame; return a:GetLeft() >= b:GetRight() or a:GetRight() <= b:GetLeft()'))
+check("details: beside the main window, not on it", do('local a, b = QuestiesBestiesDetails, QuestiesBestiesFrame; return a:GetLeft() >= b:GetRight() or a:GetRight() <= b:GetLeft()'))
 
 # the small map: a quarter of the zone around the pin, kept inside the zone
-m = do('''local m = SterlingQuestDetails.blocks[1].map; local st = m.st
+m = do('''local m = QuestiesBestiesDetails.blocks[1].map; local st = m.st
 local vw = m.view:GetWidth(); local W = m.canvas:GetWidth()
 return { vw = vw, W = W, ox = st.ox, zoom = st.zoom, ok = st.ox <= 0 and st.ox >= vw - W }''')
 check("small map: zoomed to a quarter of the zone (twice the view's width)", abs(float(m["W"]) - 2 * float(m["vw"])) < 1.5 and m["zoom"] == 2, dict(m.items()))
 check("small map: the zone always covers the view", bool(m["ok"]), dict(m.items()))
-do('local m = SterlingQuestDetails.blocks[1].map; m.view._scripts.OnMouseWheel(m.view, 1)')
-check("small map: the wheel zooms in", do('return SterlingQuestDetails.blocks[1].map.st.zoom') > 2)
+do('local m = QuestiesBestiesDetails.blocks[1].map; m.view._scripts.OnMouseWheel(m.view, 1)')
+check("small map: the wheel zooms in", do('return QuestiesBestiesDetails.blocks[1].map.st.zoom') > 2)
 
 # drag moves it; a drag is not a click
 do('''IsMouseButtonDown = function() return true end
 GetCursorPosition = function() return 100, 100 end
-local m = SterlingQuestDetails.blocks[1].map; OX0 = m.st.ox
+local m = QuestiesBestiesDetails.blocks[1].map; OX0 = m.st.ox
 m.view._scripts.OnMouseDown(m.view, "LeftButton")
 GetCursorPosition = function() return 80, 110 end
 m.view._scripts.OnUpdate(m.view, .02)
 m.view._scripts.OnMouseUp(m.view, "LeftButton")
 IsMouseButtonDown = function() return false end''')
-check("small map: dragging moves it", do('return SterlingQuestDetails.blocks[1].map.st.ox ~= OX0 and SterlingQuestDetails.blocks[1].map.st.dragged'))
-check("small map: a drag doesn't open the full map", not do('return SterlingQuestMapViewer ~= nil and SterlingQuestMapViewer:IsShown()'))
+check("small map: dragging moves it", do('return QuestiesBestiesDetails.blocks[1].map.st.ox ~= OX0 and QuestiesBestiesDetails.blocks[1].map.st.dragged'))
+check("small map: a drag doesn't open the full map", not do('return QuestiesBestiesMapViewer ~= nil and QuestiesBestiesMapViewer:IsShown()'))
 
 # a plain click: Sterling's full map
 do('''GetCursorPosition = function() return 100, 100 end
-local m = SterlingQuestDetails.blocks[1].map
+local m = QuestiesBestiesDetails.blocks[1].map
 m.view._scripts.OnMouseDown(m.view, "LeftButton"); m.view._scripts.OnMouseUp(m.view, "LeftButton")''')
 sim.pump(1)
-check("small map: a click opens Sterling's full map", do('return SterlingQuestMapViewer ~= nil and SterlingQuestMapViewer:IsShown()'))
-check("full map: titled with the quest", do('return SterlingQuestMapViewer.title:GetText()') == "Long Road", do('return SterlingQuestMapViewer.title:GetText()'))
+check("small map: a click opens Sterling's full map", do('return QuestiesBestiesMapViewer ~= nil and QuestiesBestiesMapViewer:IsShown()'))
+check("full map: titled with the quest", do('return QuestiesBestiesMapViewer.title:GetText()') == "Long Road", do('return QuestiesBestiesMapViewer.title:GetText()'))
 
 # the full map: a pin on every spot, the list beside it, and a pin click sets the arrow
-m = do('''local w = SterlingQuestMapViewer; local out = { pins = {}, tips = {}, texts = {} }
+m = do('''local w = QuestiesBestiesMapViewer; local out = { pins = {}, tips = {}, texts = {} }
 local function walk(f)
     for _, r in ipairs(f._children) do if r._kind == "FontString" and r._shown and r:GetText() then out.texts[#out.texts + 1] = r:GetText() end end
     for _, c in ipairs(f._children) do
@@ -120,15 +120,15 @@ check("full map: the pin names the NPC, spot and what to do", any(t.startswith("
 check("full map: the side panel lists both places", "PICK UP" in texts and "TURN IN" in texts, texts)
 do('WP = nil; PIN._scripts.OnMouseUp(PIN, "LeftButton")')
 check("full map: a click on a pin sets the arrow", do('return WP ~= nil and WP.map') == 1500)
-do('OPENED = nil; OpenWorldMap = function(id) OPENED = id end; SterlingQuestMapViewer.world._scripts.OnClick(SterlingQuestMapViewer.world)')
+do('OPENED = nil; OpenWorldMap = function(id) OPENED = id end; QuestiesBestiesMapViewer.world._scripts.OnClick(QuestiesBestiesMapViewer.world)')
 check("full map: World map opens the game's map on that zone", do('return OPENED') == 1500)
 do('S.StopFollowing()'); sim.pump(1)
-check("full map: starting or stopping a path leaves it alone", do('return SterlingQuestMapViewer.title:GetText()') == "Long Road")
-do('SterlingQuestMapViewer:Hide()')
-check("full map: nothing on it once closed", do('return S.ViewerTag()') is None and not do('return SterlingQuestMapViewer:IsShown()'))
+check("full map: starting or stopping a path leaves it alone", do('return QuestiesBestiesMapViewer.title:GetText()') == "Long Road")
+do('QuestiesBestiesMapViewer:Hide()')
+check("full map: nothing on it once closed", do('return S.ViewerTag()') is None and not do('return QuestiesBestiesMapViewer:IsShown()'))
 
 # the place line sets the arrow
-do('SterlingQuestDetails.blocks[1].head._scripts.OnClick(SterlingQuestDetails.blocks[1].head)')
+do('QuestiesBestiesDetails.blocks[1].head._scripts.OnClick(QuestiesBestiesDetails.blocks[1].head)')
 wp = do('return WP')
 check("place line: sets the TomTom arrow there", wp is not None and wp["map"] == 1500 and abs(float(wp["x"]) - .405) < .001, wp and dict(wp.items()))
 
@@ -140,7 +140,7 @@ do('S.UI_QuestDetails(92)')
 d = shown_details()
 check("item start: says so, no map", d and d["blocks"][0]["text"] == "Pick up: starts from an item: Torn Note" and not d["blocks"][0]["map"], d)
 check("wanderer: its path on the hand-in map", d and d["blocks"][1]["map"] and d["blocks"][1]["paths"] == 1, d)
-check("wanderer: the path is drawn", do('local n = 0; for _, l in ipairs(SterlingQuestDetails.blocks[2].map.st.lines) do if l:IsShown() then n = n + 1 end end return n') == 2)
+check("wanderer: the path is drawn", do('local n = 0; for _, l in ipairs(QuestiesBestiesDetails.blocks[2].map.st.lines) do if l:IsShown() then n = n + 1 end end return n') == 2)
 do('S.UI_QuestDetails(92)')
 check("the same quest again closes it", shown_details() is None)
 
@@ -150,9 +150,9 @@ qid = do('''IsShiftKeyDown = function() return true end
 local p = S.UI_Page("path")
 for _, r in ipairs(p.rows) do if r:IsShown() and r.step and r.step.qid then r._scripts.OnMouseUp(r, "LeftButton"); IsShiftKeyDown = function() return false end; return r.step.qid end end
 IsShiftKeyDown = function() return false end''')
-check("Path: shift-click a step opens its details", qid is not None and do('return SterlingQuestDetails:IsShown() and SterlingQuestDetails.qid') == qid, qid)
-do('SterlingQuestDetails:Hide()')
+check("Path: shift-click a step opens its details", qid is not None and do('return QuestiesBestiesDetails:IsShown() and QuestiesBestiesDetails.qid') == qid, qid)
+do('QuestiesBestiesDetails:Hide()')
 cur = do('local step = S.steps[S.CurrentIndex()]; local c = S.UI_Page("path").card; c.qBtn._scripts.OnClick(c.qBtn); return step and step.qid')
-check("Path: the card's quest name opens its details", cur is not None and do('return SterlingQuestDetails:IsShown() and SterlingQuestDetails.qid') == cur, cur)
+check("Path: the card's quest name opens its details", cur is not None and do('return QuestiesBestiesDetails:IsShown() and QuestiesBestiesDetails.qid') == cur, cur)
 check("no errors", P.errors() == 0, P.errors())
 print("ALL OK" if ok else "SOME FAILED")

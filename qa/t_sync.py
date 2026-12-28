@@ -5,11 +5,11 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 A = sim.Player("Kaelith Emberfall", [(188, "Tiger Mastery"), (200, "Raptor Mastery")], [185, 186, 187], account=ACC)
 B = sim.Player("Brannoc Ashvale", [(200, "Raptor Mastery")], [185, 186, 187, 188] + list(range(1000, 1700)), account=ACC, level=39)
 A.S.AddPartner("Brannoc Ashvale", True); B.S.AddPartner("Kaelith Emberfall", True)
-A.lua('SterlingQuestDB.opts.chat_sync = 1'); B.lua('SterlingQuestDB.opts.chat_sync = 1')
+A.lua('QuestiesBestiesDB.opts.chat_sync = 1'); B.lua('QuestiesBestiesDB.opts.chat_sync = 1')
 check("versions: build from toc", A.S.BUILD == A.S.BuildOf(A.S.ADDON_VER) and A.S.BuildOf("0.2.30") == 230000)
 check("BuildOf old scheme", A.S.BuildOf("6.29") == 229000 and A.S.BuildOf("5.84") == 184000 and A.S.BuildOf("6.0") == 200000 and A.S.BuildOf("5.37") == 137000)
 check("BuildOf future", A.S.BuildOf("0.3.0") == 300000 and A.S.BuildOf("1.0.0") == 10000000 and A.S.BuildOf("0.2.31") == 231000)
@@ -24,25 +24,29 @@ while t < 90 and not any("Sync complete" in c for c in A.L.globals().CHAT.values
 ac = [clean(c) for c in A.chat()]
 check("full sync completes through ChatThrottleLib", any("Sync complete" in c for c in ac), ac)
 print("   full sync of 704 finished quests took about %ds of game time" % t)
-check("A holds B's log", A.ev('(function() local n = 0; for _ in pairs(SterlingQuestDB.snaps) do n = n + 1 end return n end)()') == 1)
+check("A holds B's log", A.ev('(function() local n = 0; for _ in pairs(QuestiesBestiesDB.snaps) do n = n + 1 end return n end)()') == 1)
 nd = A.L.eval('function(S) local n = 0; for _ in pairs(S.snaps["Brannoc Ashvale"].completed) do n = n + 1 end return n end')(A.S)
 check("A sees all 704 of B's finished quests", nd == 704, nd)
 check("keys swapped by whisper (both halves on both sides)", A.S.KeyState("Brannoc Ashvale") == "signed" and B.S.KeyState("Kaelith Emberfall") == "signed")
 ka = A.L.eval('function(S) local p = S.FindPartner("Brannoc Ashvale"); return p.k1 .. "/" .. p.k2 end')(A.S)
 kb = B.L.eval('function(S) local p = S.FindPartner("Kaelith Emberfall"); return p.k2 .. "/" .. p.k1 end')(B.S)
 check("the two sides hold the same pair of halves", ka == kb, (ka, kb))
-check("confirmed copy remembered for offline sync", A.ev('SterlingQuestDB.offline and SterlingQuestDB.offline["Brannoc Ashvale"] and SterlingQuestDB.offline["Brannoc Ashvale"].base ~= nil'))
+check("confirmed copy remembered for offline sync", A.ev('QuestiesBestiesDB.offline and QuestiesBestiesDB.offline["Brannoc Ashvale"] and QuestiesBestiesDB.offline["Brannoc Ashvale"].base ~= nil'))
 check("version state: same", A.S.VersionState("Brannoc Ashvale") == "same" or A.L.eval('function(S) return (S.VersionState("Brannoc Ashvale")) end')(A.S) == "same")
 # a change on B travels as a delta
 B.lua('QLOG = {}; QDONE[200] = true'); B.fire("QUEST_TURNED_IN", 200); sim.pump(12)
 check("B's turn-in arrives at A as a change", A.L.eval('function(S) return S.snaps["Brannoc Ashvale"].completed[200] == true and S.snaps["Brannoc Ashvale"].log[200] == nil end')(A.S))
 # version states
-A.L.eval('function(S) S.addonVers["Brannoc Ashvale"] = "6.29" end')(A.S)
+A.L.eval('function(S) S.ADDON_VER = "1.2.0"; S.addonVers["Brannoc Ashvale"] = "1.1.9" end')(A.S)
 st = A.L.eval('function(S) local a, b, c = S.VersionState("Brannoc Ashvale"); return a .. "," .. tostring(b) .. "," .. tostring(c) end')(A.S)
-check("older addon, same protocol = older/they", st == "older,they,6.29", st)
-A.L.eval('function(S) S.addonVers["Brannoc Ashvale"] = "0.9.99" end')(A.S)
+check("older addon, same protocol = older/they", st == "older,they,1.1.9", st)
+A.L.eval('function(S) S.addonVers["Brannoc Ashvale"] = "1.3.0" end')(A.S)
 st = A.L.eval('function(S) local a, b = S.VersionState("Brannoc Ashvale"); return a .. "," .. tostring(b) end')(A.S)
 check("newer addon = newer/you", st == "newer,you", st)
+for v in ("0.3.22", "0.9.99", "6.29"):
+    A.L.eval('function(S, v) S.addonVers["Brannoc Ashvale"] = v end')(A.S, v)
+    st = A.L.eval('function(S) local a, b, c = S.VersionState("Brannoc Ashvale"); return a .. "," .. tostring(b) .. "," .. tostring(c) end')(A.S)
+    check("Sterling Quest Sync v" + v + " is neither older nor newer", st == "sterling,nil," + v, st)
 A.L.eval('function(S) S.sync.vers["Brannoc Ashvale"] = 5 end')(A.S)
 st = A.L.eval('function(S) local a, b = S.VersionState("Brannoc Ashvale"); return a .. "," .. tostring(b) end')(A.S)
 check("protocol differs = nosync/they", st == "nosync,they", st)

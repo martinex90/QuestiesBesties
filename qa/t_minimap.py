@@ -5,11 +5,11 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 R = sim.Player("Kaelith Emberfall", [(188, "a")], [185], account=ACC)
 def at(ang):
-    R.L.eval('function(S, ang) SterlingQuestDB.minimapAngle = ang; S.MinimapPlace() end')(R.S, ang)
-    return R.L.eval('function() local _, _, _, x, y = SterlingQuestMinimapButton:GetPoint(1); return x end')(), R.L.eval('function() local _, _, _, x, y = SterlingQuestMinimapButton:GetPoint(1); return y end')()
+    R.L.eval('function(S, ang) QuestiesBestiesDB.minimapAngle = ang; S.MinimapPlace() end')(R.S, ang)
+    return R.L.eval('function() local _, _, _, x, y = QuestiesBestiesMinimapButton:GetPoint(1); return x end')(), R.L.eval('function() local _, _, _, x, y = QuestiesBestiesMinimapButton:GetPoint(1); return y end')()
 x, y = at(45)
 check("round: on the circle (radius 80)", abs(math.hypot(x, y) - 80) < 0.5, (x, y))
 R.lua('function GetMinimapShape() return "SQUARE" end')

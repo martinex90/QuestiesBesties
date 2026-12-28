@@ -8,7 +8,7 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 A, B = "Anna Oakes", "Bea Stone"
 def friends(names): return 'C_FriendList = { GetNumFriends = function() return %d end, GetFriendInfoByIndex = function(i) return { name = ({ %s })[i], connected = true } end }' % (len(names), ", ".join('"%s"' % n for n in names))
 def world(names, done=(185,), log=((188, "a"), (200, "b")), **more):
@@ -17,7 +17,7 @@ def world(names, done=(185,), log=((188, "a"), (200, "b")), **more):
     for me in names:
         others = names[1:] if me == names[0] else names[:1]
         kw = dict(more, src=SRC2) if SRC2 and me != names[0] else more
-        out.append(sim.Player(me, list(log), list(done), account=ACC, pre=friends(others), sv='SterlingQuestDB = { opts = { chat_sync = 1 }, partners = { %s } }' % ", ".join('{ name = "%s", on = true }' % o for o in others), **kw))
+        out.append(sim.Player(me, list(log), list(done), account=ACC, pre=friends(others), sv='QuestiesBestiesDB = { opts = { chat_sync = 1 }, partners = { %s } }' % ", ".join('{ name = "%s", on = true }' % o for o in others), **kw))
     sim.pump(400); [p.chat() for p in out]
     return out
 def noauto(p): p.S.AutoSync = p.L.eval("function() end"); p.S.AutoSyncAll = p.L.eval("function() end")
@@ -28,8 +28,8 @@ def turnin(p, q): p.lua("QDONE[%d] = true" % q); p.fire("QUEST_TURNED_IN", q)
 def lost(p, q, other): deaf(other, True); turnin(p, q); sim.pump(20); deaf(other, False)
 knows = lambda p, who, q: p.L.eval("function(S, w, q) return S.snaps[w] ~= nil and S.snaps[w].completed[q] == true end")(p.S, who, q)
 busy = lambda p: p.L.eval("function(S) return next(S.pending) ~= nil end")(p.S)
-menu = lambda p, name: [str(t) for t in p.L.eval('function(S, n) S.UI_PartnerMenu(n); local out = {}; for _, r in ipairs(SterlingQuestMenu1.rows) do if r:IsShown() then out[#out + 1] = r.text:GetText() end end return out end')(p.S, name).values()]
-def syncnow(p, name): menu(p, name); p.L.eval('function() for _, r in ipairs(SterlingQuestMenu1.rows) do if r:IsShown() and r.text:GetText() == "Sync now" then r:GetScript("OnClick")(r, "LeftButton") return end end error("no Sync now") end')()
+menu = lambda p, name: [str(t) for t in p.L.eval('function(S, n) S.UI_PartnerMenu(n); local out = {}; for _, r in ipairs(QuestiesBestiesMenu1.rows) do if r:IsShown() then out[#out + 1] = r.text:GetText() end end return out end')(p.S, name).values()]
+def syncnow(p, name): menu(p, name); p.L.eval('function() for _, r in ipairs(QuestiesBestiesMenu1.rows) do if r:IsShown() and r.text:GetText() == "Sync now" then r:GetScript("OnClick")(r, "LeftButton") return end end error("no Sync now") end')()
 def syncall(p): p.L.eval('function(S) S.UI_Toggle(true); S.UI_Tab("sync"); S.UI_Update(); local b = S.UI_Page("sync").syncAll; b:GetScript("OnClick")(b) end')(p.S)
 
 # ---------- one choice, in the menu and on the button
@@ -52,8 +52,8 @@ for title, harm, good in (
 c = [clean(x) for x in a.chat()]
 check("chat says it started and completed", any("Sync started with Bea" in x for x in c) and any("Sync complete with Bea" in x for x in c) and not any("Full" in x for x in c), c)
 
-# ---------- paused with /sterling sync: a click still syncs
-a, b = world([A, B]); a.lua("SterlingQuestDB.sync = false"); turnin(a, 188); sim.pump(30); before = knows(b, A, 188); syncnow(a, B); sim.pump(20)
+# ---------- paused with /qb sync: a click still syncs
+a, b = world([A, B]); a.lua("QuestiesBestiesDB.sync = false"); turnin(a, 188); sim.pump(30); before = knows(b, A, 188); syncnow(a, B); sim.pump(20)
 check("while paused, Sync now still sends", not before and knows(b, A, 188))
 
 # ---------- clicking again while it runs
@@ -85,7 +85,7 @@ check("...and their copies are right again", all(knows(p, A, ids[5]) for p in ps
 a, b = world([A, B]); a.lua("C_FriendList = { GetNumFriends = function() return 0 end }"); a.L.eval("function(S) S.PartnerOnline = function() return false end end")(a.S); a.chat(); syncall(a)
 check("Sync all with nobody online says so", any("nobody online to sync with" in clean(x) for x in a.chat()))
 # ---------- Catch-up without a synced partner links to the Sync tab
-sim.reset(); n = sim.Player("Ella Marsh", [(188, "a")], [185], account=ACC, questie=True, sv="SterlingQuestDB = { opts = {}, partners = {} }")
+sim.reset(); n = sim.Player("Ella Marsh", [(188, "a")], [185], account=ACC, questie=True, sv="QuestiesBestiesDB = { opts = {}, partners = {} }")
 link = lambda p: p.L.eval('function(S) S.UI_Toggle(true); S.UI_Tab("catchup"); S.UI_Update(); return S.UI_Page("catchup").toSync:IsVisible() end')(p.S)
 check("Catch-up with nobody to catch up to: a link to the Sync tab", link(n))
 n.L.eval('function(S) local b = S.UI_Page("catchup").toSync; b:GetScript("OnClick")(b) end')(n.S)

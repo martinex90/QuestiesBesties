@@ -2,13 +2,13 @@ local S = ...
 
 local function fire(ev, ...) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, ev, ...) end end end
 
-fire("ADDON_LOADED", "Sterling"); fire("PLAYER_LOGIN")
+fire("ADDON_LOADED", "QuestiesBesties"); fire("PLAYER_LOGIN")
 print("cmp", S.CompareVer("5.42","5.83"), S.CompareVer("6.0","5.83"), S.CompareVer("5.9","5.42"), S.CompareVer("6.0","6.0"), S.CompareVer(nil,"6.0"))
 rawset(UIParent, "GetWidth", function() return 1920 end)
 rawset(UIParent, "GetEffectiveScale", function() return 1 end)
-SlashCmdList.STERLINGQUEST("")
+SlashCmdList.QUESTIESBESTIES("")
 
-local m; for _, w in ipairs(S.windows) do if not w.sterlingSide then m = w end end; _G.SterlingQuestFrame = m
+local m; for _, w in ipairs(S.windows) do if not w.sterlingSide then m = w end end; _G.QuestiesBestiesFrame = m
 
 print("main", m)
 
@@ -16,7 +16,7 @@ local function geo(f, l, b, w, h) rawset(f, "GetRect", function() return l, b, w
 
 geo(m, 900, 300, 420, 620)
 
-SterlingQuestDB.pos = SterlingQuestDB.pos or {}; SterlingQuestDB.pos.SterlingQuestOptions = nil
+QuestiesBestiesDB.pos = QuestiesBestiesDB.pos or {}; QuestiesBestiesDB.pos.QuestiesBestiesOptions = nil
 
 S.UI_Options()
 
@@ -31,7 +31,7 @@ if o then
 
     local got
 
-    rawset(o, "GetName", function() return "SterlingQuestOptions" end); rawset(o, "SetPoint", function(self, ...) got = { ... } end)
+    rawset(o, "GetName", function() return "QuestiesBestiesOptions" end); rawset(o, "SetPoint", function(self, ...) got = { ... } end)
     S.PlaceSide(o)
     print("placed:", got and got[1], got and got[3], got and got[4])
 end

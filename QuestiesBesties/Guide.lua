@@ -1,4 +1,4 @@
--- Sterling Quest Sync: first-run welcome, the three-step tour, one-time tab tips and the Help window.
+-- QuestiesBesties: first-run welcome, the three-step tour, one-time tab tips and the Help window.
 -- Everything here is optional reading: nothing in the addon depends on it, and every piece can be
 -- reopened from Help (the "?" in the title bar).
 local _, S = ...
@@ -11,9 +11,9 @@ local pendingWelcome, pendingTip
 
 -- The account-wide guide state (welcome shown, tour done, tips seen), created on first use
 local function acct()
-    if type(SterlingQuestAccountDB) ~= "table" then SterlingQuestAccountDB = {} end
+    if type(QuestiesBestiesAccountDB) ~= "table" then QuestiesBestiesAccountDB = {} end
 
-    local a = SterlingQuestAccountDB
+    local a = QuestiesBestiesAccountDB
 
     a.hints = a.hints or {}; a.told = a.told or {}
 
@@ -75,7 +75,7 @@ local COACH_W = 270
 
 -- The small window that explains each tour step
 local function buildCoach()
-    coach = Window("SterlingQuestCoach", COACH_W, 190, "Tour")
+    coach = Window("QuestiesBestiesCoach", COACH_W, 190, "Tour")
 
     local frame = coach
 
@@ -117,14 +117,14 @@ local STEPS =
 {
     { tab = "sync", title = "Add a friend",
         target = function(page) return page.add end, pad = 4,
-        body = "Click |cffffd100+ Add|r and type a friend's character name, or pick someone Sterling found in your party, guild or friends list.\n\nThey get a prompt to accept. After that your quest logs sync by themselves whenever you're both online. Never online together? Right-click a partner for Offline sync." },
+        body = "Click |cffffd100+ Add|r and type a friend's character name, or pick someone it found in your party, guild or friends list.\n\nThey get a prompt to accept. After that your quest logs sync by themselves whenever you're both online. Never online together? Right-click a partner for Offline sync." },
     { tab = "catchup", title = "Catch up",
         target = function(page) return page.zoneBox end, pad = 3,
-        body = "Pick the friend and a zone. Sterling lists the quests they did there that you haven't, sorted into what you can pick up now, what's in your log and what's still locked.\n\n|cffffd100Start path|r turns that list into steps.",
+        body = "Pick the friend and a zone. You get the quests they did there that you haven't, sorted into what you can pick up now, what's in your log and what's still locked.\n\n|cffffd100Start path|r turns that list into steps.",
         extra = function() if not S.HasAddon("Questie") then return "\n\n|cfff3c56bThis tab needs Questie, which isn't installed.|r" end end },
     { tab = "path", title = "Follow the path",
         target = function(page) return page.card end, pad = 3,
-        body = "The card is your next step. |cffffd100Auto arrow|r points you at it, |cffffd100Done|r skips one Sterling can't see finish, and the list underneath is everything still to come." },
+        body = "The card is your next step. |cffffd100Auto arrow|r points you at it, |cffffd100Done|r skips one the add-on can't see finish, and the list underneath is everything still to come." },
 }
 
 -- Shows the current tour step: switches tab, moves the spotlight, fills in the text
@@ -175,7 +175,7 @@ function S.TourStart()
         steps[#steps + 1] = st
     end
 
-    SterlingQuestDB.opts.expanded = true          -- the small Path view hides the tabs
+    QuestiesBestiesDB.opts.expanded = true          -- the small Path view hides the tabs
 
     S.UI_Toggle(true)
 
@@ -273,13 +273,13 @@ function S.GuideTab(key)
 end
 
 ---------------------------------------------------------------------------
--- Welcome: once per account, at the first login with Sterling installed
+-- Welcome: once per account, at the first login with QuestiesBesties installed
 ---------------------------------------------------------------------------
 local WELCOME_W = 400
 
 -- The welcome page shown once per account
 local function buildWelcome()
-    welcome = Window("SterlingQuestWelcome", WELCOME_W, 380, "Welcome")
+    welcome = Window("QuestiesBestiesWelcome", WELCOME_W, 380, "Welcome")
 
     local frame = welcome
     local inset = S.Inset(frame); if inset then inset:SetPoint("TOPLEFT", 6, -30); inset:SetPoint("BOTTOMRIGHT", -6, 6) end
@@ -289,8 +289,8 @@ local function buildWelcome()
 
     local W = WELCOME_W - 24
     local y = 0
-    local mark = page:CreateTexture(nil, "OVERLAY"); mark:SetSize(22, 22); mark:SetPoint("TOPLEFT", 2, y - 1); mark:SetTexture("Interface\\AddOns\\Sterling\\Media\\icon")
-    local head = page:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); head:SetPoint("LEFT", mark, "RIGHT", 6, 0); head:SetText("Sterling Quest Sync"); head:SetTextColor(1, .82, 0)
+    local mark = page:CreateTexture(nil, "OVERLAY"); mark:SetSize(22, 22); mark:SetPoint("TOPLEFT", 2, y - 1); mark:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon")
+    local head = page:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); head:SetPoint("LEFT", mark, "RIGHT", 6, 0); head:SetText("QuestiesBesties"); head:SetTextColor(1, .82, 0)
 
     y = y - 26
 
@@ -351,7 +351,7 @@ local function buildWelcome()
     frame.go:SetScript("OnClick", function() S.TourStart() end)
     frame.later:SetScript("OnClick", function() frame:Hide(); if S.UI_Main() and S.UI_Main():IsShown() then S.GuideTab(S.UI_CurrentTab()) end end)
 
-    -- Ticks or crosses for the add-ons Sterling works with
+    -- Ticks or crosses for the add-ons QuestiesBesties works with
     frame.refresh = function()
         for i, w in ipairs(S.WORKS_WITH) do
             local has = S.HasAddon(w.key)
@@ -396,21 +396,21 @@ local HELP =
 {
     { "start", "Getting started",
     {
-        { p = "Sterling Quest Sync keeps you and your friends in step while you level. It shares quest logs, shows who has done what, works out what you still need in a zone, and walks you along a path." },
+        { p = "QuestiesBesties keeps you and your friends in step while you level. It shares quest logs, shows who has done what, works out what you still need in a zone, and walks you along a path." },
         { h = "Three things to try" },
         { l = { "Sync tab: + Add a friend. They accept, and your logs sync whenever you're both online.",
                 "Catch-up tab: pick that friend and a zone, then Start path.",
                 "Path tab: follow the steps. The arrow moves to each next stop." } },
         { h = "Getting around" },
         { l = { "The minimap button opens this window. Right-click it for your path on the map.",
-                "Options is in the title bar. Everything is also a slash command: type /st for the list.",
-                "Keybinds: Escape > Key Bindings > Sterling Quest Sync.",
+                "Options is in the title bar. Everything is also a slash command: type /qb for the list.",
+                "Keybinds: Escape > Key Bindings > QuestiesBesties.",
                 "Windows can be dragged anywhere and remember where you left them." } },
     } },
     { "sync", "Partners and sync",
     {
         { h = "Adding a partner" },
-        { p = "Click + Add on the Sync tab and type a character name, or pick someone from the list Sterling found in your party, guild or friends. They get a prompt and both of you have to agree: nobody is ever added without clicking." },
+        { p = "Click + Add on the Sync tab and type a character name, or pick someone from the list of people found in your party, guild or friends. They get a prompt and both of you have to agree: nobody is ever added without clicking." },
         { p = "You can have up to 10 partners. Each one is a full quest history kept in your saved data." },
         { h = "What syncs" },
         { p = "Your quest log, your finished quests (in the order you did them), and your level. The first sync sends everything; after that only changes go out. Auto sync runs at login, when a partner comes online or joins your group, and every 5 minutes. If something still looks wrong, right-click them > Sync now: you both send everything again. Sync all does that with everyone online." },
@@ -449,7 +449,7 @@ local HELP =
         { h = "Path order" },
         { l = { "Shortest: the shortest walk from where you stand, picking up before doing before turning in.",
                 "Their order: the order your partner finished them in. For one partner at a time." } },
-        { p = "Start path sends the list to the Path tab. Show on map puts the list's numbers on Sterling's map." },
+        { p = "Start path sends the list to the Path tab. Show on map puts the list's numbers on a map." },
     } },
     { "path", "Path",
     {
@@ -457,7 +457,7 @@ local HELP =
         { h = "The card" },
         { l = { "Shows the current step: what to do, where, and who to talk to.",
                 "Click the /way to put the arrow there.",
-                "Done marks a step finished when Sterling can't see it finish by itself." } },
+                "Done marks a step finished when the add-on can't see it finish by itself." } },
         { h = "The list" },
         { l = { "Click a step to jump to it. Steps before it count as done.",
                 "Click a done step to go back to it.",
@@ -467,7 +467,7 @@ local HELP =
                 "Undo: takes back your last Done or jump.",
                 "Clear: takes the path away. You can start it again on the Catch-up tab.",
                 "Less / More: a small view with only the current step.",
-                "Map: the path's steps on Sterling's map." } },
+                "Map: the path's steps on a map." } },
     } },
     { "status", "Quest status",
     {
@@ -484,13 +484,13 @@ local HELP =
         { h = "A sync didn't finish" },
         { p = "Press Refresh on the Sync tab, then sync again. If it keeps failing, check the partner's row: a red Can't sync notice means one of you needs to update." },
         { h = "A friend got a new PC" },
-        { p = "Their partner list starts empty there. When you're both online, your Sterling sends them an invite by itself; they click Accept." },
+        { p = "Their partner list starts empty there. When you're both online, your add-on sends them an invite by itself; they click Accept." },
         { h = "It says Can't tell" },
         { p = "The game only tells addons who is online for friends, guildmates and group members. Add them as a friend." },
         { h = "Catch-up is empty" },
         { p = "It needs Questie, and a partner who has synced at least once." },
         { h = "No arrow" },
-        { p = "The arrow is TomTom's. Without TomTom, Sterling marks the next step with the game's own map pin." },
+        { p = "The arrow is TomTom's. Without TomTom, the next step is marked with the game's own map pin." },
         { h = "After an update" },
         { p = "If something looks half-updated, quit the game fully and start it again. A /reload doesn't pick up brand new files." },
         { h = "Something looks wrong" },
@@ -498,7 +498,7 @@ local HELP =
     } },
     { "credits", "Credits",
     {
-        { p = "Sterling Quest Sync is made by Sterling for WoW Forever. This is an unofficial test build, modified by martinex90. Something wrong in it? Tell martinex90, not Sterling." },
+        { p = "QuestiesBesties is made by martinex90 for WoW Forever. It's based on Sterling Quest Sync by Sterling, and still syncs with it." },
         { h = "Works with" },
         { l = { "Questie, by the Questie team: the quest database behind Catch-up, quest names and tooltip status.",
                 "TomTom, by Cladhaire: the waypoint arrow." } },
@@ -587,7 +587,7 @@ end
 
 -- The Help window: section list on the left, text on the right
 local function buildHelp()
-    help = Window("SterlingQuestHelp", HELP_W, HELP_H, "Sterling Quest Sync help")
+    help = Window("QuestiesBestiesHelp", HELP_W, HELP_H, "QuestiesBesties help")
 
     local f = help
     local inset = S.Inset(f); if inset then inset:SetPoint("TOPLEFT", 6, -30); inset:SetPoint("BOTTOMRIGHT", -6, 6) end
@@ -615,7 +615,7 @@ local function buildHelp()
     local div = page:CreateTexture(nil, "ARTWORK"); div:SetPoint("TOPLEFT", NAV_W + 7, 0); div:SetPoint("BOTTOMLEFT", NAV_W + 7, 28); div:SetWidth(1); div:SetColorTexture(1, 1, 1, .08)
 
     -- the text
-    f.scroll = CreateFrame("ScrollFrame", "SterlingQuestHelpScroll", page, "UIPanelScrollFrameTemplate")
+    f.scroll = CreateFrame("ScrollFrame", "QuestiesBestiesHelpScroll", page, "UIPanelScrollFrameTemplate")
 
     f.scroll:SetPoint("TOPLEFT", NAV_W + 16, 0); f.scroll:SetPoint("BOTTOMRIGHT", -24, 30)
 

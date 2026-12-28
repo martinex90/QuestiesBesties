@@ -6,7 +6,7 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 GROUPED = '''IsInGroup = function() return true end; IsInRaid = function() return false end; GetNumGroupMembers = function() return 2 end; UnitIsConnected = function() return true end
 UnitInParty = function(n) return n == "Brannoc Ashvale" end
 local unitName = UnitName; UnitName = function(u) if u == "party1" then return "Brannoc Ashvale" elseif u == "party2" then return nil end return unitName(u) end'''
@@ -24,13 +24,13 @@ DB.IsDoable = function(id) if id == 42 then return false end return base(id) end
 DB.IsDoableVerbose = function(id, ...) if id == 42 then return "Unavailable: Class requirement", true, 1 end return verbose(id, ...) end
 C_QuestLog = C_QuestLog or {}; C_QuestLog.GetTrivialRange = function() return 8 end
 S.CanShare = function() return true end
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "PRIEST" } }
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "PRIEST" } }
 S.snaps["Brannoc Ashvale"] = { log = { [40] = {}, [41] = {}, [42] = {}, [43] = {}, [44] = {} }, completed = {}, rank = {}, seq = 3, at = time(), level = 48, source = "live", name = "Brannoc Ashvale" }
 ''')
 def lists():
     c = do('S.Refresh(); return S.ShareCandidates("Brannoc Ashvale")')
     return ({int(v.qid) for v in c.theirs.values()}, {int(v.qid) for v in c.mine.values()}, (int(c.hidden.theirs), int(c.hidden.mine)))
-def option(key, on): do('SterlingQuestDB.opts = SterlingQuestDB.opts or {}; SterlingQuestDB.opts.%s = %s' % (key, "true" if on else "false"))
+def option(key, on): do('QuestiesBestiesDB.opts = QuestiesBestiesDB.opts or {}; QuestiesBestiesDB.opts.%s = %s' % (key, "true" if on else "false"))
 ALL = ({40, 41, 42, 43, 44}, {50, 51, 52}, (0, 0))
 check("both off: everything is listed", lists() == ALL, lists())
 option("catchupHideUnavailable", True)
@@ -46,7 +46,7 @@ do('C_QuestLog.GetTrivialRange = function() return 8 end'); option("catchupHideU
 check("both on", lists() == ({40, 43, 44}, {50}, (2, 2)), lists())
 
 # the window
-def shown(): return [str(t) for t in do('local out = {}; for _, r in ipairs(SterlingQuestShare.rows) do if r:IsShown() then out[#out + 1] = r.text:GetText() or "" end end return out').values()]
+def shown(): return [str(t) for t in do('local out = {}; for _, r in ipairs(QuestiesBestiesShare.rows) do if r:IsShown() then out[#out + 1] = r.text:GetText() or "" end end return out').values()]
 do('S.UI_ShareWindow("Brannoc Ashvale")'); rows = shown()
 check("the window lists only those", not any("Warrior" in r or "Grey" in r or "Middling" in r for r in rows) and any("Theirs Fresh" in r for r in rows) and any("Mine Fresh" in r for r in rows), rows)
 do('S.snaps["Brannoc Ashvale"].log = { [41] = {}, [42] = {} }; S.UI_ShareWindow("Brannoc Ashvale")'); rows = shown()

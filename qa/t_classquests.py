@@ -6,7 +6,7 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 P = sim.Player("Kaelith Emberfall", [(14, "Hunter Trial"), (2, "Fishy Business")], [6], level=38, account=ACC, questie=True, tomtom=True)
 L, S = P.L, P.S
 def do(code): return L.eval("function(S) " + code + " end")(S)
@@ -31,7 +31,7 @@ local REASON = { [10] = "Unavailable: Class requirement", [11] = "Unavailable: I
 DB.IsDoable = function(id) if REASON[id] then return false end return base(id) end
 DB.IsDoableVerbose = function(id, ...) if REASON[id] then return REASON[id], true, 1 end return baseVerbose(id, ...) end
 S.ReadCompleted = function() return { [6] = true } end
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "WARRIOR" } }
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "WARRIOR" } }
 S.snaps["Brannoc Ashvale"] = { log = {}, completed = { [1] = true, [3] = true, [7] = true, [10] = true, [11] = true, [12] = true, [13] = true, [15] = true,
   [16] = true, [17] = true, [18] = true }, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = "Brannoc Ashvale" }
 ''')
@@ -89,10 +89,10 @@ do('S.CanShare = function() return true end')
 mine = {int(v.qid): (bool(v.ok), str(v.why or "")) for v in do('return S.ShareCandidates("Brannoc Ashvale").mine').values()}
 check("share hint: your hunter quest isn't offered to a warrior", mine.get(14) == (False, "Hunter or Druid only"), mine)
 check("share hint: a normal quest still is", mine.get(2, (False,))[0] is True, mine)
-do('SterlingQuestDB.partners[1].class = "DRUID"')
+do('QuestiesBestiesDB.partners[1].class = "DRUID"')
 mine = {int(v.qid): (bool(v.ok), str(v.why or "")) for v in do('return S.ShareCandidates("Brannoc Ashvale").mine').values()}
 check("share hint: a druid can take a hunter-or-druid quest", mine.get(14, (False,))[0] is True, mine)
-do('SterlingQuestDB.partners[1].class = nil')
+do('QuestiesBestiesDB.partners[1].class = nil')
 mine = {int(v.qid): (bool(v.ok), str(v.why or "")) for v in do('return S.ShareCandidates("Brannoc Ashvale").mine').values()}
 check("share hint: class unknown (older Sterling) is not held against them", mine.get(14, (False,))[0] is True, mine)
 

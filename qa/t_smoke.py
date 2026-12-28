@@ -9,13 +9,13 @@ def check(name, cond, extra=""):
 for run, cb, tomtom in (("plain", False, True), ("no TomTom", False, False), ("colour-blind", True, True)):
     sim.reset()
     SV = open(_os.path.join(QA, "t_layout.py")).read().split("SV = '''")[1].split("''' % ")[0] % ("true" if cb else "false")
-    SV = SV.replace('SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }', '')
+    SV = SV.replace('QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }', '')
     P = sim.Player("Kaelith Emberfall", [(2, "Fishy Business"), (188, "Tiger Mastery")], [6, 185, 186], level=38, sv=SV, questie=True, tomtom=tomtom)
     L, S = P.L, P.S
     def do(code): return L.eval("function(S) " + code + " end")(S)
     do('''
       S.ReadCompleted = function() return { [6] = true } end
-      SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb" }, { name = "Tovak", on = true, k1 = "cc" }, { name = "Bran", on = true, k1 = "dd" } }
+      QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb" }, { name = "Tovak", on = true, k1 = "cc" }, { name = "Bran", on = true, k1 = "dd" } }
       local function snap(name, lvl) S.snaps[name] = { log = { [2] = { title = "Fishy Business", complete = false, objs = { "Fish 3/8" } } }, completed = { [1] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true, [9] = true }, rank = {}, seq = 3, at = time() - 100, level = lvl, source = "live", name = name } end
       snap("Brannoc Ashvale", 39); snap("Tovak", 30); snap("Bran", 41)
       S.addonVers = { ["Brannoc Ashvale"] = "0.2.30", Tovak = "6.29", Bran = "0.2.31" }
@@ -96,9 +96,9 @@ for run, cb, tomtom in (("plain", False, True), ("no TomTom", False, False), ("c
     snags = [clean(c) for c in P.chat() if "snag" in c]
     check("[%s] no snags, no Lua errors" % run, not snags and P.errors() == 0, (snags[:4], P.errors()))
     # reset all settings (the clicks above left the corner held down: let go of it first)
-    do('SterlingQuestFrame.grip._scripts.OnMouseUp(SterlingQuestFrame.grip, "LeftButton"); SterlingQuestDB.opts.scale = 1.3; SterlingQuestDB.opts.cb = true; SterlingQuestDB.pos = { SterlingQuestFrame = { "CENTER", "CENTER", 5, 5 } }; SterlingQuestDB.sync = false')
-    np = P.ev('#SterlingQuestDB.partners')
+    do('QuestiesBestiesFrame.grip._scripts.OnMouseUp(QuestiesBestiesFrame.grip, "LeftButton"); QuestiesBestiesDB.opts.scale = 1.3; QuestiesBestiesDB.opts.cb = true; QuestiesBestiesDB.pos = { QuestiesBestiesFrame = { "CENTER", "CENTER", 5, 5 } }; QuestiesBestiesDB.sync = false')
+    np = P.ev('#QuestiesBestiesDB.partners')
     do('S.ResetSettings()')
-    check("[%s] Reset all settings: options and positions cleared, partners kept" % run, P.ev('next(SterlingQuestDB.opts) == nil or (SterlingQuestDB.opts.expanded ~= nil and SterlingQuestDB.opts.cb == nil)') and P.ev('SterlingQuestDB.sync == true') and P.ev('#SterlingQuestDB.partners') == np)
+    check("[%s] Reset all settings: options and positions cleared, partners kept" % run, P.ev('next(QuestiesBestiesDB.opts) == nil or (QuestiesBestiesDB.opts.expanded ~= nil and QuestiesBestiesDB.opts.cb == nil)') and P.ev('QuestiesBestiesDB.sync == true') and P.ev('#QuestiesBestiesDB.partners') == np)
     check("[%s] still no errors after reset" % run, P.errors() == 0, P.errors())
 print("ALL OK" if ok else "SOME FAILED")

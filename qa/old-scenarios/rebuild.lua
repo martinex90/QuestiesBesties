@@ -3,7 +3,7 @@ local S = ...
 
 local function fire(ev, ...) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, ev, ...) end end end
 
-fire("ADDON_LOADED", "Sterling"); fire("PLAYER_LOGIN")
+fire("ADDON_LOADED", "QuestiesBesties"); fire("PLAYER_LOGIN")
 
 local snag = 0
 
@@ -15,7 +15,7 @@ for _, k in ipairs({ "sync", "path", "catchup", "sync" }) do
     S.UI_Tab(k)
     S.ResetSettings()
 
-    if S.UI_CurrentTab() ~= k or not SterlingQuestFrame:IsShown() then print("FAIL " .. k .. ": the window or its tab didn't come back") end
+    if S.UI_CurrentTab() ~= k or not QuestiesBestiesFrame:IsShown() then print("FAIL " .. k .. ": the window or its tab didn't come back") end
 
     for _, tab in ipairs({ "sync", "path", "catchup" }) do S.UI_Tab(tab); S.UI_Update() end
 end

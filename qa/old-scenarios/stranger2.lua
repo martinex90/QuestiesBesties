@@ -1,16 +1,16 @@
 local S = ...
 
-for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "ADDON_LOADED", "Sterling") end end
+for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "ADDON_LOADED", "QuestiesBesties") end end
 
 local function msgIn(text, sender, ch) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "CHAT_MSG_ADDON", "SterlingQuest", text, ch or "WHISPER", sender) end end end
 
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true } }
-SterlingQuestDB.opts.groupSync = nil
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true } }
+QuestiesBestiesDB.opts.groupSync = nil
 
 msgIn("REQ\t6", "Randompug-Forever")
 print("default, stranger whisper added:", S.FindPartner("Randompug") ~= nil)
 
-SterlingQuestDB.opts.groupSync = true
+QuestiesBestiesDB.opts.groupSync = true
 
 msgIn("REQ\t6", "Whisperer-Forever")
 print("an old group sync setting: whisper from a stranger added:", S.FindPartner("Whisperer") ~= nil)

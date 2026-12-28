@@ -2,7 +2,7 @@ local S = ...
 
 local function fire(ev, ...) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then local ok, e = pcall(h, f, ev, ...); if not ok then print("ERR " .. ev .. ": " .. e) end end end end
 
-fire("ADDON_LOADED", "Sterling"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD", true, false)
+fire("ADDON_LOADED", "QuestiesBesties"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD", true, false)
 
 UnitLevel = function() return 40 end
 
@@ -41,7 +41,7 @@ C_Map.GetBestMapForUnit = function() return 1500 end
 C_Map.GetPlayerMapPosition = function() return { GetXY = function() return .12, .12 end } end
 S.ReadCompleted = function() return {} end
 S.ReadLog = function() return {} end
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true } }
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true } }
 
 -- the partner did them: Kill Boars, Follow-up, Far Errand, Deliver Letter
 local snapStr = "STR3^Brannoc Ashvale^Forever^40^^2,4,3,1^" .. time() .. "^=^5^L5^o"
@@ -61,11 +61,11 @@ local function show(label)
     print(label .. ": " .. table.concat(out, " | "))
 end
 
-SterlingQuestDB.opts.catchupOrder = "route"
+QuestiesBestiesDB.opts.catchupOrder = "route"
 
 print("start route:", S.CatchupStart("Brannoc Ashvale", 500, true)); show("route")
 
-SterlingQuestDB.opts.catchupOrder = "theirs"
+QuestiesBestiesDB.opts.catchupOrder = "theirs"
 
 print("start theirs:", S.CatchupStart("Brannoc Ashvale", 500, true)); show("theirs")
 

@@ -4,7 +4,7 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 P = sim.Player("Kaelith Emberfall", [(2, "Fishy Business")], [6], level=38, sv=ACC, questie=True, tomtom=True)
 L, S = P.L, P.S
 def do(code): return L.eval("function(S) " + code + " end")(S)
@@ -22,7 +22,7 @@ end
 GetRealZoneText = function() return HERENAME end
 GetZoneText = function() return HERENAME end
 S.ReadCompleted = function() return { [6] = true } end
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb" } }
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb" } }
 S.snaps["Brannoc Ashvale"] = { log = {}, completed = { [1] = true, [3] = true, [4] = true, [5] = true, [9] = true }, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = "Brannoc Ashvale" }
 S.UI_Toggle(true)
 ''')
@@ -78,8 +78,8 @@ do('S.snaps["Brannoc Ashvale"].log = { [8] = { title = "A Very Long Quest Name T
 def has(q): return do('for _, z in ipairs(S.CatchupZones("Brannoc Ashvale")) do for _, id in ipairs(z.quests) do if id == %d then return true end end end return false' % q)
 check("a quest only in their log is left out", has(8) == False)
 check("turned-in quests still listed", has(9) == True)
-do('SterlingQuestDB.opts.catchupLog = true')
+do('QuestiesBestiesDB.opts.catchupLog = true')
 check("option on: their in-log quest comes back", has(8) == True)
-do('SterlingQuestDB.opts.catchupLog = nil')
+do('QuestiesBestiesDB.opts.catchupLog = nil')
 check("option off again: gone", has(8) == False)
 print("ALL OK" if ok else "FAILED")

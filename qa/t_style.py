@@ -10,7 +10,7 @@ ROOT = os.path.dirname(QA)
 sys.path.insert(0, QA)
 import style
 
-files = sorted(glob.glob(os.path.join(ROOT, "Sterling", "*.lua")) + glob.glob(os.path.join(QA, "*.lua")) + glob.glob(os.path.join(QA, "old-scenarios", "*.lua")))
+files = sorted(glob.glob(os.path.join(ROOT, "QuestiesBesties", "*.lua")) + glob.glob(os.path.join(QA, "*.lua")) + glob.glob(os.path.join(QA, "old-scenarios", "*.lua")))
 bad = 0
 
 

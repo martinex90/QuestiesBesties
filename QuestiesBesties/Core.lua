@@ -1,11 +1,12 @@
--- Sterling 3: quest state, compare, live sync, and the path engine.
+-- QuestiesBesties: quest state, compare, live sync, and the path engine.
+-- Based on Sterling Quest Sync by Sterling (MIT license, see LICENSE).
 local ADDON, S = ...
 
-Sterling = S
-S.PREFIX = "SterlingQuest"
+QuestiesBesties = S
+S.PREFIX = "SterlingQuest"   -- the same as Sterling Quest Sync's, so the two sync with each other
 S.VERSION = 6          -- sync protocol; both sides must match or nothing is exchanged
 
-local function msg(text) DEFAULT_CHAT_FRAME:AddMessage("|cff8ab8ffSterling Quest Sync:|r " .. tostring(text)) end
+local function msg(text) DEFAULT_CHAT_FRAME:AddMessage("|cff8ab8ffQuestiesBesties:|r " .. tostring(text)) end
 
 S.msg = msg
 
@@ -27,7 +28,7 @@ S.CHAT_LEVELS = { [0] = "Quiet", [1] = "Simple", [2] = "Advanced", [3] = "Full" 
 
 -- How much chat an area (sync, tooltip) is set to show: 0 quiet to 3 everything
 function S.ChatLevel(area)
-    local o = SterlingQuestDB and SterlingQuestDB.opts
+    local o = QuestiesBestiesDB and QuestiesBestiesDB.opts
 
     if not o then return 0 end
 
@@ -41,7 +42,7 @@ end
 -- say(area, level, text): printed when the area's chat detail is at least `level`. Level 0 always prints.
 local function say(area, level, text)
     if S.ChatLevel(area) < (level or 0) then return false end
-    if level and level >= 3 then DEFAULT_CHAT_FRAME:AddMessage("|cff8a93a8[STQ " .. area .. " " .. date("%H:%M:%S") .. "]|r " .. tostring(text))
+    if level and level >= 3 then DEFAULT_CHAT_FRAME:AddMessage("|cff8a93a8[QB " .. area .. " " .. date("%H:%M:%S") .. "]|r " .. tostring(text))
     else msg(text) end
     return true
 end
@@ -53,7 +54,7 @@ local function dbg(area, text) say(area, 3, text) end
 S.Debug = dbg
 
 -- One readable line for a sync message: chunk parts as "SNAP 3/20 (#id)", others by their first words.
--- An older Sterling can still hand us a pairing code for its Companion app: never shown, debugging included.
+-- A partner's Sterling can hand us a pairing code for its Companion app: never shown, debugging included.
 local function hideCode(text) if text:find("^PCODE\t") or text:find("^PCOK\t") then return text:match("^%u+") .. " (code hidden)" end return text end
 
 S.HideCode = hideCode
@@ -87,13 +88,13 @@ function S.Safe(what, fn, ...)
 
         msg("|cffff6060Hit a snag in " .. what .. ":|r " .. tostring(err):sub(1, 160))
 
-        if errCount > 5 then msg("If this keeps happening, /reload. If it still happens, report the message above on Sterling's GitHub page.") end
+        if errCount > 5 then msg("If this keeps happening, /reload. If it still happens, report the message above on the QuestiesBesties page on GitHub.") end
     end
 
     return false
 end
 
-function S.Opt(key, default) local v = SterlingQuestDB and SterlingQuestDB.opts and SterlingQuestDB.opts[key]; if v == nil then return default end return v end
+function S.Opt(key, default) local v = QuestiesBestiesDB and QuestiesBestiesDB.opts and QuestiesBestiesDB.opts[key]; if v == nil then return default end return v end
 function S.InCombat() return InCombatLockdown and InCombatLockdown() end
 
 ---------------------------------------------------------------------------
@@ -193,9 +194,9 @@ end
 function S.LearnName(qid, name)
     if not qid or not name or name == "" or name:find("^Quest #") then return end
 
-    SterlingQuestDB.names = SterlingQuestDB.names or {}
+    QuestiesBestiesDB.names = QuestiesBestiesDB.names or {}
 
-    if SterlingQuestDB.names[qid] ~= name then SterlingQuestDB.names[qid] = name end
+    if QuestiesBestiesDB.names[qid] ~= name then QuestiesBestiesDB.names[qid] = name end
 end
 
 -- The best name we have for a quest: saved, partner logs, the game, then Questie
@@ -204,7 +205,7 @@ function S.QuestName(qid)
 
     for _, snap in pairs(S.snaps or {}) do if snap.log[qid] and snap.log[qid].title and snap.log[qid].title ~= "" then return snap.log[qid].title end end
 
-    if SterlingQuestDB and SterlingQuestDB.names and SterlingQuestDB.names[qid] then return SterlingQuestDB.names[qid] end
+    if QuestiesBestiesDB and QuestiesBestiesDB.names and QuestiesBestiesDB.names[qid] then return QuestiesBestiesDB.names[qid] end
 
     local qn = questieName(qid); if qn then S.LearnName(qid, qn); return qn end
 
@@ -306,9 +307,9 @@ S.FaceSource = function(race) local texture = UIParent:CreateTexture(); local ho
 
 -- Your profile (display name, colour, race face), created on first use
 function S.Profile()
-    SterlingQuestDB.profile = SterlingQuestDB.profile or {}
+    QuestiesBestiesDB.profile = QuestiesBestiesDB.profile or {}
 
-    local profile = SterlingQuestDB.profile
+    local profile = QuestiesBestiesDB.profile
 
     if not profile.name or profile.name == "" then profile.name = S.MyName() end
     if profile.race then profile.race = normRace(profile.race) end
@@ -494,7 +495,7 @@ function S.ParseSnapshot(str)
 
     for piece in (str .. sep):gmatch("(.-)%" .. sep) do f[#f + 1] = piece end
 
-    if not (f[1] == "STR1" or f[1] == "STR2" or f[1] == "STR3") then return nil, "not a Sterling Quest Sync string" end
+    if not (f[1] == "STR1" or f[1] == "STR2" or f[1] == "STR3") then return nil, "not a quest log string" end
 
     local snap = { name = f[2], realm = f[3], level = tonumber(f[4]) or 0, log = {}, completed = {}, at = tonumber(f[7]) or 0, seq = tonumber(f[9]) or 0, label = f[10] }
 
@@ -672,7 +673,7 @@ function S.MyNames()
         if okG and guid then local ok, _, _, _, _, _, n = pcall(GetPlayerInfoByGUID, guid); if ok then add(n) end end
     end
 
-    if SterlingQuestDB and SterlingQuestDB.myFullName then add(SterlingQuestDB.myFullName) end
+    if QuestiesBestiesDB and QuestiesBestiesDB.myFullName then add(QuestiesBestiesDB.myFullName) end
 
     set[""] = nil
 
@@ -690,13 +691,13 @@ end
 
 -- Our own message came back with our session token: whatever name it carries is us.
 function S.LearnMyName(n)
-    if not n or n == "" or not SterlingQuestDB then return end
-    if SterlingQuestDB.myFullName ~= n then SterlingQuestDB.myFullName = n; S.Debug("sync", "learned your full name: " .. n) end
+    if not n or n == "" or not QuestiesBestiesDB then return end
+    if QuestiesBestiesDB.myFullName ~= n then QuestiesBestiesDB.myFullName = n; S.Debug("sync", "learned your full name: " .. n) end
 end
 
 -- My character's full name: the one learned from our own echoed messages, else the longest the game gives.
 function S.MyName()
-    if SterlingQuestDB and SterlingQuestDB.myFullName then return SterlingQuestDB.myFullName end
+    if QuestiesBestiesDB and QuestiesBestiesDB.myFullName then return QuestiesBestiesDB.myFullName end
 
     local best = (pcall(UnitName, "player") and UnitName("player")) or "?"
 
@@ -744,10 +745,10 @@ S.sync = { sent = 0, recv = 0, bytesOut = 0, bytesIn = 0, snapsIn = 0, snapsOut 
 
 -- Per-partner counters (persisted). bump("Brannoc", "sent", 1); for a group key every enabled partner in the group is credited.
 local function perStat(name)
-    SterlingQuestDB.syncStats = SterlingQuestDB.syncStats or {}
-    SterlingQuestDB.syncStats[name] = SterlingQuestDB.syncStats[name] or { sent = 0, recv = 0, bytesOut = 0, bytesIn = 0, snapsOut = 0, deltasOut = 0, snapsIn = 0, deltasIn = 0, acks = 0, replays = 0, resyncs = 0 }
+    QuestiesBestiesDB.syncStats = QuestiesBestiesDB.syncStats or {}
+    QuestiesBestiesDB.syncStats[name] = QuestiesBestiesDB.syncStats[name] or { sent = 0, recv = 0, bytesOut = 0, bytesIn = 0, snapsOut = 0, deltasOut = 0, snapsIn = 0, deltasIn = 0, acks = 0, replays = 0, resyncs = 0 }
 
-    return SterlingQuestDB.syncStats[name]
+    return QuestiesBestiesDB.syncStats[name]
 end
 
 S.PerStat = perStat
@@ -758,7 +759,7 @@ local function namesForKey(key)
 
     local out = {}
 
-    for _, partner in ipairs(SterlingQuestDB.partners or {}) do
+    for _, partner in ipairs(QuestiesBestiesDB.partners or {}) do
         if partner.on and IsInGroup and IsInGroup() then
             local unit = IsInRaid() and "raid" or "party"
 
@@ -794,7 +795,7 @@ function S.SyncEvent(text) S.sync.lastEvent = { text = text, at = time() }; if S
 ---------------------------------------------------------------------------
 local function shortName(n) return n and (n:match("^([^%-]+)") or n) or nil end
 
-function S.Partners() SterlingQuestDB.partners = SterlingQuestDB.partners or {}; return SterlingQuestDB.partners end
+function S.Partners() QuestiesBestiesDB.partners = QuestiesBestiesDB.partners or {}; return QuestiesBestiesDB.partners end
 
 -- A partner by name, and their place in the list
 function S.FindPartner(name)
@@ -848,14 +849,14 @@ function S.RemovePartner(name)
     if partner then
         table.remove(S.Partners(), i); S.snaps[partner.name] = nil
 
-        if SterlingQuestDB.snaps then SterlingQuestDB.snaps[partner.name] = nil end
-        if SterlingQuestDB.offline then SterlingQuestDB.offline[partner.name] = nil end
+        if QuestiesBestiesDB.snaps then QuestiesBestiesDB.snaps[partner.name] = nil end
+        if QuestiesBestiesDB.offline then QuestiesBestiesDB.offline[partner.name] = nil end
     end
 
     -- an open invite goes too, or their answer to it would put them back
     local key = S.FindInvite(name); if key then S.Invites()[key] = nil end
 
-    if SterlingQuestDB.compareWith and sameName(SterlingQuestDB.compareWith, name) then SterlingQuestDB.compareWith = nil end
+    if QuestiesBestiesDB.compareWith and sameName(QuestiesBestiesDB.compareWith, name) then QuestiesBestiesDB.compareWith = nil end
 
     S.SelectPartner(nil)
 end
@@ -869,22 +870,22 @@ function S.StoreSnap(name, snap, str)
     S.snaps[name] = snap
 
     if snap.label and snap.label ~= "" and snap.seq then
-        SterlingQuestDB.recvLabels = SterlingQuestDB.recvLabels or {}
-        SterlingQuestDB.recvLabels[name] = SterlingQuestDB.recvLabels[name] or {}
-        SterlingQuestDB.recvLabels[name][snap.label] = snap.seq
+        QuestiesBestiesDB.recvLabels = QuestiesBestiesDB.recvLabels or {}
+        QuestiesBestiesDB.recvLabels[name] = QuestiesBestiesDB.recvLabels[name] or {}
+        QuestiesBestiesDB.recvLabels[name][snap.label] = snap.seq
     end
 
     for qid, quest in pairs(snap.log) do S.LearnName(qid, quest.title) end
 
-    SterlingQuestDB.snaps = SterlingQuestDB.snaps or {}
-    SterlingQuestDB.snaps[name] = str
+    QuestiesBestiesDB.snaps = QuestiesBestiesDB.snaps or {}
+    QuestiesBestiesDB.snaps[name] = str
 end
 
 -- Pick which partner the Compare tab looks at. nil = best available (selected, else first live, else any).
 function S.SelectPartner(name)
-    if name then SterlingQuestDB.compareWith = shortName(name) end
+    if name then QuestiesBestiesDB.compareWith = shortName(name) end
 
-    local want = SterlingQuestDB.compareWith
+    local want = QuestiesBestiesDB.compareWith
 
     if want and S.snaps[want] then S.partner = S.snaps[want] return S.partner end
 
@@ -955,14 +956,14 @@ function S.PartnerStatus(name)
 end
 
 -- What to call a partner: your nickname for them, else the name they chose, else their character's first name.
-function S.Nickname(name) return SterlingQuestDB.nicknames and SterlingQuestDB.nicknames[shortName(name) or ""] end
+function S.Nickname(name) return QuestiesBestiesDB.nicknames and QuestiesBestiesDB.nicknames[shortName(name) or ""] end
 
 -- Sets or clears your nickname for a partner
 function S.SetNickname(name, nick)
     name = shortName(name); if not name then return end
-    SterlingQuestDB.nicknames = SterlingQuestDB.nicknames or {}
+    QuestiesBestiesDB.nicknames = QuestiesBestiesDB.nicknames or {}
     nick = nick and nick:gsub("[|^:;,~]", ""):gsub("^%s+", ""):gsub("%s+$", "") or ""
-    SterlingQuestDB.nicknames[name] = (nick ~= "" and nick:sub(1, 16)) or nil
+    QuestiesBestiesDB.nicknames[name] = (nick ~= "" and nick:sub(1, 16)) or nil
 end
 
 -- Eye on the Sync page: show this partner in tooltips and the quest log (default on).
@@ -1062,10 +1063,14 @@ function S.CompareVer(a, b)
     return 0
 end
 
+-- Is this a version of Sterling Quest Sync, not of this add-on? Ours start at 1.0.0.
+function S.IsSterling(ver) local build = S.BuildOf(ver); return build ~= nil and build < 10000000 end
+
 -- Where a partner stands against this copy:
 --   "nosync"  their sync protocol differs: nothing is exchanged until someone updates (red)
---   "older"   their Sterling is older but still syncs (amber)
+--   "older"   theirs is older but still syncs (amber)
 --   "newer"   theirs is newer: yours is the outdated one (amber)
+--   "sterling"  they use Sterling Quest Sync, which this add-on grew out of: it syncs, but its versions (all below 1.0.0) say nothing about ours
 --   "same" / nil when it matches or isn't known yet
 -- Second value: who should update ("they" or "you").
 function S.VersionState(name)
@@ -1075,6 +1080,7 @@ function S.VersionState(name)
 
     if proto and proto ~= S.VERSION then return "nosync", proto < S.VERSION and "they" or "you", ver end
     if not ver then return nil, nil, nil end
+    if S.IsSterling(ver) then return "sterling", nil, ver end
 
     local cmp = S.CompareVer(ver, S.ADDON_VER)
 
@@ -1172,7 +1178,7 @@ local function rawSend(item)
 end
 
 -- ChatThrottleLib (bundled in Libs) is the game-wide standard for pacing addon messages: every addon
--- that uses it shares one budget, so Sterling can't get anyone disconnected for chatting too fast and
+-- that uses it shares one budget, so QuestiesBesties can't get anyone disconnected for chatting too fast and
 -- never starves other addons. It retries throttled messages itself; we only retry real failures.
 local function ctl() local c = rawget(_G, "ChatThrottleLib"); return type(c) == "table" and type(c.SendAddonMessage) == "function" and c or nil end
 
@@ -1289,12 +1295,12 @@ end
 -- changes go out: log entries added/changed/removed, newly completed quests, level. The receiver
 -- checks the sequence number and asks for a full copy if it missed anything.
 -- Send state and journal live in SavedVariables so a /reload doesn't force a full copy:
---   SterlingQuestDB.syncState[key] = { seq, entries = {qid=entry}, done = {qid=true}, level }
---   SterlingQuestDB.journal[key]   = { {seq, base, at, kind, body, acked}, ... }  (newest last, 100 kept)
+--   QuestiesBestiesDB.syncState[key] = { seq, entries = {qid=entry}, done = {qid=true}, level }
+--   QuestiesBestiesDB.journal[key]   = { {seq, base, at, kind, body, acked}, ... }  (newest last, 100 kept)
 local JOURNAL_MAX = 100
 
-local function syncState() SterlingQuestDB.syncState = SterlingQuestDB.syncState or {}; return SterlingQuestDB.syncState end
-local function journal(key) SterlingQuestDB.journal = SterlingQuestDB.journal or {}; SterlingQuestDB.journal[key] = SterlingQuestDB.journal[key] or {}; return SterlingQuestDB.journal[key] end
+local function syncState() QuestiesBestiesDB.syncState = QuestiesBestiesDB.syncState or {}; return QuestiesBestiesDB.syncState end
+local function journal(key) QuestiesBestiesDB.journal = QuestiesBestiesDB.journal or {}; QuestiesBestiesDB.journal[key] = QuestiesBestiesDB.journal[key] or {}; return QuestiesBestiesDB.journal[key] end
 
 -- Copy numbers. Partly the game server's clock, so they keep rising when one character plays on two
 -- PCs: a counter saved per PC alone made the other PC's small updates look "old" to partners, who
@@ -1315,9 +1321,9 @@ end
 -- The next copy number: always higher than the last, even across two PCs
 local function nextSeq()
     local now = (GetServerTime and GetServerTime()) or 0
-    local n = math.max((SterlingQuestDB.syncSeq or 0) + 1, now)
+    local n = math.max((QuestiesBestiesDB.syncSeq or 0) + 1, now)
 
-    SterlingQuestDB.syncSeq = n
+    QuestiesBestiesDB.syncSeq = n
 
     return n
 end
@@ -1326,9 +1332,9 @@ end
 local function nextLabel()
     local minute = date("%m.%d.%y-%H.%M")
 
-    if SterlingQuestDB.labelMinute == minute then SterlingQuestDB.labelN = (SterlingQuestDB.labelN or 1) + 1 else SterlingQuestDB.labelMinute, SterlingQuestDB.labelN = minute, 1 end
+    if QuestiesBestiesDB.labelMinute == minute then QuestiesBestiesDB.labelN = (QuestiesBestiesDB.labelN or 1) + 1 else QuestiesBestiesDB.labelMinute, QuestiesBestiesDB.labelN = minute, 1 end
 
-    return minute .. "." .. SterlingQuestDB.labelN
+    return minute .. "." .. QuestiesBestiesDB.labelN
 end
 
 S.NextSyncLabel = nextLabel
@@ -1602,9 +1608,9 @@ end
 
 -- Everything about sync in one print (Options > Debugging > Print sync state).
 function S.PrintSyncState()
-    local P = function(t) DEFAULT_CHAT_FRAME:AddMessage("|cff8a93a8[STQ state]|r " .. t) end
+    local P = function(t) DEFAULT_CHAT_FRAME:AddMessage("|cff8a93a8[QB state]|r " .. t) end
 
-    P("me: v" .. tostring(S.ADDON_VER) .. ", protocol " .. S.VERSION .. ", live sync " .. (SterlingQuestDB.sync and "on" or "off") .. ", queue " .. queued() .. ((draining or waiting > 0) and " (sending)" or "") .. ", refused so far " .. tostring(S.sync.throttled or 0) .. ", resend requests answered " .. tostring(S.sync.partsResent or 0))
+    P("me: v" .. tostring(S.ADDON_VER) .. ", protocol " .. S.VERSION .. ", live sync " .. (QuestiesBestiesDB.sync and "on" or "off") .. ", queue " .. queued() .. ((draining or waiting > 0) and " (sending)" or "") .. ", refused so far " .. tostring(S.sync.throttled or 0) .. ", resend requests answered " .. tostring(S.sync.partsResent or 0))
 
     for _, partner in ipairs(S.Partners()) do
         local online, how = S.PartnerStatus(partner.name)
@@ -1628,7 +1634,7 @@ function S.PrintSyncState()
     P(o .. " sent copies kept for resends")
 end
 
--- who = a name or a list of names. auto = started by Sterling itself (login, partner came online, joined a group): quieter in chat.
+-- who = a name or a list of names. auto = started by QuestiesBesties itself (login, partner came online, joined a group): quieter in chat.
 function S.SyncWith(who, mode, auto)
     if S.testMode then return end   -- screenshot mode: no syncs start, so nothing shows "Syncing..."
 
@@ -1729,10 +1735,10 @@ S.offSince = {}       -- name -> GetTime() when they first looked offline (clear
 
 local autoDone = {}   -- name -> GetTime() of the last auto sync, so one trigger doesn't fire twice
 
--- Starts a quiet sync with a partner, unless /sterling sync paused it
+-- Starts a quiet sync with a partner, unless /qb sync paused it
 function S.AutoSync(name, why)
     if S.testMode then return end   -- screenshot mode: no syncs start, so nothing shows "Syncing..."
-    if not SterlingQuestDB.sync then return end
+    if not QuestiesBestiesDB.sync then return end
 
     local partner = S.FindPartner(name)
 
@@ -1754,7 +1760,7 @@ end
 -- The periodic check: ask each online partner for anything after the copy we hold, and send ours.
 local function autoCheck()
     if S.testMode then return end   -- screenshot mode: no syncs start, so nothing shows "Syncing..."
-    if not SterlingQuestDB.sync then return end
+    if not QuestiesBestiesDB.sync then return end
 
     local n = 0
 
@@ -1815,12 +1821,12 @@ function S.Confirmed(key)
 end
 
 function S.Journal(key) return journal(key) end
-function S.ResetSync(key) if key then syncState()[key] = nil else SterlingQuestDB.syncState = {} end end
+function S.ResetSync(key) if key then syncState()[key] = nil else QuestiesBestiesDB.syncState = {} end end
 
 -- Send the quest log to everyone who should have it. Full copy the first time a target is seen
 -- (or when asked), changes only after that. `only` limits it to one target key.
 function S.Broadcast(force, full, only)
-    if not SterlingQuestDB.sync and not force then return end
+    if not QuestiesBestiesDB.sync and not force then return end
 
     local targets = S.Targets()
 
@@ -1836,14 +1842,14 @@ end
 
 S.warned = {}
 
--- Warns once in chat when a partner's Sterling can't sync with yours
+-- Warns once in chat when a partner's version can't sync with yours
 function S.VersionMismatch(name, ver)
     if S.warned[name] == ver then return end
 
     S.warned[name] = ver
 
-    if ver < S.VERSION then msg("|cffff9b92Can't sync with " .. name .. ": update needed.|r Their Sterling Quest Sync is too old to talk to yours. They need to update (WowUp, or the zip you have).")
-    else msg("|cffff9b92Can't sync with " .. name .. ": update needed.|r Their Sterling Quest Sync is newer than yours. Update yours (WowUp, or their zip).") end
+    if ver < S.VERSION then msg("|cffff9b92Can't sync with " .. name .. ": update needed.|r Their version is too old to talk to yours. They need to update (WowUp, or the zip you have).")
+    else msg("|cffff9b92Can't sync with " .. name .. ": update needed.|r Their version is newer than yours. Update yours (WowUp, or their zip).") end
 end
 
 -- Partners known to be on a different version: { {name=, ver=}, ... }
@@ -1899,7 +1905,7 @@ local pending = false
 
 -- Sends your changes to partners shortly, so several quick changes go out as one
 function S.ScheduleBroadcast()
-    if not SterlingQuestDB.sync or pending then return end
+    if not QuestiesBestiesDB.sync or pending then return end
 
     pending = true
 
@@ -1907,7 +1913,7 @@ function S.ScheduleBroadcast()
 end
 
 ---------------------------------------------------------------------------
--- Finding other Sterling users (party, guild, online friends) and invites.
+-- Finding others who can sync (party, guild, online friends) and invites.
 -- Nobody is ever added without both players clicking: an invite carries a one-time code that
 -- only the inviter's own copy accepts, within 5 minutes, and only from the person it was sent to.
 ---------------------------------------------------------------------------
@@ -2066,10 +2072,10 @@ end
 -- What the partner is known to hold from us (set when they confirm a live sync or their string says so),
 -- and what the last offline string gave them if they imported it.
 local function offState(name)
-    SterlingQuestDB.offline = SterlingQuestDB.offline or {}
-    SterlingQuestDB.offline[name] = SterlingQuestDB.offline[name] or {}
+    QuestiesBestiesDB.offline = QuestiesBestiesDB.offline or {}
+    QuestiesBestiesDB.offline[name] = QuestiesBestiesDB.offline[name] or {}
 
-    return SterlingQuestDB.offline[name]
+    return QuestiesBestiesDB.offline[name]
 end
 
 -- A copy of what was sent, kept to work out the next set of changes
@@ -2103,7 +2109,7 @@ function S.OfflineExport(name, forceFull)
 
     local lib = LD()
 
-    if not lib then return nil, "LibDeflate didn't load (it ships inside Sterling's Libs folder). Reinstall Sterling Quest Sync." end
+    if not lib then return nil, "LibDeflate didn't load (it ships inside the add-on's Libs folder). Reinstall QuestiesBesties." end
 
     partner.k1 = partner.k1 or newKey()
 
@@ -2212,7 +2218,7 @@ end
 function S.OfflineRead(packed)
     local lib = LD()
 
-    if not lib then return nil, "LibDeflate didn't load. Reinstall Sterling Quest Sync." end
+    if not lib then return nil, "LibDeflate didn't load. Reinstall QuestiesBesties." end
 
     local okD, bin = pcall(lib.DecodeForPrint, lib, packed)
 
@@ -2224,14 +2230,14 @@ function S.OfflineRead(packed)
 
     local sig, sum, header, body = raw:match("^(%x*)\n(%x+)\n([^\n]*)\n(.*)$")
 
-    if not header then return nil, "That isn't a Sterling offline sync string." end
+    if not header then return nil, "That isn't an offline sync string." end
     if sum ~= sign("STQ", header .. "\n" .. body) then return nil, "That string is damaged (part of it is missing or changed). Copy it again, all of it." end
 
     local f = {}
 
     for piece in (header .. "^"):gmatch("(.-)%^") do f[#f + 1] = piece end
 
-    if f[1] ~= "O1" then return nil, "That offline string is in a format this version doesn't know. Update Sterling Quest Sync." end
+    if f[1] ~= "O1" then return nil, "That offline string is in a format this version doesn't know. Update QuestiesBesties." end
 
     local d = { sig = sig, header = header, body = body, proto = tonumber(f[2]) or 0, from = f[3] or "", to = f[4] or "", kind = f[5], ack = tonumber(f[6]) or 0,
                 carry = (f[7] or ""):match("^%x+$") and f[7]:sub(1, 32) or "", ver = (f[8] or ""):match("^[%d%.]+$") and f[8]:sub(1, 12) or nil }
@@ -2250,7 +2256,7 @@ end
 --   nil, reason           refuse
 function S.OfflineCheck(d)
     if d.proto ~= S.VERSION then
-        return nil, "|cffff9b92Can't sync: update needed.|r This string was made by " .. (d.proto < S.VERSION and "an older" or "a newer") .. " Sterling Quest Sync" .. (d.ver and (" (v" .. d.ver .. ")") or "") .. ". " .. (d.proto < S.VERSION and (d.from .. " needs to update.") or "Update yours.")
+        return nil, "|cffff9b92Can't sync: update needed.|r This string was made by " .. (d.proto < S.VERSION and "an older" or "a newer") .. " version" .. (d.ver and (" (v" .. d.ver .. ")") or "") .. ". " .. (d.proto < S.VERSION and (d.from .. " needs to update.") or "Update yours.")
     end
 
     if S.IsMe(d.from) then return nil, "That's your own string. Send it to " .. d.to .. ", and paste the one they send you here." end
@@ -2262,7 +2268,7 @@ function S.OfflineCheck(d)
         if d.kind == "D" then return nil, d.from .. " isn't on your Sync list. Add them first, then ask for a full copy (their Offline sync window > Full copy)." end
         if S.PartnersFull() then return nil, "Your Sync list is full (" .. S.MAX_PARTNERS .. " partners). Remove someone before importing from " .. d.from .. "." end
 
-        return "confirm", d.from .. " isn't on your Sync list yet. Importing adds them as a partner.\n\nThis string isn't signed, so Sterling can't prove who made it. Only import it if " .. d.from .. " gave it to you directly."
+        return "confirm", d.from .. " isn't on your Sync list yet. Importing adds them as a partner.\n\nThis string isn't signed, so there's no proof of who made it. Only import it if " .. d.from .. " gave it to you directly."
     end
 
     local key = sharedKey(partner)
@@ -2278,7 +2284,7 @@ function S.OfflineCheck(d)
         return "confirm", "The signature on this string doesn't match your shared key with " .. S.PartnerLabel(partner.name) .. " (one of you may have reinstalled).\n\nOnly import it if they gave it to you directly."
     end
 
-    return "confirm", "This full copy isn't signed" .. (key and "" or " (you and " .. S.PartnerLabel(partner.name) .. " haven't swapped keys yet)") .. ", so Sterling can't prove who made it.\n\nOnly import it if they gave it to you directly. After this, their strings are signed."
+    return "confirm", "This full copy isn't signed" .. (key and "" or " (you and " .. S.PartnerLabel(partner.name) .. " haven't swapped keys yet)") .. ", so there's no proof of who made it.\n\nOnly import it if they gave it to you directly. After this, their strings are signed."
 end
 
 -- Do the import (after OfflineCheck said "ok", or the player confirmed). Returns true and a line for
@@ -2356,7 +2362,7 @@ local function cleanFavs(list)
     return out
 end
 
-function S.Favs() SterlingQuestDB.favs = cleanFavs(SterlingQuestDB.favs); return SterlingQuestDB.favs end
+function S.Favs() QuestiesBestiesDB.favs = cleanFavs(QuestiesBestiesDB.favs); return QuestiesBestiesDB.favs end
 
 -- A partner's place in the favourites list, or nil
 function S.FavIndex(partner)
@@ -2373,7 +2379,7 @@ function S.SetFav(partner, on)
     if not S.ValidGUID(partner.guid) then return false, "noid" end
 
     local i = S.FavIndex(partner)
-    local list = SterlingQuestDB.favs   -- the cleaned list S.FavIndex just stored
+    local list = QuestiesBestiesDB.favs   -- the cleaned list S.FavIndex just stored
 
     if on and i then return true end
     if not on and not i then return true end
@@ -2431,9 +2437,9 @@ S.INVITE_TTL = 24 * 3600
 
 -- Invites sent and not yet answered, dropping any older than a day
 function S.Invites()
-    if not SterlingQuestDB then return {} end
+    if not QuestiesBestiesDB then return {} end
 
-    local t = SterlingQuestDB.invites or {}; SterlingQuestDB.invites = t
+    local t = QuestiesBestiesDB.invites or {}; QuestiesBestiesDB.invites = t
 
     for n, v in pairs(t) do if type(v) ~= "table" or not v.at or time() - v.at > S.INVITE_TTL then t[n] = nil end end
 
@@ -2458,7 +2464,7 @@ function S.InviteAge(name)
     return invite and (time() - invite.at) or nil
 end
 
--- Partners whose Sterling said we're not on their list (a new PC, or they removed us), until we hear otherwise
+-- Partners whose add-on said we're not on their list (a new PC, or they removed us), until we hear otherwise
 local notLinked = {}
 
 function S.NotLinked(name) local partner = S.FindPartner(name); return partner ~= nil and notLinked[partner.name] == true end
@@ -2469,19 +2475,19 @@ local SRC_RANK = { party = 1, guild = 2, friend = 3, other = 4 }
 
 local function clean(v, n) return (tostring(v or ""):gsub("[|\t]", "")):sub(1, n or 16) end
 
-function S.IsBlocked(name) name = shortName(name); return name and SterlingQuestDB.blocked and SterlingQuestDB.blocked[name] and true or false end
+function S.IsBlocked(name) name = shortName(name); return name and QuestiesBestiesDB.blocked and QuestiesBestiesDB.blocked[name] and true or false end
 
 -- Hides a player from discovery and invites
 function S.Block(name)
     name = shortName(name); if not name then return end
-    SterlingQuestDB.blocked = SterlingQuestDB.blocked or {}; SterlingQuestDB.blocked[name] = true
+    QuestiesBestiesDB.blocked = QuestiesBestiesDB.blocked or {}; QuestiesBestiesDB.blocked[name] = true
     S.found[name] = nil; S.Invites()[name] = nil
 
     if S.UI_Update then S.UI_Update() end
 end
 
-function S.BlockedCount() local n = 0; for _ in pairs(SterlingQuestDB.blocked or {}) do n = n + 1 end; return n end
-function S.ClearBlocked() SterlingQuestDB.blocked = nil; if S.UI_Update then S.UI_Update() end end
+function S.BlockedCount() local n = 0; for _ in pairs(QuestiesBestiesDB.blocked or {}) do n = n + 1 end; return n end
+function S.ClearBlocked() QuestiesBestiesDB.blocked = nil; if S.UI_Update then S.UI_Update() end end
 
 -- Per person: partners get plenty of room (a full log is a few dozen parts), anyone else very little.
 function S.Flooding(name)
@@ -2545,17 +2551,17 @@ local function srcOf(name, chan)
     return "other"
 end
 
-function S.InviteLink(name) return "|Hgarrmission:sterling:invite:" .. name .. "|h|cffffd100[Add " .. name .. "]|r|h" end
+function S.InviteLink(name) return "|Hgarrmission:besties:invite:" .. name .. "|h|cffffd100[Add " .. name .. "]|r|h" end
 
 if hooksecurefunc and SetItemRef then
     hooksecurefunc("SetItemRef", function(link)
-        local who = type(link) == "string" and link:match("^garrmission:sterling:invite:(.+)$")
+        local who = type(link) == "string" and link:match("^garrmission:besties:invite:(.+)$")
 
         if who and S.Invite then S.Invite(who) end
     end)
 end
 
--- Remembers another Sterling user we found, for the Add window
+-- Remembers someone else we found with it, for the Add window
 local function noteFound(name, ver, classToken, lvl, src)
     if S.IsBlocked(name) or S.IsMe(name) then return end
 
@@ -2581,7 +2587,7 @@ local function noteFound(name, ver, classToken, lvl, src)
     heard[name] = GetTime()
 
     if isNew and f.src == "party" and not partner and S.Opt("partyNote", true) then
-        msg(name .. " in your party has Sterling. " .. S.InviteLink(name))
+        msg(name .. " in your party can sync quests with you. " .. S.InviteLink(name))
     end
 
     if S.UI_Update then S.UI_Update() end
@@ -2608,7 +2614,7 @@ end
 
 function S.FoundNewCount() local n = 0; for _, f in ipairs(S.FoundList()) do if not f.partner then n = n + 1 end end; return n end
 
--- Tells a channel or person that you have Sterling
+-- Tells a channel or person that you have it
 function S.Hello(chan, target)
     if not S.Opt("discoverable", true) then return end
 
@@ -2617,13 +2623,13 @@ end
 
 local lastLook = 0
 
--- Looks for other Sterling users in your guild, group and friends list
+-- Looks for others with it in your guild, group and friends list
 function S.DiscoverNow(quiet)
     if GetTime() - lastLook < 30 then if not quiet then msg("Already looked in the last 30 seconds.") end return end
 
     lastLook = GetTime()
 
-    if not S.Opt("discoverable", true) then if not quiet then msg("Finding others needs \"Let others see I have Sterling\" on (Options > Sync).") end return end
+    if not S.Opt("discoverable", true) then if not quiet then msg("Finding others needs \"Let others see I have QuestiesBesties\" on (Options > Sync).") end return end
     if IsInGroup and IsInGroup() then S.Hello(IsInRaid() and "RAID" or "PARTY") end
     if IsInGuild and IsInGuild() then S.Hello("GUILD") end
     if type(C_FriendList) == "table" and C_FriendList.GetNumFriends then
@@ -2647,7 +2653,7 @@ function S.PartnerLoginNote(name)
 
     local v = (S.addonVers and S.addonVers[name]) or (S.FindPartner(name) or {}).ver
 
-    msg((S.PartnerLabel and S.PartnerLabel(name) or name) .. " is online" .. (v and (" (Sterling v" .. v .. ")") or "") .. ".")
+    msg((S.PartnerLabel and S.PartnerLabel(name) or name) .. " is online" .. (v and (" (v" .. v .. ")") or "") .. ".")
 end
 
 local invitedNow = {}   -- who got an invite this session
@@ -2675,11 +2681,11 @@ end
 -- The game says someone isn't online: no more invites to them by themselves
 function S.InviteAway(name) local _, invite = S.FindInvite(name); if invite then invite.away = true end end
 
--- Invites someone to sync: they get a prompt to accept. "auto": sent by Sterling itself (S.InviteBack)
+-- Invites someone to sync: they get a prompt to accept. "auto": sent by QuestiesBesties itself (S.InviteBack)
 function S.Invite(name, auto)
     name = shortName(name); if not name or name == "" or S.IsMe(name) then return end
 
-    if S.IsBlocked(name) then SterlingQuestDB.blocked[name] = nil end   -- inviting someone undoes a block
+    if S.IsBlocked(name) then QuestiesBestiesDB.blocked[name] = nil end   -- inviting someone undoes a block
 
     -- sent again: the same code, so a prompt that's already on their screen still counts
     local key, open = S.FindInvite(name)
@@ -2699,13 +2705,13 @@ function S.Invite(name, auto)
     -- only while this very invite is open: answered, or sent again by hand, and these stop
     for _, after in ipairs(S.INVITE_RETRY) do C_Timer.After(after, function() if S.Invites()[name] == invite then inviteAgain(name, invite) end end) end
 
-    if auto then msg(S.PartnerLabel(name) .. "'s Sterling doesn't have you on its Sync list, so it's been sent an invite. They get a prompt to accept.")
+    if auto then msg(S.PartnerLabel(name) .. "'s add-on doesn't have you on its Sync list, so it's been sent an invite. They get a prompt to accept.")
     else msg("Invite sent to " .. name .. ". They get a prompt to accept (none if you're already on their list).") end
 
     if S.UI_Update then S.UI_Update() end
 end
 
--- A partner's Sterling doesn't know us (a new PC starts with an empty list): invite them, once a session.
+-- A partner's add-on doesn't know us (a new PC starts with an empty list): invite them, once a session.
 -- Not when an invite went out in the last 10 minutes, nor after they said "Not now" to one.
 function S.InviteBack(partner)
     local age = S.InviteAge(partner.name)
@@ -2898,7 +2904,7 @@ function S.TakeGID(short, gid)
     return true
 end
 
--- Every Sterling message from another player comes in here
+-- Every sync message from another player comes in here
 local function onAddonMessage(prefix, text, chan, sender)
     if prefix ~= S.PREFIX then return end
     if S.testMode then return end   -- screenshot mode: nothing is taken in either
@@ -2942,7 +2948,7 @@ local function onAddonMessage(prefix, text, chan, sender)
     -- discovery messages from anyone else (the rest from strangers is dropped below without work)
     if (listed or discovery) and S.Flooding(short) then return end
 
-    -- finding Sterling users and invites: handled for anyone, they never touch quest data
+    -- finding others and invites: handled for anyone, they never touch quest data
     if S.OnDiscovery(short, text, chan) then return end
 
     -- The other side says we're not on their list: invite them, stop waiting and say so.
@@ -2956,7 +2962,7 @@ local function onAddonMessage(prefix, text, chan, sender)
 
     local asks = text:find("^REQ") or text:find("^SINCE") or text:find("^SNAP") or text:find("^DELT")
 
-    -- We invited them and their Sterling whispers us its sync: we're on their list already, so both sides
+    -- We invited them and their add-on whispers us its sync: we're on their list already, so both sides
     -- want this. Their answer to the invite may never come (one lost message used to leave it open for a day).
     if not listed and asks and chan == "WHISPER" and S.FindInvite(short) then listed = link(short, short .. " already has you on their Sync list. Syncing now.") end
 
@@ -3107,7 +3113,7 @@ local function onAddonMessage(prefix, text, chan, sender)
 
         if pr then
             pr.female = (face == "f") or nil
-            SterlingQuestDB.profiles = SterlingQuestDB.profiles or {}; SterlingQuestDB.profiles[short] = pr
+            QuestiesBestiesDB.profiles = QuestiesBestiesDB.profiles or {}; QuestiesBestiesDB.profiles[short] = pr
 
             if S.UI_Update then S.UI_Update() end
         end
@@ -3133,7 +3139,7 @@ local function onAddonMessage(prefix, text, chan, sender)
             return
         end
 
-        SterlingQuestDB.profiles = SterlingQuestDB.profiles or {}; SterlingQuestDB.profiles[short] = S.profiles[short]
+        QuestiesBestiesDB.profiles = QuestiesBestiesDB.profiles or {}; QuestiesBestiesDB.profiles[short] = S.profiles[short]
 
         return
     end
@@ -3320,9 +3326,9 @@ end
 
 if ChatFrame_AddMessageEventFilter then
     ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", function(_, _, text)
-        if not (SterlingQuestDB and text and text:find("currently playing", 1, true)) then return end
+        if not (QuestiesBestiesDB and text and text:find("currently playing", 1, true)) then return end
 
-        for _, partner in ipairs(SterlingQuestDB.partners or {}) do if text:find(partner.name, 1, true) then return true end end
+        for _, partner in ipairs(QuestiesBestiesDB.partners or {}) do if text:find(partner.name, 1, true) then return true end end
     end)
 end
 
@@ -3347,7 +3353,7 @@ function S.SetLegs(legs)
     S.legs = legs or {}
 
     indexSteps()
-    wipe(SterlingQuestDB.manual)
+    wipe(QuestiesBestiesDB.manual)
 
     lastIndex = nil
 
@@ -3367,7 +3373,7 @@ function S.SetLegsAfter(keep, legs)
 
     indexSteps()
 
-    for i in pairs(SterlingQuestDB.manual) do if i > kept then SterlingQuestDB.manual[i] = nil end end
+    for i in pairs(QuestiesBestiesDB.manual) do if i > kept then QuestiesBestiesDB.manual[i] = nil end end
 
     local step = S.steps[S.CurrentIndex()]
 
@@ -3411,7 +3417,7 @@ end
 -- The first step that isn't done yet
 function S.CurrentIndex()
     for i, step in ipairs(S.steps) do
-        if not SterlingQuestDB.manual[i] and not S.StepSatisfied(step) then return i end
+        if not QuestiesBestiesDB.manual[i] and not S.StepSatisfied(step) then return i end
     end
 
     return #S.steps + 1
@@ -3443,7 +3449,7 @@ function S.SetWaypoint(step)
 
     if TomTom and TomTom.AddWaypoint then
         local ok, uid = pcall(TomTom.AddWaypoint, TomTom, step.map, step.x / 100, step.y / 100,
-            { title = title, persistent = false, minimap = true, world = true, crazy = true, from = "Sterling Quest Sync" })
+            { title = title, persistent = false, minimap = true, world = true, crazy = true, from = "QuestiesBesties" })
         if ok and uid then wpUID = uid; return end
     end
 
@@ -3484,16 +3490,16 @@ function S.Recalc(announce)
     local cur = S.steps[i]
     local phase = cur and cur.kind == "deliver" and inLog(cur.qid) and true or false
 
-    if i == lastIndex and phase ~= lastPhase and SterlingQuestDB.path then S.Safe("waypoint", S.SetWaypoint, cur) end
+    if i == lastIndex and phase ~= lastPhase and QuestiesBestiesDB.path then S.Safe("waypoint", S.SetWaypoint, cur) end
 
     lastPhase = phase
 
     if i ~= lastIndex then
         local step = S.steps[i]
 
-        if SterlingQuestDB.path then S.Safe("waypoint", S.SetWaypoint, step) end
+        if QuestiesBestiesDB.path then S.Safe("waypoint", S.SetWaypoint, step) end
         if S.CatchupMoved then S.Safe("catch-up", S.CatchupMoved, step) end
-        if announce and lastIndex and SterlingQuestDB.path then
+        if announce and lastIndex and QuestiesBestiesDB.path then
             if S.Opt("sound", true) and PlaySound then pcall(PlaySound, 3175) end
             if S.Opt("chat", true) then
                 local ok, after
@@ -3518,18 +3524,18 @@ end
 -- Events
 ---------------------------------------------------------------------------
 ---------------------------------------------------------------------------
--- Addons Sterling works with. Everything still runs without them; this says what each one adds.
+-- Addons QuestiesBesties works with. Everything still runs without them; this says what each one adds.
 ---------------------------------------------------------------------------
 S.WORKS_WITH =
 {
     { key = "Questie", name = "Questie", adds = "Catch-up, quest names, status on quest givers",
-        chat = "Questie isn't installed. Sterling still syncs, but the Catch-up tab and status on quest givers need Questie." },
+        chat = "Questie isn't installed. Quests still sync, but the Catch-up tab and status on quest givers need Questie." },
     { key = "TomTom", name = "TomTom", adds = "the arrow to your next step",
         chat = "TomTom isn't installed, so the next step is marked with the game's own map pin instead of an arrow." },
     { key = "ShortestPathForever", name = "Shortest Path Forever", adds = "the way to the next zone" },
 }
 
--- Is another add-on Sterling works with (Questie, TomTom...) installed?
+-- Is another add-on QuestiesBesties works with (Questie, TomTom...) installed?
 function S.HasAddon(key)
     if key == "Questie" then return type(rawget(_G, "QuestieLoader")) == "table" end
     if key == "TomTom" then return type(rawget(_G, "TomTom")) == "table" end
@@ -3541,9 +3547,25 @@ function S.HasAddon(key)
     return false
 end
 
+-- Sterling Quest Sync sends the same messages: with both on, partners would get everything twice. Asks at every login until
+-- one of them is off. Returns true when it asked.
+function S.SterlingToo()
+    if not S.HasAddon("Sterling") then return false end
+
+    S.UI_Confirm("Sterling Quest Sync is on too", "It does the same job as QuestiesBesties, and together they send everything twice. Turn off Sterling Quest Sync and reload?", "Turn off", function()
+        local off = (C_AddOns and C_AddOns.DisableAddOn) or DisableAddOn
+
+        if off then pcall(off, "Sterling") end
+
+        ReloadUI()
+    end)
+
+    return true
+end
+
 -- One chat line per missing addon, once per account (again only if it was there and then went away).
 function S.WorksWithNote()
-    local told = SterlingQuestAccountDB and SterlingQuestAccountDB.told
+    local told = QuestiesBestiesAccountDB and QuestiesBestiesAccountDB.told
 
     if type(told) ~= "table" then return end
 
@@ -3555,13 +3577,13 @@ end
 
 -- Back to how a fresh install behaves. Partners and quest data are never touched.
 function S.ResetSettings()
-    SterlingQuestDB.opts = {}
-    SterlingQuestDB.pos = nil
-    SterlingQuestDB.sync, SterlingQuestDB.path = true, true
-    SterlingQuestDB.hideMinimap, SterlingQuestDB.minimapAngle = nil, nil
+    QuestiesBestiesDB.opts = {}
+    QuestiesBestiesDB.pos = nil
+    QuestiesBestiesDB.sync, QuestiesBestiesDB.path = true, true
+    QuestiesBestiesDB.hideMinimap, QuestiesBestiesDB.minimapAngle = nil, nil
 
     if S.UI_Rebuild then S.UI_Rebuild() end
-    if SterlingQuestMinimapButton then SterlingQuestMinimapButton:Show() end
+    if QuestiesBestiesMinimapButton then QuestiesBestiesMinimapButton:Show() end
     if S.UpdateQuestLogStatus then pcall(S.UpdateQuestLogStatus) end
 
     msg("Settings are back to their defaults. Your partners and quest data are untouched.")
@@ -3581,40 +3603,40 @@ frame:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4)
     if ev == "ADDON_LOADED" then
         if a1 ~= ADDON then return end
 
-        SterlingQuestDB = SterlingQuestDB or {}
-        SterlingQuestDB.manual = SterlingQuestDB.manual or {}
-        SterlingQuestDB.opts = SterlingQuestDB.opts or {}
+        QuestiesBestiesDB = QuestiesBestiesDB or {}
+        QuestiesBestiesDB.manual = QuestiesBestiesDB.manual or {}
+        QuestiesBestiesDB.opts = QuestiesBestiesDB.opts or {}
 
         -- account-wide: things you only need to see once whichever character you're on (welcome, tour, hints)
-        if type(SterlingQuestAccountDB) ~= "table" then SterlingQuestAccountDB = {} end
+        if type(QuestiesBestiesAccountDB) ~= "table" then QuestiesBestiesAccountDB = {} end
 
-        SterlingQuestAccountDB.hints = SterlingQuestAccountDB.hints or {}
-        SterlingQuestAccountDB.told = SterlingQuestAccountDB.told or {}
+        QuestiesBestiesAccountDB.hints = QuestiesBestiesAccountDB.hints or {}
+        QuestiesBestiesAccountDB.told = QuestiesBestiesAccountDB.told or {}
 
-        if SterlingQuestDB.sync == nil then SterlingQuestDB.sync = true end
-        if SterlingQuestDB.path == nil then SterlingQuestDB.path = true end
+        if QuestiesBestiesDB.sync == nil then QuestiesBestiesDB.sync = true end
+        if QuestiesBestiesDB.path == nil then QuestiesBestiesDB.path = true end
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(S.PREFIX)
         elseif RegisterAddonMessagePrefix then RegisterAddonMessagePrefix(S.PREFIX) end
 
-        SterlingQuestDB.partners = SterlingQuestDB.partners or {}
-        SterlingQuestDB.snaps = SterlingQuestDB.snaps or {}
+        QuestiesBestiesDB.partners = QuestiesBestiesDB.partners or {}
+        QuestiesBestiesDB.snaps = QuestiesBestiesDB.snaps or {}
 
-        for n, profile in pairs(SterlingQuestDB.profiles or {}) do S.profiles[n] = profile end
-        for name in pairs(SterlingQuestDB.snaps) do
-            local parsed = S.ParseSnapshot(SterlingQuestDB.snaps[name])
+        for n, profile in pairs(QuestiesBestiesDB.profiles or {}) do S.profiles[n] = profile end
+        for name in pairs(QuestiesBestiesDB.snaps) do
+            local parsed = S.ParseSnapshot(QuestiesBestiesDB.snaps[name])
 
             if sameName(name, UnitName("player")) or S.IsMe(name) or (parsed and S.IsMe(parsed.name)) or not S.FindPartner(name) then
-                SterlingQuestDB.snaps[name] = nil
+                QuestiesBestiesDB.snaps[name] = nil
 
-                if parsed and S.IsMe(parsed.name) then local _, i = S.FindPartner(name); if i then table.remove(SterlingQuestDB.partners, i) end end
+                if parsed and S.IsMe(parsed.name) then local _, i = S.FindPartner(name); if i then table.remove(QuestiesBestiesDB.partners, i) end end
             end
         end
 
-        for i = #SterlingQuestDB.partners, 1, -1 do
-            if sameName(SterlingQuestDB.partners[i].name, UnitName("player")) or S.IsMe(SterlingQuestDB.partners[i].name) then table.remove(SterlingQuestDB.partners, i) end
+        for i = #QuestiesBestiesDB.partners, 1, -1 do
+            if sameName(QuestiesBestiesDB.partners[i].name, UnitName("player")) or S.IsMe(QuestiesBestiesDB.partners[i].name) then table.remove(QuestiesBestiesDB.partners, i) end
         end
 
-        for name, str in pairs(SterlingQuestDB.snaps) do
+        for name, str in pairs(QuestiesBestiesDB.snaps) do
             local snap = S.ParseSnapshot(str)
 
             if snap then snap.source = "saved"; snap.name = name; S.snaps[name] = snap end
@@ -3643,7 +3665,7 @@ frame:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4)
                 if S.LooksLikeMe(partner.name) then
                     S.LearnMyName(partner.name)
 
-                    S.snaps[partner.name] = nil; if SterlingQuestDB.snaps then SterlingQuestDB.snaps[partner.name] = nil end; table.remove(S.Partners(), i)
+                    S.snaps[partner.name] = nil; if QuestiesBestiesDB.snaps then QuestiesBestiesDB.snaps[partner.name] = nil end; table.remove(S.Partners(), i)
 
                     msg("Took yourself off the Sync list (" .. partner.name .. ").")
                 end
@@ -3660,7 +3682,7 @@ frame:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4)
             S.loggedIn = true
 
             C_Timer.After(8, function() S.Safe("works with", S.WorksWithNote) end)
-            C_Timer.After(5, function() if S.GuideLogin then S.Safe("welcome", S.GuideLogin) end end)
+            C_Timer.After(5, function() S.Safe("welcome", function() if not S.SterlingToo() then S.GuideLogin() end end) end)
         end
 
         S.LoginHello()
@@ -3736,14 +3758,14 @@ end)
 ---------------------------------------------------------------------------
 -- Slash commands
 ---------------------------------------------------------------------------
-SLASH_STERLINGQUEST1 = "/sterling"
-SLASH_STERLINGQUEST2 = "/st"
-SLASH_STERLINGQUEST3 = "/stq"
+SLASH_QUESTIESBESTIES1 = "/qb"
+SLASH_QUESTIESBESTIES2 = "/besties"
+SLASH_QUESTIESBESTIES3 = "/questiesbesties"
 
 ---------------------------------------------------------------------------
--- Screenshot mode (/st testmode, hidden): made-up partners, quests and a "You" row for README
+-- Screenshot mode (/qb testmode, hidden): made-up partners, quests and a "You" row for README
 -- screenshots. Display only. The real saved data is swapped out for a throwaway copy, nothing is sent,
--- incoming messages are ignored, the app outbox isn't written. /st testmode again, /reload or logout
+-- incoming messages are ignored. /qb testmode again, /reload or logout
 -- puts the real data back before the game saves.
 ---------------------------------------------------------------------------
 local function deepCopy(t, seen)
@@ -3800,17 +3822,17 @@ function S.TestModeOn()
 
     local now = time()
 
-    real = { db = SterlingQuestDB, snaps = S.snaps, profiles = S.profiles, addonVers = S.addonVers, sync = S.sync,
+    real = { db = QuestiesBestiesDB, snaps = S.snaps, profiles = S.profiles, addonVers = S.addonVers, sync = S.sync,
              PartnerStatus = S.PartnerStatus, MyName = S.MyName, IsFlaggedDone = S.IsFlaggedDone, ReadCompleted = S.ReadCompleted, ReadLog = S.ReadLog, pending = S.pending, QuestPartnerStatus = S.QuestPartnerStatus,
-             legs = S.legs, catchupLabel = S.catchupLabel, catchupWho = S.catchupWho, manual = deepCopy(SterlingQuestDB.manual or {}) }
-    local db = deepCopy(SterlingQuestDB)
+             legs = S.legs, catchupLabel = S.catchupLabel, catchupWho = S.catchupWho, manual = deepCopy(QuestiesBestiesDB.manual or {}) }
+    local db = deepCopy(QuestiesBestiesDB)
 
     db.partners, db.snaps, db.profiles, db.nicknames, db.favs = {}, {}, {}, {}, {}
     db.path, db.manual, db.catchup = nil, {}, nil
     db.offline = {}
     db.profile = { name = FAKE_ME.name, race = FAKE_ME.race, color = FAKE_ME.color }
     db.myFullName = FAKE_ME.char
-    SterlingQuestDB = db
+    QuestiesBestiesDB = db
 
     local snaps, profiles, vers = {}, {}, {}
     local favs = {}
@@ -3950,7 +3972,7 @@ function S.TestModeOn()
 
     if S.HasQuestie and S.HasQuestie() then S.Safe("test mode path", S.CatchupStart, "Brannoc Ashvale", 33, true) end
 
-    msg("|cfff3c56bTest mode on: nothing is saved or sent.|r /st testmode again or /reload to leave it.")
+    msg("|cfff3c56bTest mode on: nothing is saved or sent.|r /qb testmode again or /reload to leave it.")
 
     if S.UI_TestTag then S.UI_TestTag() end
     if S.UI_Update then S.UI_Update() end
@@ -3960,7 +3982,7 @@ end
 function S.TestModeOff(quiet)
     if not S.testMode or not real then S.testMode = nil return end
 
-    SterlingQuestDB = real.db
+    QuestiesBestiesDB = real.db
     S.snaps, S.profiles, S.addonVers, S.sync = real.snaps, real.profiles, real.addonVers, real.sync
     S.PartnerStatus, S.MyName = real.PartnerStatus, real.MyName
     S.pending = real.pending or {}
@@ -3978,9 +4000,9 @@ function S.TestModeOff(quiet)
 
     S.Safe("test mode off", S.SetLegs, r.legs or {})
 
-    SterlingQuestDB.manual = SterlingQuestDB.manual or {}
+    QuestiesBestiesDB.manual = QuestiesBestiesDB.manual or {}
 
-    for k, v in pairs(r.manual) do SterlingQuestDB.manual[k] = v end
+    for k, v in pairs(r.manual) do QuestiesBestiesDB.manual[k] = v end
 
     S.Recalc(false)
 
@@ -3995,8 +4017,8 @@ end
 function S.TestModeToggle() if S.testMode then S.TestModeOff() else S.TestModeOn() end end
 function S.MyLevel() return (S.testMode and S.testMode.level) or UnitLevel("player") end
 
--- The /st, /stq and /sterling commands
-SlashCmdList.STERLINGQUEST = function(input)
+-- The /qb commands (also /besties and /questiesbesties)
+SlashCmdList.QUESTIESBESTIES = function(input)
     local cmd, rest = (input or ""):match("^(%S*)%s*(.-)$")
 
     cmd = cmd:lower()
@@ -4008,18 +4030,18 @@ SlashCmdList.STERLINGQUEST = function(input)
     elseif cmd == "diff" or cmd == "compare" then S.UI_Compare()
     elseif cmd == "map" then S.UI_PathMap()
     elseif cmd == "add" then if S.UI_AddPartner then S.UI_AddPartner() end
-    elseif cmd == "invite" then if rest ~= "" then S.Invite(rest) else msg("Use /st invite Name") end
+    elseif cmd == "invite" then if rest ~= "" then S.Invite(rest) else msg("Use /qb invite Name") end
     elseif cmd == "partner" or cmd == "partners" then
         local sub, who = rest:match("^(%a+)%s+(.+)$")
 
-        if rest == "clear" or rest == "none" then SterlingQuestDB.partners = {}; S.SelectPartner(nil); msg("All partners removed.")
+        if rest == "clear" or rest == "none" then QuestiesBestiesDB.partners = {}; S.SelectPartner(nil); msg("All partners removed.")
         elseif sub == "remove" or sub == "del" then S.RemovePartner(who); msg("Removed " .. who .. "."); S.UI_Update()
         elseif sub == "off" then S.AddPartner(who, false); msg(who .. ": sync off.")
         elseif sub == "on" then S.AddPartner(who, true); msg(who .. ": sync on.")
         elseif sub == "compare" then S.SelectPartner(who); msg("Compare tab now shows " .. who .. "."); S.UI_Update()
         elseif rest ~= "" then
             if S.AddPartner(rest, true) then
-                msg("Added partner " .. rest .. ". Sterling Quest Sync syncs quietly whenever you're both online (add them as a friend so it can tell).")
+                msg("Added partner " .. rest .. ". Your quests sync quietly whenever you're both online (add them as a friend so it can tell).")
 
                 if S.PartnerOnline(rest) then S.RequestPartner(rest) end
             end
@@ -4030,19 +4052,19 @@ SlashCmdList.STERLINGQUEST = function(input)
 
             for _, partner in ipairs(S.Partners()) do list[#list + 1] = partner.name .. (partner.on and "" or " (off)") .. (S.PartnerOnline(partner.name) and " online" or " offline") end
 
-            msg("Partners: " .. (#list > 0 and table.concat(list, ", ") or "none") .. ".  /st partner Name | remove Name | on/off Name | compare Name | clear")
+            msg("Partners: " .. (#list > 0 and table.concat(list, ", ") or "none") .. ".  /qb partner Name | remove Name | on/off Name | compare Name | clear")
         end
     elseif cmd == "since" then
         local who, n = rest:match("^(%S+)%s+(%S+)$")
 
         if who then
-            local seq = tonumber(n) or (SterlingQuestDB.recvLabels and SterlingQuestDB.recvLabels[who] and SterlingQuestDB.recvLabels[who][n])
+            local seq = tonumber(n) or (QuestiesBestiesDB.recvLabels and QuestiesBestiesDB.recvLabels[who] and QuestiesBestiesDB.recvLabels[who][n])
 
-            if not seq then msg("I don't have a sync from " .. who .. " labelled " .. n .. ". Their labels I know: " .. (function() local l = {} for k in pairs((SterlingQuestDB.recvLabels or {})[who] or {}) do l[#l + 1] = k end table.sort(l) return #l > 0 and table.concat(l, ", ") or "none" end)()) return end
+            if not seq then msg("I don't have a sync from " .. who .. " labelled " .. n .. ". Their labels I know: " .. (function() local l = {} for k in pairs((QuestiesBestiesDB.recvLabels or {})[who] or {}) do l[#l + 1] = k end table.sort(l) return #l > 0 and table.concat(l, ", ") or "none" end)()) return end
 
             send("SINCE\t" .. S.VERSION .. "\t" .. seq, { chan = "WHISPER", target = who, key = "W:" .. who }); msg("Asked " .. who .. " for everything after " .. n .. ".")
         elseif rest ~= "" then S.RequestPartner(rest); msg("Asked " .. rest .. " for whatever I'm missing.")
-        else msg("Use /st since Name [number]") end
+        else msg("Use /qb since Name [number]") end
     elseif cmd == "trace" then
         msg("Last sync messages (newest first):")
 
@@ -4060,30 +4082,30 @@ SlashCmdList.STERLINGQUEST = function(input)
         msg("Sync journal for " .. who .. ": " .. #j .. " entries")
 
         for i = math.max(1, #j - 9), #j do local e = j[i]; msg(string.format("  %s  %s  %s%s", e.label or ("#" .. e.seq), e.kind, e.acked and "confirmed" or "unconfirmed", e.by and (" by " .. e.by) or "")) end
-    elseif cmd == "sync" then SterlingQuestDB.sync = not SterlingQuestDB.sync; msg("Live sync " .. (SterlingQuestDB.sync and "on" or "off")); if SterlingQuestDB.sync then S.Broadcast(true) end
+    elseif cmd == "sync" then QuestiesBestiesDB.sync = not QuestiesBestiesDB.sync; msg("Live sync " .. (QuestiesBestiesDB.sync and "on" or "off")); if QuestiesBestiesDB.sync then S.Broadcast(true) end
     elseif cmd == "path" then
         if rest == "clear" then S.StopFollowing(); msg("Path cleared.")
-        else SterlingQuestDB.path = not SterlingQuestDB.path; msg("Guided arrow " .. (SterlingQuestDB.path and "on" or "off")); S.Recalc(false); if not SterlingQuestDB.path then S.ClearWaypoint() end end
-    elseif cmd == "done" then SterlingQuestDB.manual[S.CurrentIndex()] = true; S.Recalc(false)
+        else QuestiesBestiesDB.path = not QuestiesBestiesDB.path; msg("Guided arrow " .. (QuestiesBestiesDB.path and "on" or "off")); S.Recalc(false); if not QuestiesBestiesDB.path then S.ClearWaypoint() end end
+    elseif cmd == "done" then QuestiesBestiesDB.manual[S.CurrentIndex()] = true; S.Recalc(false)
     elseif cmd == "undo" then
         if S.lastJump and #S.lastJump > 0 then
-            for _, k in ipairs(S.lastJump) do SterlingQuestDB.manual[k] = nil end
+            for _, k in ipairs(S.lastJump) do QuestiesBestiesDB.manual[k] = nil end
 
             S.lastJump = nil; msg("Jump undone.")
         else
-            local last; for i in pairs(SterlingQuestDB.manual) do if not last or i > last then last = i end end
+            local last; for i in pairs(QuestiesBestiesDB.manual) do if not last or i > last then last = i end end
 
-            if last then SterlingQuestDB.manual[last] = nil end
+            if last then QuestiesBestiesDB.manual[last] = nil end
         end
 
         S.Recalc(false)
-    elseif cmd == "reset" then wipe(SterlingQuestDB.manual); S.Recalc(false); msg("Manual check-offs cleared.")
+    elseif cmd == "reset" then wipe(QuestiesBestiesDB.manual); S.Recalc(false); msg("Manual check-offs cleared.")
     elseif cmd == "send" then S.Broadcast(true, true); msg("Full quest snapshot sent.")
     elseif cmd == "scale" then
         local v = tonumber(rest)
 
-        if v and v >= 0.5 and v <= 2 then S.UI_SetScale(v); msg("Scale " .. v) else msg("Usage: /st scale 0.5 to 2") end
-    elseif cmd == "lock" then SterlingQuestDB.opts.lock = not SterlingQuestDB.opts.lock; S.UI_ApplyOptions(); msg("Window " .. (SterlingQuestDB.opts.lock and "locked" or "unlocked"))
+        if v and v >= 0.5 and v <= 2 then S.UI_SetScale(v); msg("Scale " .. v) else msg("Usage: /qb scale 0.5 to 2") end
+    elseif cmd == "lock" then QuestiesBestiesDB.opts.lock = not QuestiesBestiesDB.opts.lock; S.UI_ApplyOptions(); msg("Window " .. (QuestiesBestiesDB.opts.lock and "locked" or "unlocked"))
     elseif cmd == "options" or cmd == "opt" then S.UI_Options()
     elseif cmd == "help" or cmd == "?" then if S.UI_Help then S.UI_Help() end
     elseif cmd == "tour" then if S.TourStart then S.TourStart() end
@@ -4091,12 +4113,12 @@ SlashCmdList.STERLINGQUEST = function(input)
     elseif cmd == "offline" then if rest ~= "" and S.FindPartner(rest) then S.UI_Offline(rest) elseif S.UI_Offline then S.UI_Offline(nil) end
     elseif cmd == "testmode" then S.TestModeToggle()
     elseif cmd == "minimap" then
-        SterlingQuestDB.hideMinimap = not SterlingQuestDB.hideMinimap
+        QuestiesBestiesDB.hideMinimap = not QuestiesBestiesDB.hideMinimap
 
-        if SterlingQuestMinimapButton then if SterlingQuestDB.hideMinimap then SterlingQuestMinimapButton:Hide() else SterlingQuestMinimapButton:Show() end end
+        if QuestiesBestiesMinimapButton then if QuestiesBestiesDB.hideMinimap then QuestiesBestiesMinimapButton:Hide() else QuestiesBestiesMinimapButton:Show() end end
 
         S.UI_Update()
     else
-        msg("Commands: /st | help | tour | export | import | compare | map | add | partner Name | invite Name | offline Name | sync | path | path clear | done | undo | reset | send | scale | lock | options | minimap")
+        msg("Commands: /qb | help | tour | export | import | compare | map | add | partner Name | invite Name | offline Name | sync | path | path clear | done | undo | reset | send | scale | lock | options | minimap")
     end
 end

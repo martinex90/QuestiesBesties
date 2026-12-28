@@ -2,7 +2,7 @@ local S = ...
 
 local function fire(ev, ...) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then local ok, e = pcall(h, f, ev, ...); if not ok then print("ERR " .. ev .. ": " .. e) end end end end
 
-fire("ADDON_LOADED", "Sterling"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD", true, false)
+fire("ADDON_LOADED", "QuestiesBesties"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD", true, false)
 
 UnitLevel = function() return 38 end
 
@@ -34,7 +34,7 @@ C_Map.GetMapInfo = function(id) return { name = id == 1500 and "Riverglades" or 
 C_Map.GetBestMapForUnit = function() return 1500 end
 S.ReadCompleted = function() return { [6] = true } end
 S.ReadLog = function() return {} end
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true } }
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true } }
 S.snaps["Brannoc Ashvale"] = { log = { [2] = { title = "Fishy Business", complete = false, objs = {} } }, completed = { [1] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true }, seq = 3, at = time(), level = 39, source = "live", name = "Brannoc Ashvale" }
 
 local zones = S.CatchupZones("Brannoc Ashvale")
@@ -51,9 +51,9 @@ print("start:", S.CatchupStart("Brannoc Ashvale", 500))
 
 for i, st in ipairs(S.steps) do print("  step", i, st.kind, st.quest, st.npc, st.map, st.x, st.y) end
 
-print("label:", S.catchupLabel, "saved:", SterlingQuestDB.catchup and SterlingQuestDB.catchup.name)
+print("label:", S.catchupLabel, "saved:", QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.name)
 S.UI_Toggle(true); print("catchup tab:", pcall(function() S.UI_Tab("catchup"); S.UI_Update() end))
-S.StopFollowing(); print("after stop:", S.catchupLabel, SterlingQuestDB.catchup)
+S.StopFollowing(); print("after stop:", S.catchupLabel, QuestiesBestiesDB.catchup)
 
 -- share candidates with questie
 S.ReadLog = function() return { [6] = { title = "Already Mine", complete = false }, [9] = { title = "My Own", complete = false } } end

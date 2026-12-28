@@ -1,4 +1,4 @@
--- Sterling Quest Sync: catch-up plans and quest sharing hints, built on Questie's database.
+-- QuestiesBesties: catch-up plans and quest sharing hints, built on Questie's database.
 --   partner = a name, or several with a + between them (S.CatchupJoin): every quest at least one of them did
 --   S.CatchupZones(partner)        zones where they finished (or hold) quests you haven't done
 --   S.CatchupPlan(partner, zone)   those quests grouped: ready / in your log / locked behind a quest / level / not for you
@@ -472,11 +472,11 @@ function S.CatchupInitials(who)
 end
 
 -- Chooses who to catch up to on the Catch-up tab, and keeps it for the next time you log in
-function S.CatchupPick(who) S.catchupWho = who; SterlingQuestDB.catchupWho = who end
+function S.CatchupPick(who) S.catchupWho = who; QuestiesBestiesDB.catchupWho = who end
 
 -- Forgets the lists of groups of partners that aren't looked at or followed any more: there are many ways to tick them
 local function forgetGroups(but)
-    local followed = SterlingQuestDB.catchup and SterlingQuestDB.catchup.who
+    local followed = QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who
 
     for _, known in ipairs({ cache, together }) do
         for who in pairs(known) do if who:find("+", 1, true) and who ~= but and who ~= followed then known[who] = nil end end
@@ -1594,7 +1594,7 @@ end
 -- Where to go when the catch-up path is finished: a line for chat and a shorter one for the Path card, or nil. Worked out once,
 -- until your quests or your partner's change.
 function S.CatchupNext()
-    local catchup = SterlingQuestDB.catchup
+    local catchup = QuestiesBestiesDB.catchup
 
     if not catchup or not S.HasQuestie() then return nil end
 
@@ -1813,7 +1813,7 @@ local function skipped(all, going)
     local any = false
 
     for i, step in ipairs(going and S.steps or {}) do
-        local q = step.qid and SterlingQuestDB.manual[i] and all.byQ[step.qid]
+        local q = step.qid and QuestiesBestiesDB.manual[i] and all.byQ[step.qid]
 
         if q and not S.StepSatisfied(step) then
             if step.kind == "pickup" and q.pick then stops[q.pick] = true
@@ -2152,7 +2152,7 @@ end
 -- legs is nil while it's being worked out. While you're on that path it's what's left of it.
 function S.CatchupOverview(partner)
     local zones, c = S.CatchupZones(partner), cache[partner]
-    local catchup = SterlingQuestDB.catchup
+    local catchup = QuestiesBestiesDB.catchup
     local plan = { zone = { key = S.ALL_ZONES, name = "All zones" }, groups = {}, total = 0, zones = #(zones or {}) }
 
     for _, zone in ipairs(zones or {}) do plan.total = plan.total + zone.count end
@@ -2214,7 +2214,7 @@ local function startAll(partner, quiet, keep, first)
         end
 
         if count == 0 then
-            local wasOn = SterlingQuestDB.catchup and SterlingQuestDB.catchup.zone == S.ALL_ZONES
+            local wasOn = QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.zone == S.ALL_ZONES
             local needs, where
 
             if all then needs, where = firstFor(all.left, partner) end
@@ -2224,7 +2224,7 @@ local function startAll(partner, quiet, keep, first)
             return
         end
 
-        SterlingQuestDB.catchup = { who = partner, zone = S.ALL_ZONES, name = "all zones" }
+        QuestiesBestiesDB.catchup = { who = partner, zone = S.ALL_ZONES, name = "all zones" }
         S.catchupLabel = "Catching up to " .. S.CatchupLabel(partner) .. " in all zones"
         legNow = nil
 
@@ -2247,7 +2247,7 @@ end
 -- The path moved to another step (nil = past the last one). On to the next zone of a path through every zone: the rest of it is
 -- worked out again from here.
 function S.CatchupMoved(step)
-    local catchup = SterlingQuestDB.catchup
+    local catchup = QuestiesBestiesDB.catchup
 
     if not (S.catchupLabel and catchup and catchup.zone == S.ALL_ZONES) then legNow = nil return end
 
@@ -2262,10 +2262,10 @@ end
 
 ---------------------------------------------------------------------------
 -- Trips to another zone on a catch-up path. With Shortest Path Forever it leads the way there (flights, boats, roads) and
--- Sterling's arrow takes over again when you arrive. It's only asked for a route when the next step is on another map: its
--- walking routes can take a while, so Sterling's own arrow stays until the route is ready.
+-- Our own arrow takes over again when you arrive. It's only asked for a route when the next step is on another map: its
+-- walking routes can take a while, so our own arrow stays until the route is ready.
 ---------------------------------------------------------------------------
-local OWNER = "Sterling Quest Sync"
+local OWNER = "QuestiesBesties"
 
 -- The trip: { key =, map =, x =, y =, label =, leading = is Shortest Path Forever on it?, waiting = for the end of a fight }
 local trip
@@ -2313,7 +2313,7 @@ local function tripChanged(changes)
     else
         trip.leading = false
 
-        if SterlingQuestDB.path then S.SetWaypoint(S.steps[S.CurrentIndex()]) end
+        if QuestiesBestiesDB.path then S.SetWaypoint(S.steps[S.CurrentIndex()]) end
     end
 end
 
@@ -2353,7 +2353,7 @@ function S.TripTo(step)
 
     local map, x, y
 
-    if step and S.catchupLabel and SterlingQuestDB.path and S.Opt("catchupTrips", true) then map, x, y = stepSpot(step) end
+    if step and S.catchupLabel and QuestiesBestiesDB.path and S.Opt("catchupTrips", true) then map, x, y = stepSpot(step) end
 
     local key = map and x and ("%d:%.1f:%.1f"):format(map, x, y) or nil
 
@@ -2398,7 +2398,7 @@ function S.CatchupStart(partner, zoneKey, quiet)
         local snap = snapOf(partner)
 
         if not quiet and S.CatchupOrder(partner) == "theirs" and not (snap and snap.ordered and snap.rank) then
-            msg(S.PartnerLabel(partner) .. "'s Sterling doesn't send the order yet (needs 6.20). Using the shortest route instead.")
+            msg(S.PartnerLabel(partner) .. "'s version doesn't send the order they did quests in. Using the shortest route instead.")
         end
 
         trips = {}
@@ -2422,7 +2422,7 @@ function S.CatchupStart(partner, zoneKey, quiet)
     if mode == "theirs" and not (snap and snap.ordered and snap.rank) then
         mode = "route"
 
-        if not quiet then msg(S.PartnerLabel(partner) .. "'s Sterling doesn't send the order yet (needs 6.20). Using the shortest route instead.") end
+        if not quiet then msg(S.PartnerLabel(partner) .. "'s version doesn't send the order they did quests in. Using the shortest route instead.") end
     end
 
     if mode == "theirs" then emitAll(leg, theirOrder(stops, byQ, snap.rank))
@@ -2447,7 +2447,7 @@ function S.CatchupStart(partner, zoneKey, quiet)
 
     if cache[partner] then cache[partner].after = nil end
 
-    SterlingQuestDB.catchup = { who = partner, zone = zoneKey, name = plan.zone.name }
+    QuestiesBestiesDB.catchup = { who = partner, zone = zoneKey, name = plan.zone.name }
     S.catchupLabel = "Catching up to " .. S.CatchupLabel(partner) .. " in " .. plan.zone.name
 
     S.SetLegs({ leg })
@@ -2464,18 +2464,18 @@ end
 -- After a /reload, rebuild the catch-up path once Questie is ready. A loading screen (a boat, a portal, a dungeon) comes
 -- here too: the path you're on stays, with its check-offs.
 function S.CatchupRestore()
-    local catchup = SterlingQuestDB.catchup
+    local catchup = QuestiesBestiesDB.catchup
 
     if not catchup or S.catchupLabel then return end
     if not S.HasQuestie() then return end
-    if not S.CatchupStart(catchup.who, catchup.zone, true) then SterlingQuestDB.catchup = nil; S.catchupLabel = nil end
+    if not S.CatchupStart(catchup.who, catchup.zone, true) then QuestiesBestiesDB.catchup = nil; S.catchupLabel = nil end
 end
 
 -- Forgets the catch-up that's being followed
 function S.CatchupClear()
     if job and job.show then job = nil end
 
-    SterlingQuestDB.catchup = nil; S.catchupLabel = nil
+    QuestiesBestiesDB.catchup = nil; S.catchupLabel = nil
 end
 
 -- Open the world map on a zone (Questie draws the pins there).

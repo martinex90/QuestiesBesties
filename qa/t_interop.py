@@ -6,12 +6,12 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 A = sim.Player("Kaelith Emberfall", [(188, "Tiger Mastery"), (200, "Raptor Mastery")], [185, 186, 187] + list(range(2000, 2400)), account=ACC)
 B = sim.Player("Tovak", [(200, "Raptor Mastery")], [185, 186, 187, 188] + list(range(1000, 1500)), src=_os.path.join(QA, "fixtures", "sterling-6.29"), level=30)
 check("old copy really is 6.29", str(B.S.ADDON_VER) == "6.29")
 A.S.AddPartner("Tovak", True); B.S.AddPartner("Kaelith Emberfall", True)
-A.lua('SterlingQuestDB.opts.chat_sync = 1'); B.lua('SterlingQuestDB.opts.chat_sync = 1')
+A.lua('QuestiesBestiesDB.opts.chat_sync = 1'); B.lua('SterlingQuestDB.opts.chat_sync = 1')
 sent = {"n": 0}
 sim.pump(15)
 A.chat(); B.chat()
@@ -30,11 +30,11 @@ na = A.L.eval('function(S) local n = 0; for _ in pairs(S.snaps["Tovak"].complete
 nb = B.L.eval('function(S) local n = 0; for _ in pairs(S.snaps["Kaelith Emberfall"].completed) do n = n + 1 end return n end')(B.S)
 check("both sides hold the other's whole history", na == 504 and nb == 403, (na, nb))
 st = A.L.eval('function(S) local a, b, c = S.VersionState("Tovak"); return tostring(a) .. "," .. tostring(b) .. "," .. tostring(c) end')(A.S)
-check("new side shows the 6.29 partner as Outdated, still syncing", st == "older,they,6.29", st)
+check("we see they use Sterling Quest Sync, still syncing", st == "sterling,nil,6.29", st)
 A.L.eval('function(S) S.UI_Toggle(true); S.UI_Tab("sync"); S.UI_Update() end')(A.S)
 row = clean(A.L.eval('function(S) return S.UI_Page("sync").rows[1].ver:GetText() end')(A.S))
-check("row reads: " + row, "Outdated v6.29" in row)
-check("no red strip for a merely outdated partner", not A.ev('SterlingQuestFrame.notice:IsShown()'))
+check("row reads: " + row, row == "Sterling")
+check("no strip above the window for that", not A.ev('QuestiesBestiesFrame.notice:IsShown()'))
 check("offline sync with them waits for a key (they can't send one)", A.S.KeyState("Tovak") == "half")
 # changes both ways
 A.lua('QDONE[188] = true; QLOG = { { id = 200, title = "Raptor Mastery" } }'); A.fire("QUEST_TURNED_IN", 188)
@@ -53,7 +53,7 @@ B.L.eval('''function(S) local s = { id = "e5", name = "From a friend", char = "T
     events = { { t = 1794600100, k = "A", q = 1, quest = "Riverglade Cleanup", map = 1500, x = 40.5, y = 60.2, npc = "Warden Tal" } }, trail = { { t = 1794600000, map = 1500, x = 40, y = 60 } } }
     SterlingQuestDB.sessions = { s }; S.SendSession(s) end''')(B.S); sim.pump(60)
 said = [clean(c) for c in A.chat()]
-check("a session they send is left alone", any("Sent session" in c for c in B.chat()) and A.L.eval('function(S) return S.sync.recv end')(A.S) > before and A.ev('SterlingQuestDB.sessions == nil') and not [c for c in said if "ession" in c or "From a friend" in c], said)
+check("a session they send is left alone", any("Sent session" in c for c in B.chat()) and A.L.eval('function(S) return S.sync.recv end')(A.S) > before and A.ev('QuestiesBestiesDB.sessions == nil') and not [c for c in said if "ession" in c or "From a friend" in c], said)
 # invites across versions
 C = sim.Player("Bran", [], [1, 2], src=_os.path.join(QA, "fixtures", "sterling-6.29"))
 sim.pump(12)

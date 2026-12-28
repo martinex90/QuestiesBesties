@@ -5,7 +5,7 @@ FONTS = {}
 def font(name):
     size = 10
     if "Large" in name or "Title" in name: size = 15
-    elif name in ("GameFontNormal", "GameFontHighlight", "SterlingFont", "QuestFont"): size = 12
+    elif name in ("GameFontNormal", "GameFontHighlight", "QuestiesBestiesFont", "QuestFont"): size = 12
     key = size
     if key not in FONTS: FONTS[key] = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf", int(size * K * 0.92))
     return FONTS[key], size

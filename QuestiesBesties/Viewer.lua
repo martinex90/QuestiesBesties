@@ -1,4 +1,4 @@
--- Sterling: its own maps. Zone artwork from the client's map tiles (plus the player's explored patches), in a window with
+-- QuestiesBesties: its own maps. Zone artwork from the client's map tiles (plus the player's explored patches), in a window with
 -- numbered pins and a list of the places beside it, and as small maps for other windows.
 local _, S = ...
 local msg = S.msg
@@ -676,7 +676,7 @@ end
 -- Window
 ---------------------------------------------------------------------------
 local function build()
-    win = CreateFrame("Frame", "SterlingQuestMapViewer", UIParent, BD)
+    win = CreateFrame("Frame", "QuestiesBestiesMapViewer", UIParent, BD)
 
     S.SkinWindow(win)
     win:SetSize(CANVAS_W + PANEL_W + 18, 600); win:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
@@ -686,23 +686,23 @@ local function build()
     win:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
 
-        local p, _, rp, x, y = self:GetPoint(); SterlingQuestDB.pos = SterlingQuestDB.pos or {}; SterlingQuestDB.pos.viewer = { p, rp, x, y }
+        local p, _, rp, x, y = self:GetPoint(); QuestiesBestiesDB.pos = QuestiesBestiesDB.pos or {}; QuestiesBestiesDB.pos.viewer = { p, rp, x, y }
     end)
 
-    local pos = SterlingQuestDB.pos and SterlingQuestDB.pos.viewer
+    local pos = QuestiesBestiesDB.pos and QuestiesBestiesDB.pos.viewer
 
     if pos then win:ClearAllPoints(); win:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) end
 
-    tinsert(UISpecialFrames, "SterlingQuestMapViewer")
+    tinsert(UISpecialFrames, "QuestiesBestiesMapViewer")
 
     -- header
     local head = win:CreateTexture(nil, "ARTWORK"); head:SetPoint("TOPLEFT", 1, -1); head:SetPoint("TOPRIGHT", -1, -1); head:SetHeight(42); head:SetColorTexture(0, 0, 0, 0)
 
     if win.titleTile then win.titleTile:SetHeight(42) end
 
-    local logo = win:CreateTexture(nil, "OVERLAY"); logo:SetSize(18, 18); logo:SetPoint("TOPLEFT", 10, -6); logo:SetTexture("Interface\\AddOns\\Sterling\\Media\\icon")
+    local logo = win:CreateTexture(nil, "OVERLAY"); logo:SetSize(18, 18); logo:SetPoint("TOPLEFT", 10, -6); logo:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon")
 
-    win.title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal"); win.title:SetPoint("LEFT", logo, "RIGHT", 7, 0); win.title:SetTextColor(.96, .97, 1); win.title:SetText("Sterling Quest Sync Map")
+    win.title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal"); win.title:SetPoint("LEFT", logo, "RIGHT", 7, 0); win.title:SetTextColor(.96, .97, 1); win.title:SetText("QuestiesBesties map")
     win.sub = win:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); win.sub:SetPoint("TOPLEFT", 10, -26); win.sub:SetTextColor(.75, .8, .9)
 
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton"); close:SetScale(.8); close:SetPoint("CENTER", head, "TOPRIGHT", -17, -19)   -- centred on the title row
@@ -806,7 +806,7 @@ local function build()
     S.SkinBox(panel); panel:SetBackdropColor(.08, .09, .13, 1); panel:SetBackdropBorderColor(.25, .28, .4, 1)
     panel:SetPoint("TOPLEFT", view, "TOPRIGHT", 6, 0); panel:SetSize(PANEL_W, 466)
 
-    local scroll = CreateFrame("ScrollFrame", "SterlingQuestViewerScroll", panel, "UIPanelScrollFrameTemplate")
+    local scroll = CreateFrame("ScrollFrame", "QuestiesBestiesViewerScroll", panel, "UIPanelScrollFrameTemplate")
 
     scroll:SetPoint("TOPLEFT", 4, -4); scroll:SetPoint("BOTTOMRIGHT", -26, 4)
 

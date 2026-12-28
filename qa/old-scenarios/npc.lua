@@ -21,7 +21,7 @@ local NPCDB = { [3341] = { questStarts = { 101, 102 }, questEnds = { 101 } } }
 
 QuestieLoader = { ImportModule = function(_, n) return { QueryQuestSingle = function(id, k) if k == "name" then return ({ [101] = "Clam Bait", [102] = "Fishy Business", [200] = "It Takes Guts" })[id] end end, QueryNPCSingle = function(id, k) return NPCDB[id] and NPCDB[id][k] end } end }
 
-fire("ADDON_LOADED", "Sterling"); fire("PLAYER_LOGIN")
+fire("ADDON_LOADED", "QuestiesBesties"); fire("PLAYER_LOGIN")
 
 S.Partners = function() return { { name = "Brannoc Ashvale" } } end
 S.snaps = { ["Brannoc Ashvale"] = { log = { [101] = { title = "Clam Bait", objs = { "0/10" } }, [200] = { title = "It Takes Guts", objs = { "0 of 2" } } }, completed = { [102] = true } } }
@@ -53,7 +53,7 @@ HOOKS["tt:Show"](tt)
 print("mob default:", tt._lines[2]._text, "|", tt._lines[3]._text)
 
 -- 3. mob with the option on: status goes under the progress line
-SterlingQuestDB.opts.tipMobs = true
+QuestiesBestiesDB.opts.tipMobs = true
 
 HOOKS["tt:Show"](tt)
 print("mob on, title untouched:", not tt._lines[2]._text:find("\n"), " progress line:", (tt._lines[3]._text:gsub("\n", " // ")))

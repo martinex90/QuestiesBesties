@@ -5,9 +5,9 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 FRIEND = 'C_FriendList = { GetNumFriends = function() return 1 end, GetFriendInfoByIndex = function() return { name = "%s", connected = true } end }'
-SV = 'SterlingQuestDB = { opts = { chat_sync = 3 } }'
+SV = 'QuestiesBestiesDB = { opts = { chat_sync = 3 } }'
 R = sim.Player("Kaelith Emberfall", [(188, "Tiger Mastery")], [185], account=ACC, sv=SV, pre=FRIEND % "Brannoc Ashvale")
 L = sim.Player("Brannoc Ashvale", [(200, "Raptor Mastery")], [185], account=ACC, sv=SV, pre=FRIEND % "Kaelith Emberfall")
 R.S.AddPartner("Brannoc Ashvale", True); L.S.AddPartner("Kaelith Emberfall", True)
@@ -50,18 +50,18 @@ for f in glob.glob(os.path.join(sim.SRC, "*.lua")):
         for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', code):
             if re.search(r"Sterling Sync|Sterling Quest Sync app|helper add-on|Quest Tracker", m.group(1)): old.append(os.path.basename(f) + ":" + str(i))
 check("no old app names in visible text", not old, old)
-# ---------- live sync has no switch in Options any more: partners are ticked on the Sync tab, /sterling sync pauses everyone
+# ---------- live sync has no switch in Options any more: partners are ticked on the Sync tab, /qb sync pauses everyone
 TEXT = '''function(want) local function walk(o) if o._shown == false then return end if o._kind == "FontString" and tostring(o._text or ""):find(want, 1, true) then return true end
-    for _, c in ipairs(o._children or {}) do if walk(c) then return true end end end return walk(SterlingQuestFrame) or false end'''
+    for _, c in ipairs(o._children or {}) do if walk(c) then return true end end end return walk(QuestiesBestiesFrame) or false end'''
 seen = lambda P, want: P.L.eval(TEXT)(want)
 login = lambda sv: sim.Player("Kaelith Emberfall", [(188, "Tiger Mastery")], [185], account=ACC, sv=sv, pre=FRIEND % "Brannoc Ashvale")
 sim.reset()
-O = login('SterlingQuestDB = { sync = false, opts = {}, partners = { { name = "Brannoc Ashvale", on = true } } }')
-check("paused with /sterling sync: stays paused", O.ev('SterlingQuestDB.sync == false'))
+O = login('QuestiesBestiesDB = { sync = false, opts = {}, partners = { { name = "Brannoc Ashvale", on = true } } }')
+check("paused with /qb sync: stays paused", O.ev('QuestiesBestiesDB.sync == false'))
 O.L.eval('function(S) S.UI_Toggle(true); S.UI_Tab("sync"); S.UI_Update() end')(O.S)
-check("the Sync tab says how to turn it on", seen(O, "Live sync is off. /sterling sync turns it on."))
-O.L.eval('function(S) SlashCmdList.STERLINGQUEST("sync"); S.UI_Update() end')(O.S)
-check("and that does it", O.ev('SterlingQuestDB.sync == true') and not seen(O, "Live sync is off"))
+check("the Sync tab says how to turn it on", seen(O, "Live sync is off. /qb sync turns it on."))
+O.L.eval('function(S) SlashCmdList.QUESTIESBESTIES("sync"); S.UI_Update() end')(O.S)
+check("and that does it", O.ev('QuestiesBestiesDB.sync == true') and not seen(O, "Live sync is off"))
 src = open(os.path.join(sim.SRC, "UI.lua"), encoding="utf-8").read()
 check("no live sync row in Options", '"syncopt"' not in src)
 print("ALL OK" if ok else "SOME FAILED")

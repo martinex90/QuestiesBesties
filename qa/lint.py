@@ -2,7 +2,7 @@ import os as _os; QA = _os.path.dirname(_os.path.abspath(__file__)); ROOT = _os.
 # Static checks from the dev notes: local functions used above their definition, code after a
 # comment on the same line, em dashes, leftover dev tools, messages over the wire limit.
 import re, sys, glob
-SRC = _os.environ.get("STERLING_SRC", _os.path.join(ROOT, "Sterling"))
+SRC = _os.environ.get("ADDON_SRC", _os.path.join(ROOT, "QuestiesBesties"))
 bad = 0
 for path in sorted(glob.glob(SRC + "/*.lua")):
     name = path.split("/")[-1]
@@ -38,5 +38,5 @@ for path in sorted(glob.glob(SRC + "/*.lua")):
         # a full-line comment that has code-looking text after a semicolon is the 5.82 bug pattern
         m = re.match(r"^\s*--(?!-)(.*)$", l)
         if m and re.search(r"\w+:(ClearAllPoints|SetPoint|Show|Hide|SetText)\(", m.group(1)): print(f"{name}:{i+1}: code inside a comment line?"); bad += 1
-        if re.search(r"PrintTabs|ViewerDebug|raceinfo|mapinfo|RECOVERED|/st glow|/st tabs", l): print(f"{name}:{i+1}: leftover dev tool: {l.strip()[:80]}"); bad += 1
+        if re.search(r"PrintTabs|ViewerDebug|raceinfo|mapinfo|RECOVERED|/qb glow|/qb tabs", l): print(f"{name}:{i+1}: leftover dev tool: {l.strip()[:80]}"); bad += 1
 print("lint findings:", bad)

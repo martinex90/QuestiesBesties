@@ -5,7 +5,7 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 FRIEND = 'C_FriendList = { GetNumFriends = function() return 1 end, GetFriendInfoByIndex = function() return { name = "%s", connected = true } end }'
 R = sim.Player("Kaelith Emberfall", [(188, "a")], [185], account=ACC, pre=FRIEND % "Brannoc Ashvale")
 L = sim.Player("Brannoc Ashvale", [(200, "b")], [185], account=ACC, pre=FRIEND % "Kaelith Emberfall")
@@ -14,17 +14,17 @@ sim.pump(60)
 fem = lambda: L.L.eval('function(S) local p = S.profiles["Kaelith Emberfall"]; return p and p.female end')(L.S)
 check("male by default", not fem())
 R.L.eval('function(S) S.UI_Profile() end')(R.S)
-n = R.L.eval('function(S) return #SterlingQuestProfile.raceBtns end')(R.S)
+n = R.L.eval('function(S) return #QuestiesBestiesProfile.raceBtns end')(R.S)
 nr = R.L.eval('function(S) return #S.RACES end')(R.S)
 check("two rows of faces", n == 2 * nr, (n, nr))
 # click the female Troll
-R.L.eval('function(S) for _, b in ipairs(SterlingQuestProfile.raceBtns) do if b.race == "Troll" and b.female then b:GetScript("OnClick")(b) end end end')(R.S)
+R.L.eval('function(S) for _, b in ipairs(QuestiesBestiesProfile.raceBtns) do if b.race == "Troll" and b.female then b:GetScript("OnClick")(b) end end end')(R.S)
 sim.pump(5)
 check("profile saved as female Troll", R.L.eval('function(S) local p = S.Profile(); return p.race == "Troll" and p.female == true end')(R.S))
-check("only that button is selected", R.L.eval('function(S) local c = 0; for _, b in ipairs(SterlingQuestProfile.raceBtns) do if b.sel:IsShown() then c = c + (b.female and b.race == "Troll" and 1 or 100) end end; return c end')(R.S) == 1)
+check("only that button is selected", R.L.eval('function(S) local c = 0; for _, b in ipairs(QuestiesBestiesProfile.raceBtns) do if b.sel:IsShown() then c = c + (b.female and b.race == "Troll" and 1 or 100) end end; return c end')(R.S) == 1)
 check("partner sees female", fem() is True)
 check("a later PROF keeps it", (L.L.eval('function(S) return S.profiles["Kaelith Emberfall"].race end')(L.S) == "Troll"))
-R.L.eval('function(S) for _, b in ipairs(SterlingQuestProfile.raceBtns) do if b.race == "Orc" and not b.female then b:GetScript("OnClick")(b) end end end')(R.S)
+R.L.eval('function(S) for _, b in ipairs(QuestiesBestiesProfile.raceBtns) do if b.race == "Orc" and not b.female then b:GetScript("OnClick")(b) end end end')(R.S)
 sim.pump(5)
 check("back to male Orc", not fem() and L.L.eval('function(S) return S.profiles["Kaelith Emberfall"].race end')(L.S) == "Orc")
 # female atlas tried first

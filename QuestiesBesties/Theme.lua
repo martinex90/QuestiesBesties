@@ -1,4 +1,4 @@
--- Sterling Quest Sync: the look. Windows are built from Blizzard's own frame pieces (metal nine-slice border, rock
+-- QuestiesBesties: the look. Windows are built from Blizzard's own frame pieces (metal nine-slice border, rock
 -- background, title tile, inset panels, bottom tabs) so the addon looks like it shipped with the game.
 -- Every Blizzard piece is tried in a pcall with a plain fallback, since this client drops old textures.
 local ADDON, S = ...
@@ -19,11 +19,11 @@ S.TR, S.TG, S.TB, S.TEXT_HEX = .9, .87, .8, "|cffe6deca"
 S.FONT_SMALL, S.FONT = "GameFontHighlightSmall", "GameFontHighlight"
 
 do
-    local ok1, f1 = pcall(CreateFont, "SterlingFontSmall")
-    local ok2, f2 = pcall(CreateFont, "SterlingFont")
+    local ok1, f1 = pcall(CreateFont, "QuestiesBestiesFontSmall")
+    local ok2, f2 = pcall(CreateFont, "QuestiesBestiesFont")
 
-    if ok1 and type(f1) == "table" and f1.SetFontObject then f1:SetFontObject("GameFontHighlightSmall"); S.FONT_SMALL = "SterlingFontSmall"; S.fontSmall = f1 end
-    if ok2 and type(f2) == "table" and f2.SetFontObject then f2:SetFontObject("GameFontHighlight"); S.FONT = "SterlingFont"; S.font = f2 end
+    if ok1 and type(f1) == "table" and f1.SetFontObject then f1:SetFontObject("GameFontHighlightSmall"); S.FONT_SMALL = "QuestiesBestiesFontSmall"; S.fontSmall = f1 end
+    if ok2 and type(f2) == "table" and f2.SetFontObject then f2:SetFontObject("GameFontHighlight"); S.FONT = "QuestiesBestiesFont"; S.font = f2 end
     if S.fontSmall then pcall(S.fontSmall.SetTextColor, S.fontSmall, S.TR, S.TG, S.TB) end
     if S.font then pcall(S.font.SetTextColor, S.font, S.TR, S.TG, S.TB) end
 end
@@ -252,7 +252,7 @@ function S.LayoutTabs(parent, list)
             t:ClearAllPoints()
             t:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", left + (i - 1) * (vw + GAP), 4)   -- position approved in game (6.12)   -- +1: measured 6.08, the metal sits 1 further right
 
-            t.sterlingWidth = width
+            t.bestiesWidth = width
 
             if not pcall(PanelTemplates_TabResize, t, 0, width) then t:SetWidth(width) end
             if (t:GetWidth() or 0) ~= width then t:SetWidth(width) end
@@ -266,18 +266,18 @@ function S.LayoutTabs(parent, list)
     -- whatever the template does on show or select, put ours back right after
     if C_Timer and C_Timer.After then C_Timer.After(0, apply) end
 
-    parent.sterlingApplyTabs = apply
+    parent.bestiesApplyTabs = apply
 
     for _, t in ipairs(vis) do
-        if not t.sterlingHooked then
-            t.sterlingHooked = true
+        if not t.bestiesHooked then
+            t.bestiesHooked = true
 
-            t:HookScript("OnShow", function() if parent.sterlingApplyTabs then parent.sterlingApplyTabs() end end)
+            t:HookScript("OnShow", function() if parent.bestiesApplyTabs then parent.bestiesApplyTabs() end end)
         end
     end
 
-    if not parent.sterlingTabHook then
-        parent.sterlingTabHook = true
+    if not parent.bestiesTabHook then
+        parent.bestiesTabHook = true
 
         parent:HookScript("OnShow", function(self) if rawget(self, "Tabs") then S.LayoutTabs(self, self.Tabs) end end)
     end
@@ -285,7 +285,7 @@ end
 
 -- All tabs keep the same (unselected) shape; the chosen one just lights up: a gold glow and bright text.
 local function glowFor(t)
-    local g = rawget(t, "sterlingGlow")
+    local g = rawget(t, "bestiesGlow")
 
     if g then return g end
 
@@ -307,7 +307,7 @@ local function glowFor(t)
     line:SetPoint("TOPLEFT", g, "TOPLEFT", 1, 0); line:SetPoint("TOPRIGHT", g, "TOPRIGHT", -1, 0); line:SetHeight(1); line:SetColorTexture(1, .86, .2, .55)
 
     g.line = line
-    t.sterlingGlow = g
+    t.bestiesGlow = g
 
     return g
 end
@@ -315,7 +315,7 @@ end
 -- The selected tab's glow: our own texture over the tab's art. (The game's hover glow got re-sized
 -- by the tab template every time the tabs were laid out.) Offsets lined up by eye in game (6.12).
 function S.FitTabGlow(t)
-    local g = rawget(t, "sterlingGlow")
+    local g = rawget(t, "bestiesGlow")
 
     if not g then return end
 
@@ -368,11 +368,11 @@ function S.BlizzSelectTab(parent, index)
         end
     end
 
-    if rawget(parent, "sterlingApplyTabs") then
-        parent.sterlingApplyTabs()
+    if rawget(parent, "bestiesApplyTabs") then
+        parent.bestiesApplyTabs()
 
         -- the template can resize tabs to their text a frame later: put our widths back after that too
-        if C_Timer and C_Timer.After then C_Timer.After(0, function() if parent.sterlingApplyTabs then parent.sterlingApplyTabs() end end) end
+        if C_Timer and C_Timer.After then C_Timer.After(0, function() if parent.bestiesApplyTabs then parent.bestiesApplyTabs() end end) end
     end
 
     -- the selected tab sits on top of its neighbours and the window's bottom edge, like Blizzard's

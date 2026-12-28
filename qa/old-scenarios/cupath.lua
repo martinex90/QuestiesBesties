@@ -3,7 +3,7 @@ local S = ...
 
 local function fire(ev, ...) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then local ok, e = pcall(h, f, ev, ...); if not ok then print("ERR " .. ev .. ": " .. e) end end end end
 
-fire("ADDON_LOADED", "Sterling"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD", true, false)
+fire("ADDON_LOADED", "QuestiesBesties"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD", true, false)
 
 UnitLevel = function() return 38 end
 
@@ -35,7 +35,7 @@ C_Map.GetMapInfo = function(id) return { name = id == 1500 and "Riverglades" or 
 C_Map.GetBestMapForUnit = function() return 1500 end
 S.ReadCompleted = function() return { [6] = true } end
 S.ReadLog = function() return {} end
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true } }
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true } }
 S.snaps["Brannoc Ashvale"] = { log = { [2] = { title = "Fishy Business", complete = false, objs = {} } }, completed = { [1] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true }, seq = 3, at = time(), level = 39, source = "live", name = "Brannoc Ashvale" }
 
 local zones = S.CatchupZones("Brannoc Ashvale")
@@ -53,14 +53,14 @@ S.UI_Toggle(true)
 
 local ok, e = pcall(function() S.UI_Tab("path"); S.UI_Update() end); print("path tab:", ok, e)
 
-SterlingQuestDB.opts.expanded = true
+QuestiesBestiesDB.opts.expanded = true
 
 local ok2, e2 = pcall(function() S.UI_Update() end); print("path expanded:", ok2, e2)
 
-SterlingQuestDB.opts.expanded = false
+QuestiesBestiesDB.opts.expanded = false
 
 local ok3, e3 = pcall(function() S.UI_Update() end); print("compact (More):", ok3, e3)
 
-SterlingQuestDB.opts.expanded = true
+QuestiesBestiesDB.opts.expanded = true
 
 local ok4, e4 = pcall(function() S.UI_Update() end); print("back to full (Less):", ok4, e4)

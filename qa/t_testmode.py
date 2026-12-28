@@ -1,12 +1,12 @@
 # The real player and partner here use names outside the test-mode cast, so the two can't be mixed up.
-# Hidden screenshot mode (/st testmode, 0.3.03): fake partners, nothing saved, sent or written; off restores everything.
+# Hidden screenshot mode (/qb testmode, 0.3.03): fake partners, nothing saved, sent or written; off restores everything.
 import sim
 ok = True
 def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 FRIEND = 'C_FriendList = { GetNumFriends = function() return 1 end, GetFriendInfoByIndex = function() return { name = "%s", connected = true } end }'
 R = sim.Player("Garrow Thane", [(188, "a")], [185], account=ACC, pre=FRIEND % "Vessa Marr", questie=True)
 L = sim.Player("Vessa Marr", [(200, "b")], [185], account=ACC, pre=FRIEND % "Garrow Thane")
@@ -19,7 +19,7 @@ def wrap(prefix, text, chan, target=None):
     sent.append(str(text)); return orig(prefix, text, chan, target)
 R.L.globals().SEND = wrap
 before = R.L.eval('function(S) return "" end')(R.S)
-R.lua('REAL_DB = SterlingQuestDB')
+R.lua('REAL_DB = QuestiesBestiesDB')
 R.lua('''
 QUESTIE_N[13] = { name = "Nimboya", spawns = { [33] = { { 32.2, 17.4 } } } }
 for _, id in ipairs({ 185, 186, 187, 190, 191, 192, 194, 195, 196, 581, 584, 587 }) do
@@ -31,9 +31,9 @@ end
 QUESTIE_Q[2100] = { name = "Alliance only", zoneOrSort = 33, requiredRaces = 77, requiredLevel = 30, startedBy = { { 13 } }, finishedBy = { { 13 } } }
 ''')
 # a real path and a manual check-off before, to see they come back
-R.L.eval('function(S) S.SetLegs({ { n = 1, title = "Real leg", steps = { { kind = "do", qid = 7001, text = "real step 1" }, { kind = "do", qid = 7002, text = "real step 2" } } } }); SterlingQuestDB.manual[1] = true end')(R.S)
+R.L.eval('function(S) S.SetLegs({ { n = 1, title = "Real leg", steps = { { kind = "do", qid = 7001, text = "real step 1" }, { kind = "do", qid = 7002, text = "real step 2" } } } }); QuestiesBestiesDB.manual[1] = true end')(R.S)
 R.L.eval('function(S) S.UI_Toggle(true); S.UI_Tab("sync"); S.UI_Update() end')(R.S)
-R.lua('SlashCmdList.STERLINGQUEST("testmode")')
+R.lua('SlashCmdList.QUESTIESBESTIES("testmode")')
 check("Path: a catch-up path with Bran", R.L.eval('function(S) return #S.steps end')(R.S) > 3, R.L.eval('function(S) return #S.steps end')(R.S))
 z = R.L.eval('function(S) local z = S.CatchupZones("Brannoc Ashvale"); return z and z[1] and z[1].count or 0 end')(R.S)
 check("Catch-up: quests to catch up on", z >= 5, z)
@@ -69,12 +69,12 @@ check("chat says nothing is saved or sent", any("Test mode on: nothing is saved 
 names = [R.L.eval('function(S, i) local p = S.PartnersSorted()[i]; return p and p.name end')(R.S, i) for i in range(1, 6)]
 check("made-up partners, favourites first", names[:2] == ["Brannoc Ashvale", "Tovak Stoneroot"] and "Vessa Marr" not in names, names)
 check("You row uses the made-up name and level", "Kaelith Emberfall" in str(R.L.eval('function(S) return S.UI_Page("sync").me.st:GetText() end')(R.S)) and "lvl 43" in str(R.L.eval('function(S) return S.UI_Page("sync").me.st:GetText() end')(R.S)))
-check("TEST DATA tag shown", R.L.eval('function() return SterlingQuestFrame.testTag and SterlingQuestFrame.testTag:IsShown() end')() is True)
-check("mixed: one outdated, one online, one can't tell", R.L.eval('function(S) return (S.VersionState("Mirelle Duskwhisper")) end')(R.S) == "older" and R.L.eval('function(S) return (S.PartnerStatus("Brannoc Ashvale")) end')(R.S) is True and R.L.eval('function(S) local on, how = S.PartnerStatus("Zil\'ana Frostcall"); return how == nil end')(R.S) is True)
+check("TEST DATA tag shown", R.L.eval('function() return QuestiesBestiesFrame.testTag and QuestiesBestiesFrame.testTag:IsShown() end')() is True)
+check("mixed: one on Sterling Quest Sync, one online, one can't tell", R.L.eval('function(S) return (S.VersionState("Mirelle Duskwhisper")) end')(R.S) == "sterling" and R.L.eval('function(S) return (S.PartnerStatus("Brannoc Ashvale")) end')(R.S) is True and R.L.eval('function(S) local on, how = S.PartnerStatus("Zil\'ana Frostcall"); return how == nil end')(R.S) is True)
 for t in ("sync", "catchup", "path"):
     R.L.eval('function(S, t) S.UI_Tab(t); S.UI_Update() end')(R.S, t)
 # activity while on: nothing goes out, nothing comes in
-R.lua('SlashCmdList.STERLINGQUEST("sync")'); R.lua('SlashCmdList.STERLINGQUEST("sync")')
+R.lua('SlashCmdList.QUESTIESBESTIES("sync")'); R.lua('SlashCmdList.QUESTIESBESTIES("sync")')
 R.L.eval('function(S) S.SyncNow(); S.SendProfile() end')(R.S)
 sim.pump(30)
 check("no addon messages sent", sent == [], sent[:3])
@@ -84,17 +84,17 @@ check("incoming messages ignored", R.L.eval('function(S) return S.profiles["Vess
 R.L.eval('function(S) local p = S.FindPartner("Brannoc Ashvale"); p.show = false end')(R.S)
 R.fire("PLAYER_LOGOUT")
 check("logout turns it off", R.L.eval('function(S) return S.testMode == nil end')(R.S))
-check("real saved table is back (same table)", R.ev('SterlingQuestDB == REAL_DB') is True)
+check("real saved table is back (same table)", R.ev('QuestiesBestiesDB == REAL_DB') is True)
 check("real partners intact", R.L.eval('function(S) return S.FindPartner("Vessa Marr") ~= nil and S.FindPartner("Brannoc Ashvale") == nil end')(R.S))
 check("real nickname intact", R.L.eval('function(S) return S.Nickname("Vessa Marr") end')(R.S) == "Vess")
 # toggling off by command
-R.lua('SlashCmdList.STERLINGQUEST("testmode")'); R.lua('SlashCmdList.STERLINGQUEST("testmode")')
+R.lua('SlashCmdList.QUESTIESBESTIES("testmode")'); R.lua('SlashCmdList.QUESTIESBESTIES("testmode")')
 check("real path back", R.L.eval('function(S) return S.steps[1] and S.steps[1].text end')(R.S) == "real step 1")
 check("real quest log back", R.L.eval('function(S) S.Refresh(); return S.log[186] == nil end')(R.S))
 check("real quest status back", R.L.eval('function(S) local l = S.QuestPartnerStatus(187); for _, e in ipairs(l) do if e.name == "Bran" then return false end end return true end')(R.S))
-check("real check-off back", R.L.eval('function(S) return SterlingQuestDB.manual[1] end')(R.S) is True)
-check("second /st testmode turns it off", R.L.eval('function(S) return S.testMode == nil and S.FindPartner("Vessa Marr") ~= nil end')(R.S))
-check("tag hidden again", R.L.eval('function() return not SterlingQuestFrame.testTag:IsShown() end')())
-check("not in the command list", "testmode" not in R.L.eval('function() CHAT = {}; SlashCmdList.STERLINGQUEST("nonsense"); local t = {} for _, v in pairs(CHAT) do t[#t+1] = tostring(v) end return table.concat(t) end')())
+check("real check-off back", R.L.eval('function(S) return QuestiesBestiesDB.manual[1] end')(R.S) is True)
+check("second /qb testmode turns it off", R.L.eval('function(S) return S.testMode == nil and S.FindPartner("Vessa Marr") ~= nil end')(R.S))
+check("tag hidden again", R.L.eval('function() return not QuestiesBestiesFrame.testTag:IsShown() end')())
+check("not in the command list", "testmode" not in R.L.eval('function() CHAT = {}; SlashCmdList.QUESTIESBESTIES("nonsense"); local t = {} for _, v in pairs(CHAT) do t[#t+1] = tostring(v) end return table.concat(t) end')())
 check("no Lua errors", R.errors() + L.errors() == 0, (R.errors(), L.errors()))
 print("ALL OK" if ok else "SOME FAILED")

@@ -1,14 +1,27 @@
 # Developer notes
 
-Notes kept while building Sterling Quest Sync (formerly Sterling Quest Tracker) for WoW Forever: what the client allows, the Lua and UI traps that bit, how the tests work, and a version-by-version record of how each part of the add-on works. Names of players in examples are made up.
+Notes kept while building QuestiesBesties for WoW Forever: what the client allows, the Lua and UI traps that bit, how the tests work, and a version-by-version record of how each part works. Names of players in examples are made up.
 
-- Code: `Sterling/` (load order is in `Sterling.toc`).
-- Tests: `qa/`. Run `bash qa/all.sh` (Python 3 with `lupa` and `Pillow`). `qa/fixtures/sterling-6.29/` is an old build used to test that old and new copies still sync.
-- Releases: zipped `Sterling/` folder plus `release.json` (for WowUp) on the GitHub releases page. `python3 qa/zipcheck.py <zip>` checks a zip holds no runnable files.
+It grew out of [Sterling Quest Sync](https://github.com/SterlingAddons/SterlingQuest), and so did most of these notes. Everything under "How it works, version by version" was written for that add-on: read `SterlingQuest*` and `Sterling/` there as `QuestiesBesties*` and `QuestiesBesties/`, and skip what's listed as gone.
+
+- Code: `QuestiesBesties/` (load order is in `QuestiesBesties.toc`).
+- Icons: `python3 tools/icons.py` draws them all, and `docs/logo.png`.
+- Tests: `qa/`. Run `bash qa/all.sh` (Python 3 with `lupa` and `Pillow`). `qa/fixtures/sterling-6.29/` is an old Sterling Quest Sync, used to test that the two still sync.
+- Releases: zipped `QuestiesBesties/` folder plus `release.json` (for WowUp) on the GitHub releases page. `python3 qa/zipcheck.py <zip>` checks a zip holds no runnable files.
+
+## What must stay the same as Sterling Quest Sync
+
+The two sync with each other, so these keep Sterling's names: the message prefix `SterlingQuest` (`S.PREFIX`), the protocol number 6 (`S.VERSION`), every message tag, and the strings people paste (`STR3`, `STO1`, signed with `STQ`).
+
+- An empty `APPV` still goes out: it tells Sterling users we have no Companion app. `APPV`, `PCODE`, `PCOK` and `SESS` from them are ignored.
+- Our versions start at 1.0.0 and Sterling's are all below it. `S.IsSterling(version)` tells them apart, and `S.VersionState` answers "sterling" instead of older or newer. If Sterling ever reaches 1.0.0, this needs another way. A Sterling user sees our version as a newer Sterling.
+- With both add-ons on, partners get everything twice. `S.SterlingToo` asks at login to turn Sterling's off.
+
+Gone since the split: sessions (recording, sending, following), the Flat look, the Companion app, the Leatrix Maps data, and every conversion of old saved data. The saved data is new: `QuestiesBestiesDB` per character, `QuestiesBestiesAccountDB` for the account.
 
 ## Code style
 
-All Lua in `Sterling/` and `qa/` follows one style (Sterling code rules, Nov 2026):
+All Lua in `QuestiesBesties/` and `qa/` follows one style:
 
 - 4 spaces per indent level, spaces only (`.editorconfig`).
 - A multi-line table's opening `{` goes on its own line (`local t =` then `{`); a call taking one becomes `f(` then `{`. Lua 5.1 refuses a line that starts with `(` after a call, so `f` then `({` isn't used.
@@ -17,15 +30,15 @@ All Lua in `Sterling/` and `qa/` follows one style (Sterling code rules, Nov 202
 - Lines in a block are grouped by how they start (`local`, `if`, `return`, calls, assignments), with a blank line between groups. A comment stays with the code below it.
 - Never put code after a `--` comment on the same line.
 
-- Local names say what they hold (`partner`, `snap`, `step`, `row`), not `p`, `sn`, `st`, `r`. Short names stay for loop counters and the usual pairs (`i`, `k, v`, `x, y`, `dx, dy`, `ok`). Shared names never change: `S.*` functions, saved variables, message tags, the Companion app's file fields. `qa/scopes.py` finds every local and its uses, so a rename can't touch anything else, and `qa/bytecode.sh` proves the file still compiles to the same code.
+- Local names say what they hold (`partner`, `snap`, `step`, `row`), not `p`, `sn`, `st`, `r`. Short names stay for loop counters and the usual pairs (`i`, `k, v`, `x, y`, `dx, dy`, `ok`). Shared names never change: `S.*` functions, saved variables, message tags. `qa/scopes.py` finds every local and its uses, so a rename can't touch anything else, and `qa/bytecode.sh` proves the file still compiles to the same code.
 - A one-line comment above each function says what it's for.
 
-`python3 qa/style.py Sterling/*.lua` applies it (formatting only: whitespace and line breaks, never the order of anything). `qa/t_style.py` (part of `all.sh`) fails if a file isn't formatted. To prove a change is formatting only, compare what the file compiles to: `diff <(qa/bytecode.sh old/Core.lua) <(qa/bytecode.sh Sterling/Core.lua)` must print nothing (needs `luac5.1`; the listing leaves out line numbers and local names).
+`python3 qa/style.py QuestiesBesties/*.lua` applies it (formatting only: whitespace and line breaks, never the order of anything). `qa/t_style.py` (part of `all.sh`) fails if a file isn't formatted. To prove a change is formatting only, compare what the file compiles to: `diff <(qa/bytecode.sh old/Core.lua) <(qa/bytecode.sh QuestiesBesties/Core.lua)` must print nothing (needs `luac5.1`; the listing leaves out line numbers and local names).
 
 ## Versions
 
-- Releases are `0.minor.patch` (0.3.17). Internal builds between releases add a fourth part, `0.3.17.01`, `0.3.17.02` ...; the next release drops it and bumps the patch (0.3.18). Only releases get a tag, a GitHub release and a `release.json`.
-- Every older/newer check goes through `S.BuildOf(version)`: minor x 100000 + patch x 1000 + internal, so 0.3.17 = 317000 < 0.3.17.03 = 317003 < 0.3.18 = 318000 (up to 999 internal builds fit). The toc's `## X-Build` carries the same number. `qa/t_version.py` checks the order and that copies from before 0.3.17.01 (which ignore the fourth part) still read these versions.
+- Releases are `major.minor.patch`, from 1.0.0. Builds in between can add a fourth part (`1.0.0.01`), which sorts after the release it started from and before the next one. Only releases get a tag, a GitHub release and a `release.json`.
+- Every older/newer check goes through `S.BuildOf(version)`: 1.0.0 = 10000000 and up. Below that are Sterling's own numbers: minor x 100000 + patch x 1000 + internal, so 0.3.17 = 317000 < 0.3.17.03 = 317003 < 0.3.18 = 318000 (up to 999 internal builds fit). The toc's `## X-Build` carries the same number. `qa/t_version.py` checks the order and that copies from before 0.3.17.01 (which ignore the fourth part) still read these versions.
 
 ## WoW Forever addon restrictions (confirmed Nov 11)
 
@@ -77,21 +90,12 @@ All Lua in `Sterling/` and `qa/` follows one style (Sterling code rules, Nov 202
 - **Questie** saves a per-character `journey` in `SavedVariables\Questie.lua` (QuestieConfig.char["Kaelith Emberfall"].journey): every quest Accept / Complete / Abandon and level-up, with timestamps. Quest names are not in it; Sterling's own name cache (`SterlingQuestDB.names`) has them.
 - Questie's quest/NPC database is a compiled binary blob in the same file (questBin/npcBin), not easy to read. Read it at runtime through `QuestieLoader:ImportModule("QuestieDB")` instead.
 
-## Sterling Quest Sync: how it works, version by version
+## How it works, version by version
 
 Syncs quest logs between any number of partners, compares them, plans what to catch up on (Catch-up, through Questie), walks you along that path with a TomTom arrow, a Path checklist and its own map window, and shows partner quest status on tooltips and in the quest log.
 
-**Sessions are gone (after 0.3.22.20):** recording what you do, sending it, following and replaying it on the map. `Record.lua` and `Map.lua` went with them. Notes below that describe the old versions still mention them. What's left to know:
-
-- `sessions`, `trash` and `recording` stay untouched in `SterlingQuestDB`, so nobody loses a recording by updating. `following` is cleared at login with the check-offs that belonged to it.
-- An older copy can still send a session (`SESS`); it's received and ignored. Nothing else about the sync messages changed, `S.VERSION` stays 6.
-- `S.Serialize` / `S.Deserialize` moved to Core.lua: the Companion app's packets use them.
-- The map window (Viewer.lua) shows places only: `S.ViewerShowPlaces`. A step's kinds are `pickup`, `do` and `turnin`.
-- `qa/t_oldsaves.py` logs in with saved data full of recordings and lets a 6.29 copy send one.
-
-**One look (after 0.3.22.20):** the Flat ("navy") look, its colours and Options > Window > Look are gone; windows are always built from the game's own frame pieces. `S.ThemeInit` drops the saved `skin`, `navyColor` and `navyAccent`. `S.WowSkin`, `S.Navy`, `S.NavyWith`, `S.FLAT_PRESETS`, `S.PickColor` and the own tab strip no longer exist; `S.UI_ApplyLook` is `S.UI_Rebuild`, which only Reset all settings uses. A client without the game's bottom tabs gets plain buttons in their place. The test stub (`qa/wow.lua`) has those tabs now: before, every layout check ran on the own strip, 30 px lower.
-
-- Folder `Sterling`. Load order: Libs (LibStub, ChatThrottleLib, LibDeflate), Core.lua (data, sync, offline sync, path engine, slash), Theme.lua (skin, fonts, tabs), Viewer.lua (map window, small zone maps), UI.lua (windows, tabs, Options, menus), Status.lua (partner quest status on tooltips and quest log), Catchup.lua (Catch-up planner), Guide.lua (welcome, tour, tips, Help), Bindings.xml, Media.
+- Folder `QuestiesBesties`. Load order: Libs (LibStub, ChatThrottleLib, LibDeflate), Core.lua (data, sync, offline sync, path engine, slash), Theme.lua (skin, fonts, tabs), Viewer.lua (map window, small zone maps), UI.lua (windows, tabs, Options, menus), Status.lua (partner quest status on tooltips and quest log), Catchup.lua (Catch-up planner), Guide.lua (welcome, tour, tips, Help), Bindings.xml, Media.
+- **Names (1.0.0):** everything visible says QuestiesBesties, and so do the code names: saved data, frames (`QuestiesBesties*`), keybinds (`QUESTIESBESTIES_*`) and the global `QuestiesBesties`. Commands are `/qb`, `/besties` and `/questiesbesties`.
 - **Names (0.3.13):** everything visible says "Sterling Quest Sync" (window, AddOns list, minimap tooltip, keybind header, help, chat prefix). The desktop app is "Sterling Quest Sync Companion" and its small add-on "the Companion add-on". Code names below are unchanged.
 - **Names (5.30):** everything visible says "Sterling Quest Tracker". Code names are `SterlingQuest`: saved data `SterlingQuestDB` (migrated from `SterlingDB`), frames `SterlingQuest*`, keybinds `STERLINGQUEST_*`, slash list `STERLINGQUEST`, addon message prefix `SterlingQuest`. Slash commands stay `/stq`, `/sterling`, `/st`.
 - Sync protocol number lives in `S.VERSION` (now 6). Bump it on any change to the sync message format so mismatched copies refuse each other. The addon version (`S.ADDON_VER`, from the toc) travels in `AVER`.

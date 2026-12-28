@@ -7,7 +7,7 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 P = sim.Player("Kaelith Emberfall", [], [6], level=38, account=ACC, questie=True, tomtom=True)
 L, S = P.L, P.S
 def do(code): return L.eval("function(S) " + code + " end")(S)
@@ -25,7 +25,7 @@ add(76, "Far Ahead", 41, 46)
 UnitQuestTrivialLevelRange = function() return 8 end
 GetQuestDifficultyColor = nil
 S.ReadCompleted = function() return { [6] = true } end
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "HUNTER" } }
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "HUNTER" } }
 local done = {}
 for id = 70, 76 do done[id] = true end
 S.snaps["Brannoc Ashvale"] = { log = {}, completed = done, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = "Brannoc Ashvale" }
@@ -89,9 +89,9 @@ check("All zones has none", z.get("all") == "All zones", z.get("all"))
 do('MYLEVEL = 45')
 z = names()
 check("a few levels later the colours follow", z.get("800") == "Winterspring (|cffffd10043-50|r)" and z.get("910") == "The Deadmines (dungeon, |cff80808020-33|r)", (z.get("800"), z.get("910")))
-do('MYLEVEL = 38; SterlingQuestDB.opts.catchupHideGrey = true')
+do('MYLEVEL = 38; QuestiesBestiesDB.opts.catchupHideGrey = true')
 check("hidden low-level quests don't count", names().get("500") == "Westfall (|cffffd10033-46|r)", names().get("500"))
-do('SterlingQuestDB.opts.catchupHideGrey = nil; S.UI_Page("catchup").search:SetText("westfall")')
+do('QuestiesBestiesDB.opts.catchupHideGrey = nil; S.UI_Page("catchup").search:SetText("westfall")')
 check("the search still goes by the name", set(names()) == {"500"}, names())
 do('S.UI_Page("catchup").search:SetText("")')
 check("the count next to it", names("n").get("920") == "2 to catch up", names("n").get("920"))

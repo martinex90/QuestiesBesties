@@ -2,7 +2,7 @@ local S = ...
 
 local function fire(ev, ...) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, ev, ...) end end end
 
-fire("ADDON_LOADED", "Sterling"); fire("PLAYER_LOGIN")
+fire("ADDON_LOADED", "QuestiesBesties"); fire("PLAYER_LOGIN")
 
 local got
 
@@ -12,7 +12,7 @@ rawset(ColorPickerFrame, "SetupColorPickerAndShow", function(self, info) got = i
 rawset(ColorPickerFrame, "GetColorRGB", function() return .1, .2, .3 end)
 rawset(ColorPickerFrame, "GetColorAlpha", function() return .5 end)
 
-SterlingQuestDB.opts.tipLook = "rule"
+QuestiesBestiesDB.opts.tipLook = "rule"
 
 print("rule look:", S.TipLook().box, S.TipLook().rule)
 print(pcall(S.UI_Options))
@@ -29,12 +29,12 @@ for _, f in ipairs(FRAMES) do
     end
 end
 
-print("swatches picked:", n, "look:", SterlingQuestDB.opts.tipLook)
+print("swatches picked:", n, "look:", QuestiesBestiesDB.opts.tipLook)
 
-local c = SterlingQuestDB.opts.tipCustom
+local c = QuestiesBestiesDB.opts.tipCustom
 
 print("custom bg:", c and c.bg[1], c and c.bg[4], "done:", c and c.text.done, "base:", c and c.base, "box:", c and c.box, "rule:", c and c.rule)
 
-SterlingQuestDB.opts.logStyle = "tooltip"
+QuestiesBestiesDB.opts.logStyle = "tooltip"
 
 print("update:", pcall(S.UpdateQuestLogStatus))

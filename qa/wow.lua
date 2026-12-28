@@ -8,8 +8,8 @@ FRAMES = {}          -- frames only (kept for the older scenario files)
 
 local FONT =
 {       -- average glyph width, line height
-    GameFontNormalSmall = { 5.7, 12 }, GameFontHighlightSmall = { 5.7, 12 }, SterlingFontSmall = { 5.7, 12 },
-    GameFontNormal = { 6.7, 14 }, GameFontHighlight = { 6.7, 14 }, SterlingFont = { 6.7, 14 },
+    GameFontNormalSmall = { 5.7, 12 }, GameFontHighlightSmall = { 5.7, 12 }, QuestiesBestiesFontSmall = { 5.7, 12 },
+    GameFontNormal = { 6.7, 14 }, GameFontHighlight = { 6.7, 14 }, QuestiesBestiesFont = { 6.7, 14 },
     GameFontNormalLarge = { 8.8, 18 }, ChatFontSmall = { 6.2, 13 }, QuestTitleFont = { 9, 20 }, QuestFont = { 6.9, 15 },
 }
 
@@ -459,7 +459,7 @@ Enum = { SendAddonMessageResult = { Success = 0, AddonMessageThrottle = 3, Inval
 
 local GONE = { GetQuestLogTitle = true, GetNumQuestLogEntries = true, GetQuestsCompleted = true, IsQuestFlaggedCompleted = true, GetAddOnMetadata = true, SendAddonMessage = true, RegisterAddonMessagePrefix = true, IsAddOnLoaded = true, GetSpellInfo = true }
 
-setmetatable(_G, { __index = function(_, k) if GONE[k] then return nil end if type(k) == "string" and k:match("^[A-Z]") and not k:match("^C_") and not k:match("DB$") and not k:match("^Sterling") and not k:match("^Questie") and k ~= "TomTom" and k ~= "LibStub" and k ~= "ChatThrottleLib" and k ~= "LibDeflate" then return function() return nil end end end })
+setmetatable(_G, { __index = function(_, k) if GONE[k] then return nil end if type(k) == "string" and k:match("^[A-Z]") and not k:match("^C_") and not k:match("DB$") and not k:match("^Sterling") and not k:match("^QuestiesBesties") and not k:match("^Questie") and k ~= "TomTom" and k ~= "LibStub" and k ~= "ChatThrottleLib" and k ~= "LibDeflate" then return function() return nil end end end })
 
 strsplit = function(sep, s) local out = {}; for piece in (s .. sep):gmatch("(.-)" .. sep:gsub("%p", "%%%0")) do out[#out + 1] = piece end; return unpack(out) end
 

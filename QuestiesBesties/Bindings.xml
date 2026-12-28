@@ -1,0 +1,5 @@
+<Bindings>
+  <Binding name="QUESTIESBESTIES_DONE" header="QUESTIESBESTIES" category="ADDONS">QuestiesBesties_Bind("done")</Binding>
+  <Binding name="QUESTIESBESTIES_MAP" category="ADDONS">QuestiesBesties_Bind("map")</Binding>
+  <Binding name="QUESTIESBESTIES_WINDOW" category="ADDONS">QuestiesBesties_Bind("window")</Binding>
+</Bindings>

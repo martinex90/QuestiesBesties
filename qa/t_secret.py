@@ -6,7 +6,7 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 R = sim.Player("Kaelith Emberfall", [(188, "Tiger Mastery")], [185], account=ACC)
 # a stand-in for the game's secret strings: says it's a string, errors on any use, and issecretvalue knows it
 R.lua('''
@@ -20,12 +20,12 @@ issecretvalue = function(v) return SECRETS[v] == true end
 before = R.errors()
 R.lua('for i = 1, 20 do FIRE("CHAT_MSG_SYSTEM", MAKESECRET()) end')
 check("20 secret system messages: no errors", R.errors() == before, R.errors() - before)
-R.lua('Sterling.pending["Brannoc Ashvale"] = { mode = "quick", at = GetTime() }; FIRE("CHAT_MSG_SYSTEM", MAKESECRET()); Sterling.pending["Brannoc Ashvale"] = nil')
+R.lua('QuestiesBesties.pending["Brannoc Ashvale"] = { mode = "quick", at = GetTime() }; FIRE("CHAT_MSG_SYSTEM", MAKESECRET()); QuestiesBesties.pending["Brannoc Ashvale"] = nil')
 check("  even with a sync waiting", R.errors() == before)
 R.lua('FIRE("CHAT_MSG_ADDON", "SterlingQuest", MAKESECRET(), "WHISPER", MAKESECRET())')
 check("secret addon message skipped", R.errors() == before)
 R.lua('FIRE("UNIT_SPELLCAST_SUCCEEDED", "player", MAKESECRET(), MAKESECRET())')
 check("secret spell cast skipped", R.errors() == before)
-check("IsSecret sees it", R.L.eval('function() return Sterling.IsSecret(1, "a", MAKESECRET()) end')() is True)
-check("IsSecret: plain values aren't", R.L.eval('function() return Sterling.IsSecret(1, "a", nil) end')() is False)
+check("IsSecret sees it", R.L.eval('function() return QuestiesBesties.IsSecret(1, "a", MAKESECRET()) end')() is True)
+check("IsSecret: plain values aren't", R.L.eval('function() return QuestiesBesties.IsSecret(1, "a", nil) end')() is False)
 print("ALL OK" if ok else "SOME FAILED")

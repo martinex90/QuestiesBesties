@@ -5,7 +5,7 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 A = sim.Player("Kaelith Emberfall", [(188, "Tiger Mastery"), (200, "Raptor Mastery")], [185, 186, 187], account=ACC)
 B = sim.Player("Brannoc Ashvale", [(200, "Raptor Mastery")], [185, 186, 187, 188] + list(range(1000, 1700)) + list(range(3000, 9000, 7)), account=ACC, level=39)
 C = sim.Player("Mallory", [], [1], account=ACC)
@@ -52,7 +52,7 @@ check("  ...even when every part is present", r.startswith("unreadable") and "da
 r = imp(A, " some chat junk " + parts[-1] + "   " + "".join(reversed(parts[:-1])) + " trailing")
 check("parts in any order, glued together with junk: imports", r.startswith("confirm: Imported") and "1562 done" in r, r)
 check("A now signed too", A.S.KeyState("Brannoc Ashvale") == "signed")
-check("A's string was confirmed by B's ack", A.ev('SterlingQuestDB.offline["Brannoc Ashvale"].base ~= nil and SterlingQuestDB.offline["Brannoc Ashvale"].pend == nil'))
+check("A's string was confirmed by B's ack", A.ev('QuestiesBestiesDB.offline["Brannoc Ashvale"].base ~= nil and QuestiesBestiesDB.offline["Brannoc Ashvale"].pend == nil'))
 # from here on: signed changes only
 A.lua('QLOG = { { id = 200, title = "Raptor Mastery" } }; QDONE[188] = true')
 s3, i3 = exp(A, "Brannoc Ashvale")
@@ -114,12 +114,12 @@ check("string from a different sync version: Can't sync, update needed", "Can't 
 C.L.eval('function(S) S.VERSION = 6 end')(C.S)
 # live sync afterwards carries on
 nowire(); sim.pump(3); nowire()
-A.lua('SterlingQuestDB.opts.chat_sync = 1'); A.chat()
+A.lua('QuestiesBestiesDB.opts.chat_sync = 1'); A.chat()
 A.S.SyncWith("Brannoc Ashvale", "quick"); sim.pump(20)
 ac = [clean(c) for c in A.chat()]
 check("a live sync after offline strings completes", any("Sync complete" in c for c in ac), ac)
 check("no Lua errors", A.errors() + B.errors() + C.errors() == 0)
 # removing a partner clears their offline state
 A.S.RemovePartner("Brannoc Ashvale")
-check("removing a partner clears offline state", A.ev('SterlingQuestDB.offline["Brannoc Ashvale"] == nil'))
+check("removing a partner clears offline state", A.ev('QuestiesBestiesDB.offline["Brannoc Ashvale"] == nil'))
 print("ALL OK" if ok else "SOME FAILED")

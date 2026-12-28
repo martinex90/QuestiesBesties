@@ -8,7 +8,7 @@ def check(name, cond, extra=""):
     global ok
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 P = sim.Player("Kaelith Emberfall", [(2, "Fishy Business"), (21, "Old Favour")], [6], level=38, account=ACC, questie=True, tomtom=True)
 L, S = P.L, P.S
 def do(code): return L.eval("function(S) " + code + " end")(S)
@@ -45,7 +45,7 @@ DB.IsDoable = function(id) if REASON[id] then return false end return base(id) e
 DB.IsDoableVerbose = function(id, ...) if REASON[id] then return REASON[id], true, 1 end return baseVerbose(id, ...) end
 UnitQuestTrivialLevelRange = function(unit) return unit == "player" and 8 or nil end
 S.ReadCompleted = function() return { [6] = true } end
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "WARRIOR" } }
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "WARRIOR" } }
 S.snaps["Brannoc Ashvale"] = { log = {}, completed = { [1] = true, [10] = true, [11] = true, [17] = true, [20] = true, [21] = true, [22] = true, [23] = true,
   [24] = true, [25] = true, [26] = true, [30] = true, [31] = true, [32] = true, [33] = true, [34] = true, [36] = true, [37] = true, [27] = true,
   [28] = true }, rank = {}, seq = 3,
@@ -113,7 +113,7 @@ check("default: no path step for unavailable quests", qids and not (qids & {10, 
 check("default: the options are off", do('return S.Opt("catchupHideGrey", false) == false and S.Opt("catchupHideUnavailable", false) == false'))
 
 # --- the small "hide" on the "Not available to you" heading
-do('S.UI_Options(); S.UI_Page("options").ShowTab("sync"); SterlingQuestOptions:Hide(); S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; p.offset = 999; S.UI_Update()')
+do('S.UI_Options(); S.UI_Page("options").ShowTab("sync"); QuestiesBestiesOptions:Hide(); S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; p.offset = 999; S.UI_Update()')
 heads = [str(v) for v in do('''local out = {}; local p = S.UI_Page("catchup")
 for _, r in ipairs(p.planRows) do if r:IsShown() and r.hide:IsShown() then out[#out + 1] = (r.text:GetText() or "") .. " | " .. (r.hide.label:GetText() or "") end end
 return out''').values()]

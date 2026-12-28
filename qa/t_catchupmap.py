@@ -8,7 +8,7 @@ def check(name, cond, extra=""):
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
 def clean(t): return re.sub(r"\|c\w{8}|\|r", "", str(t))
-ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
+ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 P = sim.Player("Kaelith Emberfall", [(305, "In My Log")], [6], level=38, account=ACC, questie=True, tomtom=True)
 L, S = P.L, P.S
 def do(code): return L.eval("function(S) " + code + " end")(S)
@@ -31,7 +31,7 @@ C_Map.GetMapArtLayers = function() return { { layerWidth = 1002, layerHeight = 6
 C_Map.GetMapArtLayerTextures = function() local t = {}; for i = 1, 12 do t[i] = 1000 + i end return t end
 WP = nil
 TomTom.AddWaypoint = function(self, map, x, y, opts) WP = { map = map, x = x, y = y, title = opts and opts.title }; return {} end
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "HUNTER" } }
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "HUNTER" } }
 S.snaps["Brannoc Ashvale"] = { log = {}, completed = { [301] = true, [302] = true, [303] = true, [304] = true, [305] = true, [306] = true, [307] = true, [310] = true }, rank = {}, seq = 3, at = time() - 100, level = 60, source = "live", name = "Brannoc Ashvale" }
 ''')
 do('S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; S.UI_Update()')
@@ -47,23 +47,23 @@ def pins():
 local function walk(f) for _, c in ipairs(f._children) do if c._shown then if rawget(c, "list") and rawget(c, "num") then
     local q = {}; for _, mark in ipairs(c.list) do q[#q + 1] = mark.place.qid end
     out[#out + 1] = { text = c.num:GetText(), alpha = c:GetAlpha(), lit = c.glow:IsShown(), quests = q, pin = c } end; walk(c) end end end
-if SterlingQuestMapViewer and SterlingQuestMapViewer:IsShown() then walk(SterlingQuestMapViewer) end
+if QuestiesBestiesMapViewer and QuestiesBestiesMapViewer:IsShown() then walk(QuestiesBestiesMapViewer) end
 return out''')
     return [{"text": str(p["text"]), "faded": float(p["alpha"]) < .9, "lit": bool(p["lit"]), "quests": sorted(int(q) for q in p["quests"].values()), "pin": p["pin"]} for p in r.values()]
 def pin(qid): return next((p for p in pins() if qid in p["quests"]), None)
-def showing(): return do('return SterlingQuestMapViewer ~= nil and SterlingQuestMapViewer:IsShown()')
+def showing(): return do('return QuestiesBestiesMapViewer ~= nil and QuestiesBestiesMapViewer:IsShown()')
 def click_map(): do('local b = S.UI_Page("catchup").map; b._scripts.OnClick(b, "LeftButton")'); sim.pump(1)
 def side():
     r = do('''local out = {}
 local function walk(f) for _, c in ipairs(f._children) do if c._shown then if rawget(c, "row") and rawget(c, "badge") then out[#out + 1] = { n = c.badge:GetText(), kind = c.kind:GetText(), label = c.label:GetText(), sub = c.sub:GetText() } end; walk(c) end end end
-walk(SterlingQuestMapViewer); return out''')
+walk(QuestiesBestiesMapViewer); return out''')
     return [{k: clean(v) for k, v in x.items()} for x in r.values()]
 
 n = rows()
 check("setup: the list has all seven quests", sorted(n) == [301, 302, 303, 304, 305, 306, 307], n)
 click_map()
 check("Show on map opens Sterling's map window", showing())
-check("titled with the partner and zone", "Riverglades" in str(do('return SterlingQuestMapViewer.title:GetText()')), do('return SterlingQuestMapViewer.title:GetText()'))
+check("titled with the partner and zone", "Riverglades" in str(do('return QuestiesBestiesMapViewer.title:GetText()')), do('return QuestiesBestiesMapViewer.title:GetText()'))
 p = pin(301)
 check("quests given next to each other share a pin, with both numbers", p and p["text"] == "%d,%d" % (n[301], n[302]) and p["quests"] == [301, 302], pins())
 check("ready quests aren't faded", p and not p["faded"], p)
@@ -81,7 +81,7 @@ check("a quest given in another zone isn't on this map, but in the side panel", 
 check("the side panel: hand in for a quest in your log", any(x["label"] == "In My Log" and x["kind"] == "TURN IN" for x in s), s)
 
 # a click in the side panel goes to that quest's zone
-def side_click(name): do('''local function walk(f) for _, c in ipairs(f._children) do if c._shown then if rawget(c, "row") and rawget(c, "badge") and c.label:GetText() == "%s" then c._scripts.OnClick(c, "LeftButton"); return true end; if walk(c) then return true end end end end walk(SterlingQuestMapViewer)''' % name); sim.pump(1)
+def side_click(name): do('''local function walk(f) for _, c in ipairs(f._children) do if c._shown then if rawget(c, "row") and rawget(c, "badge") and c.label:GetText() == "%s" then c._scripts.OnClick(c, "LeftButton"); return true end; if walk(c) then return true end end end end walk(QuestiesBestiesMapViewer)''' % name); sim.pump(1)
 side_click("Ready Elsewhere")
 check("a click in the side panel goes to its zone", pin(303) is not None and pin(301) is None, pins())
 side_click("Ready One")
@@ -93,7 +93,7 @@ C_MapExplorationInfo = { GetExploredMapTextures = function(map) return map == 15
 def patches():
     r = do('''local out = {}
 local function walk(f) for _, c in ipairs(f._children) do if c._shown then if c._kind == "Texture" and type(c._tex) == "number" and c._tex > 9000 then out[#out + 1] = c._tex end; walk(c) end end end
-walk(SterlingQuestMapViewer); return out''')
+walk(QuestiesBestiesMapViewer); return out''')
     return sorted(int(x) for x in r.values())
 do('S.ViewerRedraw()'); sim.pump(1)
 check("explored areas are drawn", patches() == [9001, 9002], patches())
@@ -109,19 +109,19 @@ do('ROW._scripts.OnLeave(ROW)')
 check("and it goes out again", not any(q["lit"] for q in pins()))
 
 # zooming in splits shared pins
-do('local v; for _, c in ipairs(SterlingQuestMapViewer._children) do if c._scripts and c._scripts.OnMouseWheel and c._scripts.OnMouseDown then v = c end end; VIEW = v; for i = 1, 9 do v._scripts.OnMouseWheel(v, 1) end')
+do('local v; for _, c in ipairs(QuestiesBestiesMapViewer._children) do if c._scripts and c._scripts.OnMouseWheel and c._scripts.OnMouseDown then v = c end end; VIEW = v; for i = 1, 9 do v._scripts.OnMouseWheel(v, 1) end')
 sim.pump(1)
 check("zooming in splits a shared pin", len(pin(301)["quests"]) == 1 and len(pin(302)["quests"]) == 1, pins())
 
 # keeps up with the list, zoom and all
-z = do('return SterlingQuestMapViewer.sub:GetText()')
+z = do('return QuestiesBestiesMapViewer.sub:GetText()')
 do('S.ReadCompleted = function() return { [6] = true, [301] = true } end; S.completed = { [6] = true, [301] = true }; if S.Refresh then S.Refresh() end; S.UI_Update()'); sim.pump(1)
 n2 = rows()
 check("a quest you finish leaves the map and the numbers follow the list", 301 not in n2 and pin(301) is None and pin(302) and pin(302)["text"] == str(n2[302]), (n2, pins()))
-check("the zoom stays", "zoom" in str(do('return SterlingQuestMapViewer.sub:GetText()')), do('return SterlingQuestMapViewer.sub:GetText()'))
+check("the zoom stays", "zoom" in str(do('return QuestiesBestiesMapViewer.sub:GetText()')), do('return QuestiesBestiesMapViewer.sub:GetText()'))
 do('local p = S.UI_Page("catchup"); p.zone = 600; p.manual = true; S.UI_Update()'); sim.pump(1)
-check("picking another zone in the list moves the map there", pin(310) is not None and "Riverpaw" in str(do('return SterlingQuestMapViewer.title:GetText()')), (pins(), do('return SterlingQuestMapViewer.title:GetText()')))
-do('SterlingQuestFrame:Hide()'); do('S.UI_Update()')
+check("picking another zone in the list moves the map there", pin(310) is not None and "Riverpaw" in str(do('return QuestiesBestiesMapViewer.title:GetText()')), (pins(), do('return QuestiesBestiesMapViewer.title:GetText()')))
+do('QuestiesBestiesFrame:Hide()'); do('S.UI_Update()')
 check("the map stays when you close the main window", showing())
 do('S.UI_Toggle(true); S.UI_Update()')
 click_map()
@@ -131,16 +131,16 @@ do('local p = S.UI_Page("catchup"); p.zone = 500; p.manual = true; S.UI_Update()
 # in a fight: it still opens with its pins
 do('OLD_COMBAT = S.InCombat; S.InCombat = function() return true end'); click_map()
 check("opens with its pins in a fight too", showing() and len(pins()) > 0, pins())
-do('S.InCombat = OLD_COMBAT; SterlingQuestMapViewer:Hide()')
+do('S.InCombat = OLD_COMBAT; QuestiesBestiesMapViewer:Hide()')
 
 # the Path tab's Map button, on a catch-up path
 do('S.CatchupStart("Brannoc Ashvale", 500, true); S.UI_Tab("path"); S.UI_Update(); local b = S.UI_Page("path").b3; b._scripts.OnClick(b, "LeftButton")'); sim.pump(1)
-check("Path: Map shows the catch-up path", showing() and str(do('return SterlingQuestMapViewer.title:GetText()')).startswith("Catching up to"), do('return SterlingQuestMapViewer and SterlingQuestMapViewer.title:GetText()'))
+check("Path: Map shows the catch-up path", showing() and str(do('return QuestiesBestiesMapViewer.title:GetText()')).startswith("Catching up to"), do('return QuestiesBestiesMapViewer and QuestiesBestiesMapViewer.title:GetText()'))
 steps = do('local out = {}; for i, s in ipairs(S.steps) do out[i] = s.kind .. ":" .. (s.qid or 0) end return out')
 steps = [str(x) for x in steps.values()]
 nums = sorted({int(x["n"]) for x in side()})
 check("Path: numbered like the steps", nums == list(range(1, len(steps) + 1)), (nums, steps))
-check("Path: a line from step to step", do('local n = 0; local function walk(f) for _, c in ipairs(f._children) do if c._shown then if c._kind == "Line" then n = n + 1 end; walk(c) end end end walk(SterlingQuestMapViewer); return n') > 0)
+check("Path: a line from step to step", do('local n = 0; local function walk(f) for _, c in ipairs(f._children) do if c._shown then if c._kind == "Line" then n = n + 1 end; walk(c) end end end walk(QuestiesBestiesMapViewer); return n') > 0)
 do('S.StopFollowing(); S.UI_Update()'); sim.pump(1)
 check("Path: the map closes when you stop the path", not showing())
 check("no errors", P.errors() == 0, P.errors())

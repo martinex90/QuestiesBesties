@@ -8,8 +8,8 @@ Formatting only. It changes whitespace and line breaks and never the order of an
     5. Lines in the same block are grouped by how they start (local, if, return, a call, an assignment...),
        with a blank line between groups. A comment stays with the code below it.
 
-    python3 qa/style.py Sterling/*.lua          rewrites the files
-    python3 qa/style.py --check Sterling/*.lua  only reports files that aren't formatted (exit 1)
+    python3 qa/style.py QuestiesBesties/*.lua          rewrites the files
+    python3 qa/style.py --check QuestiesBesties/*.lua  only reports files that aren't formatted (exit 1)
     --from2 also moves 2-space indents to 4 (used once, for the move to this style)
 
 A formatted file compiles to exactly the same bytes as before: luac5.1 -s strips line numbers and local names.

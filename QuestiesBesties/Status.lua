@@ -1,4 +1,4 @@
--- Sterling Quest Sync: partner quest status
+-- QuestiesBesties: partner quest status
 -- 1) Tooltips: under each quest title Questie adds to a mob/object/item tooltip (and its map pins),
 --    one line per status: "Done: Brannoc, Tovak" / "In log: Grukk 3/8". Nothing if no partner started it.
 -- 2) Quest log and the NPC quest window: under the quest title, one line per status, including "Not started".
@@ -50,7 +50,7 @@ local function tipLook()
     local key = S.Opt("tipLook", "warm")
 
     if key == "custom" then
-        local c = SterlingQuestDB and SterlingQuestDB.opts and SterlingQuestDB.opts.tipCustom
+        local c = QuestiesBestiesDB and QuestiesBestiesDB.opts and QuestiesBestiesDB.opts.tipCustom
 
         if type(c) == "table" and type(c.text) == "table" then return c end
 
@@ -64,7 +64,7 @@ S.TipLook = tipLook
 
 -- The custom look, made from whatever is showing now the first time it is edited.
 function S.TipCustom()
-    local o = SterlingQuestDB.opts
+    local o = QuestiesBestiesDB.opts
 
     if S.Opt("tipLook", "warm") ~= "custom" or type(o.tipCustom) ~= "table" then
         o.tipCustom = copyLook(tipLook()); o.tipLook = "custom"
@@ -180,7 +180,7 @@ local tried = {}
 
 -- Names for quests partners finished, a few at a time so tooltips stay fast
 local function resolvePartnerNames(budget)
-    local saved = SterlingQuestDB and SterlingQuestDB.names or {}
+    local saved = QuestiesBestiesDB and QuestiesBestiesDB.names or {}
 
     for _, snap in pairs(S.snaps or {}) do
         if type(snap) == "table" then
@@ -220,7 +220,7 @@ local function lookup(text)
 
         resolvePartnerNames(400)
 
-        for qid, title in pairs(SterlingQuestDB and SterlingQuestDB.names or {}) do index[norm(title)] = qid end
+        for qid, title in pairs(QuestiesBestiesDB and QuestiesBestiesDB.names or {}) do index[norm(title)] = qid end
         for qid, title in pairs(S.names or {}) do index[norm(title)] = qid end
         for qid, quest in pairs(S.log or {}) do if quest.title then index[norm(quest.title)] = qid end end
         for _, snap in pairs(S.snaps or {}) do

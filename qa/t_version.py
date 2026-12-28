@@ -18,7 +18,7 @@ def check(name, cond, extra=""):
 
 A = sim.Player("Kaelith Emberfall")
 B = A.S.BuildOf
-toc = open(os.path.join(sim.SRC, "Sterling.toc"), encoding="utf-8").read()
+toc = open(os.path.join(sim.SRC, "QuestiesBesties.toc"), encoding="utf-8").read()
 ver = re.search(r"## Version: (\S+)", toc).group(1)
 build = int(re.search(r"## X-Build: (\d+)", toc).group(1))
 
@@ -34,7 +34,8 @@ check("CompareVer: an internal build is newer than its release, older than the n
       A.S.CompareVer("0.3.17.02", "0.3.17") == 1 and A.S.CompareVer("0.3.17.02", "0.3.18") == -1 and A.S.CompareVer("0.3.17.02", "0.3.17.2") == 0)
 
 # A partner's version, as their AVER message would leave it, against this copy
-me = A.S.ADDON_VER
+check("this add-on starts at 1.0.0, above every version of Sterling Quest Sync", B(A.S.ADDON_VER) >= B("1.0.0"))
+me = A.S.ADDON_VER = "1.2.0.01"
 A.S.AddPartner("Brannoc Ashvale", True)
 
 
@@ -43,9 +44,10 @@ def state(theirs):
     return A.S.VersionState("Brannoc Ashvale")[0]
 
 
-check("partner on an older release shows as older", state("0.3.16") == "older")
-check("partner on a later release shows as newer", state("0.99.0") == "newer")
+check("partner on an older release shows as older", state("1.1.9") == "older")
+check("partner on a later release shows as newer", state("1.3.0") == "newer")
 check("partner on the same internal build is the same", state(me) == "same")
+check("partner on Sterling Quest Sync is neither", state("0.3.22") == "sterling" and state("0.99.0") == "sterling")
 
 # What a copy from before this change makes of a four-part version: its BuildOf (0.3.17) is copied here as it was.
 OLD = '''

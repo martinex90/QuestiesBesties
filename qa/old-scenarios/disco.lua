@@ -5,14 +5,14 @@ DEFAULT_CHAT_FRAME = { AddMessage = function(_, t) chat[#chat + 1] = t end }
 C_ChatInfo = C_ChatInfo or {}
 C_ChatInfo.SendAddonMessage = function(p, text, chan, target) sent[#sent + 1] = { text = text, chan = chan, target = target }; return true end
 
-for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "ADDON_LOADED", "Sterling") end end
+for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "ADDON_LOADED", "QuestiesBesties") end end
 
 local function msgIn(text, sender, ch) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "CHAT_MSG_ADDON", "SterlingQuest", text, ch or "WHISPER", sender) end end end
 local function pump() for i = 1, 40 do if S._tick then S._tick() end end end
 local function lastSent(pat) for i = #sent, 1, -1 do if sent[i].text:find(pat) then return sent[i] end end end
 local function saw(pat) for _, t in ipairs(chat) do if t:find(pat, 1, true) then return true end end return false end
 
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true } }
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true } }
 IsInGroup = function() return true end; IsInRaid = function() return false end
 GetNumGroupMembers = function() return 2 end
 UnitName = function(u) if u == "party1" then return "Grukk" end if u == "player" then return "Kaelith" end return nil end
@@ -73,10 +73,10 @@ print("bad hello ignored:", S.found.Weird == nil)
 print("add window:", pcall(S.UI_AddPartner)); print("options:", pcall(S.UI_Options))
 print("link text:", S.InviteLink("Grukk"))
 
-local f = _G.SterlingQuestAddPartner
+local f = _G.QuestiesBestiesAddPartner
 
 -- sync progress on the Sync tab
-SlashCmdList.STERLINGQUEST(""); S.UI_Tab("sync")
+SlashCmdList.QUESTIESBESTIES(""); S.UI_Tab("sync")
 
 S.sync.prog = { who = "Brannoc Ashvale", dir = "in", got = 12, n = 20, t = GetTime() }
 

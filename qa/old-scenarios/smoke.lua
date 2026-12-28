@@ -2,9 +2,9 @@ local S = ...
 
 local function fire(ev, ...) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then local ok, e = pcall(h, f, ev, ...); if not ok then print("ERR " .. ev .. ": " .. e) end end end end
 
-fire("ADDON_LOADED", "Sterling"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD", true, false)
+fire("ADDON_LOADED", "QuestiesBesties"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD", true, false)
 
-SterlingQuestDB.partners = { { name = "Brannoc Ashvale", on = true }, { name = "Tovak", on = true } }
+QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true }, { name = "Tovak", on = true } }
 S.snaps["Brannoc Ashvale"] = { log = { [123] = { title = "Tiger Mastery", complete = false, objs = { "Paw 0/1" } } }, completed = { [9001] = true }, seq = 3, at = time() - 100, level = 39, source = "live", name = "Brannoc Ashvale" }
 S.snaps["Tovak"] = { log = {}, completed = {}, seq = 1, at = time() - 3 * 86400, level = 30, source = "saved", name = "Tovak" }
 
@@ -71,16 +71,16 @@ print("wheeled", wh, "lists,", wbad, "failed")
 print("final update:", pcall(S.UI_Update))
 
 -- quest log status for each style
-for _, st in ipairs({ "tooltip", "section", "plain", "bar", "thick", "thin", "ink" }) do SterlingQuestDB.opts.logStyle = st; local ok, e = pcall(S.UpdateQuestLogStatus); if not ok then print("LOGSTYLE FAIL " .. st .. ": " .. e) end end
+for _, st in ipairs({ "tooltip", "section", "plain", "bar", "thick", "thin", "ink" }) do QuestiesBestiesDB.opts.logStyle = st; local ok, e = pcall(S.UpdateQuestLogStatus); if not ok then print("LOGSTYLE FAIL " .. st .. ": " .. e) end end
 
 print("log styles ok")
 
 -- slash commands
-for _, c in ipairs({ "", "options", "compare", "sync", "status", "help", "partner Brannoc Ashvale", "journal Brannoc Ashvale" }) do local ok, e = pcall(SlashCmdList.STERLINGQUEST, c); if not ok then print("SLASH FAIL /st " .. c .. ": " .. e) end end
+for _, c in ipairs({ "", "options", "compare", "sync", "status", "help", "partner Brannoc Ashvale", "journal Brannoc Ashvale" }) do local ok, e = pcall(SlashCmdList.QUESTIESBESTIES, c); if not ok then print("SLASH FAIL /qb " .. c .. ": " .. e) end end
 
 print("slash ok")
 print("profile window:", pcall(S.UI_Profile), pcall(S.UI_Update))
 
-for _, l in ipairs(S.TIP_LOOKS) do SterlingQuestDB.opts.logStyle = "tooltip"; SterlingQuestDB.opts.tipLook = l[1]; local ok, e = pcall(S.UpdateQuestLogStatus); if not ok then print("LOOK FAIL", l[1], e) end end
+for _, l in ipairs(S.TIP_LOOKS) do QuestiesBestiesDB.opts.logStyle = "tooltip"; QuestiesBestiesDB.opts.tipLook = l[1]; local ok, e = pcall(S.UpdateQuestLogStatus); if not ok then print("LOOK FAIL", l[1], e) end end
 
 print("bar looks ok")
