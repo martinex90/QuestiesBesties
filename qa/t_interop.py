@@ -47,6 +47,13 @@ before = (A.L.eval('function(S) return S.sync.sent end')(A.S), B.L.eval('functio
 sim.pump(60)
 after = (A.L.eval('function(S) return S.sync.sent end')(A.S), B.L.eval('function(S) return S.sync.sent end')(B.S))
 check("idle for a minute: no message ping-pong between versions %s -> %s" % (before, after), after[0] - before[0] <= 6 and after[1] - before[1] <= 6)
+# their copy can still send a session (a recording): it arrives and is left alone
+before = A.L.eval('function(S) return S.sync.recv end')(A.S); A.chat(); B.chat()
+B.L.eval('''function(S) local s = { id = "e5", name = "From a friend", char = "Tovak", realm = "R", start = 1794600000, stop = 1794607200, lvl0 = 33, lvl1 = 34, zones = { Riverglades = true }, note = "",
+    events = { { t = 1794600100, k = "A", q = 1, quest = "Riverglade Cleanup", map = 1500, x = 40.5, y = 60.2, npc = "Warden Tal" } }, trail = { { t = 1794600000, map = 1500, x = 40, y = 60 } } }
+    SterlingQuestDB.sessions = { s }; S.SendSession(s) end''')(B.S); sim.pump(60)
+said = [clean(c) for c in A.chat()]
+check("a session they send is left alone", any("Sent session" in c for c in B.chat()) and A.L.eval('function(S) return S.sync.recv end')(A.S) > before and A.ev('SterlingQuestDB.sessions == nil') and not [c for c in said if "ession" in c or "From a friend" in c], said)
 # invites across versions
 C = sim.Player("Bran", [], [1, 2], src=_os.path.join(QA, "fixtures", "sterling-6.29"))
 sim.pump(12)

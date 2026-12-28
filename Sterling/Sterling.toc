@@ -8,8 +8,8 @@
 ## X-Credits: Works with Questie (the Questie team) and TomTom (Cladhaire). Bundles ChatThrottleLib (Mikk), LibDeflate (Haoqian He) and LibStub.
 ## IconTexture: Interface\AddOns\Sterling\Media\icon
 ## SavedVariables: SterlingQuestAccountDB
-## SavedVariablesPerCharacter: SterlingQuestDB, SterlingDB
-## OptionalDeps: TomTom, Questie, SterlingQuestSync
+## SavedVariablesPerCharacter: SterlingQuestDB
+## OptionalDeps: TomTom, Questie
 
 Libs\LibStub\LibStub.lua
 Libs\ChatThrottleLib\ChatThrottleLib.lua

@@ -10,13 +10,6 @@ S.BG_DIALOG = { bgFile = "Interface\\FrameGeneral\\UI-Background-Rock", edgeFile
 -- Accent colour used for selected tabs, headers and highlights: Blizzard gold
 S.AR, S.AG, S.AB, S.ACCENT_HEX = 1, .82, 0, "|cffffd100"
 
--- Drops saved settings nothing reads any more: early tab nudges, and the Flat look with its colours
-function S.ThemeInit()
-    local o = SterlingQuestDB and SterlingQuestDB.opts
-
-    for _, key in ipairs(o and { "glowX", "glowY", "glowW", "glowH", "tabNudgeX", "tabNudgeY", "skin", "navyColor", "navyAccent" } or {}) do o[key] = nil end
-end
-
 function S.Accent() return S.AR, S.AG, S.AB end
 
 -- Body text: Blizzard's pure white hurts on dark panels, so this is a warm off-white.

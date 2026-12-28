@@ -1000,7 +1000,7 @@ local function BuildSync(page)
         row.face = row:CreateTexture(nil, "ARTWORK"); row.face:SetPoint("TOPLEFT", row.faceBack, 1, -1); row.face:SetPoint("BOTTOMRIGHT", row.faceBack, -1, 1)
         row.faceEdge = row:CreateTexture(nil, "BACKGROUND", nil, 2); row.faceEdge:SetPoint("TOPLEFT", row.faceBack, -1, 1); row.faceEdge:SetPoint("BOTTOMRIGHT", row.faceBack, 1, -1)
 
-        -- star: favourite (up to 5; favourites sit on top here and in the Companion app)
+        -- star: favourite (up to 5; favourites sit on top)
         row.star = CreateFrame("Button", nil, row); row.star:SetSize(13, 13); row.star:SetFrameLevel(row:GetFrameLevel() + 3)
 
         row.star:SetPoint("CENTER", row.faceBack, "TOPLEFT", 1, -1)   -- a small badge on the face's corner
@@ -1029,7 +1029,7 @@ local function BuildSync(page)
             if not (row.p and S.ValidGUID(row.p.guid)) then GameTooltip:AddLine("Needs one live sync with them first.", .95, .77, .42, true)
             elseif fav then GameTooltip:AddLine("Shown on top. Click to remove.", .7, .74, .84, true)
             elseif #S.Favs() >= S.MAX_FAVS then GameTooltip:AddLine("You can favourite up to " .. S.MAX_FAVS .. " partners.", .95, .77, .42, true)
-            else GameTooltip:AddLine("Favourites show on top, here and in the Companion app.", .7, .74, .84, true) end
+            else GameTooltip:AddLine("Favourites show on top.", .7, .74, .84, true) end
             GameTooltip:Show()
         end)
 
@@ -1114,12 +1114,6 @@ local function BuildSync(page)
 
     page.v.last = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.v.last:SetPoint("TOPLEFT", 66, -52); page.v.last:SetPoint("RIGHT", -4, 0); page.v.last:SetJustifyH("LEFT"); page.v.last:SetWordWrap(false)
 
-    -- the Companion app (only when its companion add-on is installed)
-    page.appL = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.appL:SetPoint("TOPLEFT", 4, -67); page.appL:SetText("App"); page.appL:SetTextColor(S.LabelColor())
-    page.v.app = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.v.app:SetPoint("TOPLEFT", 66, -67); page.v.app:SetPoint("RIGHT", -4, 0); page.v.app:SetJustifyH("LEFT"); page.v.app:SetWordWrap(false)
-
-    -- the app is installed but its helper add-on isn't running (a new add-on needs a full game restart)
-    page.appWarn = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.appWarn:SetPoint("TOPLEFT", 4, -67); page.appWarn:SetPoint("RIGHT", -4, 0); page.appWarn:SetJustifyH("LEFT"); page.appWarn:SetJustifyV("TOP"); page.appWarn:SetWordWrap(true); page.appWarn:SetTextColor(.95, .77, .42); page.appWarn:Hide()
     page.progBg = frame:CreateTexture(nil, "ARTWORK"); page.progBg:SetPoint("TOPLEFT", page.v.last, "BOTTOMLEFT", 0, -1); page.progBg:SetPoint("RIGHT", -4, 0); page.progBg:SetHeight(2); page.progBg:SetColorTexture(.2, .18, .14, 1); page.progBg:Hide()
     page.prog = frame:CreateTexture(nil, "OVERLAY"); page.prog:SetPoint("TOPLEFT", page.progBg, "TOPLEFT", 0, 0); page.prog:SetHeight(2); page.prog:SetColorTexture(.49, .89, .64, 1); page.prog:Hide()
 
@@ -1177,21 +1171,6 @@ function S.UI_PartnerTooltip(owner, partner, attention)
         local ks = S.KeyState(partner.name)
 
         GameTooltip:AddDoubleLine("Offline sync", ks == "signed" and "ready (keys swapped)" or "needs one live sync", .56, .6, .7, ks == "signed" and .49 or .95, ks == "signed" and .89 or .77, ks == "signed" and .64 or .42)
-    end
-
-    if S.AppPresent and S.AppPresent() then
-        local prob = S.AppProblem and S.AppProblem(partner.name)
-        local paired = partner.guid and S.AppPairKey and S.AppPairKey(partner.guid)
-        local txt, r, g, b = "not paired", .6, .64, .74
-
-        if prob then txt, r, g, b = "missing key, resync", .95, .77, .42
-        elseif paired then txt, r, g, b = "paired", .49, .89, .64
-        elseif type(partner.app) == "string" then txt, r, g, b = "they have it (v" .. partner.app .. "), pairs when you're both next online", .95, .77, .42
-        elseif partner.app == false then txt, r, g, b = "not installed", .62, .65, .72 end
-        GameTooltip:AddDoubleLine("Companion app", txt, .56, .6, .7, r, g, b)
-
-        if not prob and not paired and partner.app == false then GameTooltip:AddLine(S.NOAPP_TIP, .7, .74, .84, true) end
-        if prob then GameTooltip:AddLine("The Companion app no longer has a key for you two (one of you reinstalled, or the pairing ended). Pair again in the app with a new code, then sync.", .7, .74, .84, true) end
     end
 
     if snap and snap.level then GameTooltip:AddDoubleLine("Level", tostring(snap.level), .56, .6, .7, .9, .92, 1) end
@@ -1344,7 +1323,7 @@ local function UpdateSync(page)
         if online then row.stat:SetText(S.Mark("good") .. "Online"); row.stat:SetTextColor(.44, .84, .54)
         elseif how then row.stat:SetText("Offline"); row.stat:SetTextColor(.55, .53, .48)
         else row.stat:SetText(S.Mark("warn") .. "Can't tell"); row.stat:SetTextColor(.91, .72, .35) end
-        -- sync state, worded like the Companion app (when they last synced is on the hover card)
+        -- sync state (when they last synced is on the hover card)
         local _, stxt, sr, sg, sb2 = S.PartnerSyncState(p.name)
 
         row.last:SetText(stxt or ""); row.last:SetTextColor(sr or .55, sg or .53, sb2 or .48)
@@ -1408,42 +1387,6 @@ local function UpdateSync(page)
 
         v.last:SetText("|cff8a93a8" .. date("%I:%M", le.at) .. "|r  " .. (good and "|cff7ee2a2" or "|cffd6dbe8") .. le.text .. "|r")
     else v.last:SetText("|cff8a93a8nothing yet this session|r") end
-    do
-        local app = S.app or {}
-        local present = S.AppPresent and S.AppPresent()
-
-        page.appL:SetShown(present); page.v.app:SetShown(present)
-
-        local missing = not present and S.AppAddonMissing and S.AppAddonMissing()
-
-        page.appWarn:SetShown(missing and true or false)
-
-        if missing then page.appWarn:SetText(S.Mark("warn") .. S.APP_ADDON_MISSING) end
-        if present then
-            local t
-
-            if not app.written or app.written == 0 then t = "|cff8a93a8Waiting for the Companion app|r"
-            else
-                local nprob = 0
-
-                for _ in pairs(app.problems or {}) do nprob = nprob + 1 end
-
-                t = "|cff8a93a8checked " .. date("%I:%M", app.written) .. "|r  "
-
-                if nprob > 0 then t = t .. "|cfff3c56b" .. nprob .. " missing key, resync|r"
-                elseif app.appUpdate or app.sterlingUpdate then t = t .. "|cfff3c56b" .. (app.appUpdate and "app" or "Sterling") .. " update available|r"
-                elseif app.got and #app.got > 0 then
-                    local names = {}
-
-                    for _, n in ipairs(app.got) do names[#names + 1] = S.PartnerLabel(n) end
-
-                    t = t .. "|cff7ee2a2got " .. table.concat(names, ", ") .. "|r"
-                else t = t .. "|cffd6dbe8up to date|r" end
-            end
-
-            page.v.app:SetText(t)
-        end
-    end
 
     page.autoNote:SetText(SterlingQuestDB.sync and "Auto sync: at login, when partners come online, and every 5 min." or "")
     main.right:SetText("")

@@ -53,7 +53,7 @@ local function dbg(area, text) say(area, 3, text) end
 S.Debug = dbg
 
 -- One readable line for a sync message: chunk parts as "SNAP 3/20 (#id)", others by their first words.
--- Pairing codes for the Companion app are never shown anywhere, debugging included.
+-- An older Sterling can still hand us a pairing code for its Companion app: never shown, debugging included.
 local function hideCode(text) if text:find("^PCODE\t") or text:find("^PCOK\t") then return text:match("^%u+") .. " (code hidden)" end return text end
 
 S.HideCode = hideCode
@@ -380,42 +380,32 @@ function S.SnapshotPieces()
 end
 
 -- The order this character finished its quests, from Questie's journey (every accept and turn-in,
--- timestamped, kept since Questie was installed), merged with what our other PCs knew (the Sterling
--- Quest Sync app's self copy: Questie's journey is saved per PC). qid -> position; nil with neither.
+-- timestamped, kept since Questie was installed). qid -> position; nil without it.
 local rankCache, rankKey
 
--- When each quest was finished, from Questie's journey and your other PCs
+-- When each quest was finished, from Questie's journey
 function S.DoneTimes()
     local q = rawget(_G, "Questie")
     local j = type(q) == "table" and q.db and q.db.char and q.db.char.journey
-    local other = type(SterlingQuestDB.otherDone) == "table" and SterlingQuestDB.otherDone or nil
 
-    if type(j) ~= "table" and not other then return nil end
+    if type(j) ~= "table" then return nil end
 
     local t = {}
 
-    for i, e in ipairs(type(j) == "table" and j or {}) do
+    for i, e in ipairs(j) do
         local qid = type(e) == "table" and e.Event == "Quest" and e.SubType == "Complete" and tonumber(e.Quest)
 
         if qid and not t[qid] then t[qid] = tonumber(e.Timestamp) or i end
     end
 
-    for qid, ts in pairs(other or {}) do
-        qid, ts = tonumber(qid), tonumber(ts)
-
-        if qid and ts and (not t[qid] or ts < t[qid]) then t[qid] = ts end
-    end
-
     return t
 end
-
-function S.ResetRank() rankCache = nil end
 
 -- Each finished quest's place in the order you did them (cached until something changes)
 function S.CompletedRank()
     local q = rawget(_G, "Questie")
     local j = type(q) == "table" and q.db and q.db.char and q.db.char.journey
-    local key = (type(j) == "table" and #j or -1) .. ":" .. tostring(SterlingQuestDB.otherDone ~= nil)
+    local key = type(j) == "table" and #j or -1
 
     if rankCache and rankKey == key then return rankCache end
 
@@ -843,7 +833,7 @@ function S.AddPartner(name, enabled)
         return nil
     end
 
-    partner = { name = name, on = (enabled ~= false), k1 = newKey(), change = S.ServerTime() }
+    partner = { name = name, on = (enabled ~= false), k1 = newKey() }
 
     table.insert(S.Partners(), partner)
 
@@ -853,12 +843,6 @@ end
 -- Takes someone off the Sync list and forgets their quest log
 function S.RemovePartner(name)
     local partner, i = S.FindPartner(name)
-
-    if partner and partner.guid and partner.guid ~= S.MyGUID() then
-        -- remembered (with the game server's time) so the Companion app can end that pairing too
-        SterlingQuestDB.removedG = SterlingQuestDB.removedG or {}
-        SterlingQuestDB.removedG[partner.guid] = S.ServerTime()
-    end
 
     if partner and S.IsFav and S.IsFav(partner) then S.SetFav(partner, false) end   -- a removed partner is no longer a favourite
     if partner then
@@ -1315,9 +1299,7 @@ local function journal(key) SterlingQuestDB.journal = SterlingQuestDB.journal or
 -- Copy numbers. Partly the game server's clock, so they keep rising when one character plays on two
 -- PCs: a counter saved per PC alone made the other PC's small updates look "old" to partners, who
 -- dropped them. The server clock is the same on every PC; the counter keeps two copies in one second apart.
--- The game server's clock (the same on every PC), and this character's id. Names are display only.
-function S.ServerTime() return (GetServerTime and GetServerTime()) or time() end
-
+-- This character's id. Names are display only.
 S.GUID_PAT = "^Player%-%d%d?%d?%d?%d?%-%x%x%x%x%x%x%x%x$"
 
 function S.ValidGUID(g) return type(g) == "string" and g:match(S.GUID_PAT) ~= nil and g:upper():sub(8) == g:sub(8) end
@@ -1886,20 +1868,16 @@ function S.SendProfile(target)
 
     local g = S.MyGUID()
 
-    if g then send("GID\t" .. g, target) end          -- character id for the Companion app (older copies ignore it)
+    if g then send("GID\t" .. g, target) end          -- character id: favourites are kept by it (older copies ignore it)
 
-    -- our Companion app version (older copies ignore it): the version, empty = no app,
-    -- nothing at all when the companion is there but its inbox doesn't say yet
-    -- level, class token and race, for the Companion app's partner list (older copies ignore it)
+    -- level, class token and race, for the partner list (older copies ignore it)
     do
         local _, classToken = UnitClass("player")
 
         send("CHAR\t" .. tostring(UnitLevel("player") or 0) .. "\t" .. tostring(classToken or "") .. "\t" .. tostring((UnitRace("player")) or ""):gsub("[\t|]", ""), target)
     end
 
-    local av = S.MyAppVersion()
-
-    if av or not S.AppPresent() then send("APPV\t" .. (av or ""), target) end
+    send("APPV\t", target)   -- no Companion app here: Sterling shows that to people who use it
 end
 
 -- Asks a partner for their quest log: only the changes if we have an earlier copy, else all of it
@@ -2361,188 +2339,9 @@ function S.OfflineApply(d, verdict)
 end
 
 ---------------------------------------------------------------------------
--- Sterling Quest Sync (the optional desktop app). It carries full copies between friends who aren't
--- online together. The companion add-on SterlingQuestSync owns two tables; Sterling does the work:
---   SterlingQuestSyncOut    (its SavedVariables) we write at logout and /reload: one full copy per
---                           partner, a copy for our own other PCs, removals, what we applied
---   SterlingQuestSync_Inbox (its Inbox.lua, written by the app) we read at login and /reload
--- Packets are the same text as a full offline string (EncodeForPrint alphabet only), signed with the
--- pair key the app hands us, or our game key with that partner. Without the companion, all of this
--- quietly does nothing. A missing or broken inbox is treated as empty, and nothing here may error.
+-- Favourites, and one status word per partner
 ---------------------------------------------------------------------------
-S.app = S.app or { got = {}, problems = {} }
-S.APP_MAX = 65536
-
--- Is the Companion app installed (its add-on loaded, or its data there)?
-function S.AppPresent()
-    if type(rawget(_G, "SterlingQuestSyncOut")) == "table" then return true end
-
-    local isl = (C_AddOns and C_AddOns.IsAddOnLoaded) or rawget(_G, "IsAddOnLoaded")
-
-    return isl and isl("SterlingQuestSync") and true or false
-end
-
--- App versions look like 0.1.9: two or three groups of up to 4 digits. Anything else is ignored.
-local function appVerOK(v)
-    if type(v) ~= "string" then return nil end
-    if v:match("^%d%d?%d?%d?%.%d%d?%d?%d?$") or v:match("^%d%d?%d?%d?%.%d%d?%d?%d?%.%d%d?%d?%d?$") then return v end
-end
-
-S.AppVerOK = appVerOK
-
--- Our own app version: only when the companion add-on is loaded (only the app installs it) and its inbox says.
-function S.MyAppVersion()
-    if not S.AppPresent() then return nil end
-
-    local ib = rawget(_G, "SterlingQuestSync_Inbox")
-    local a = type(ib) == "table" and type(ib.app) == "table" and ib.app or nil
-
-    return a and appVerOK(a.version) or nil
-end
-
-local function appDB(k) SterlingQuestDB[k] = type(SterlingQuestDB[k]) == "table" and SterlingQuestDB[k] or {}; return SterlingQuestDB[k] end
-
--- app pairing codes: exactly this shape, or they're never touched
-local CODEC = "[A-HJKMNP-TV-Z2-9]"
-
-S.CODE_PAT = "^" .. CODEC:rep(4) .. "%-" .. CODEC:rep(4) .. "%-" .. CODEC:rep(4) .. "$"
-
-local function codeOK(c) return type(c) == "string" and c:match(S.CODE_PAT) ~= nil end
-
-S.AppCodeOK = codeOK
-
--- The key the Companion app made for one pairing, when that pairing is active
-local function pairKey(guid)
-    local pr = guid and appDB("appPairs")[guid]
-
-    if not (pr and pr.status == "active" and pr.my and pr.their) then return nil end
-
-    return pr.my < pr.their and (pr.my .. pr.their) or (pr.their .. pr.my)
-end
-
-S.AppPairKey = pairKey
-
--- A full copy for one partner, packed exactly like a one-part offline string. Returns the packet or nil.
-function S.AppPacket(p, body, key)
-    local lib = LD(); if not lib then return nil end
-    local ack = (S.snaps[p.name] and S.snaps[p.name].seq) or 0
-    local header = table.concat({ "O1", S.VERSION, clean(S.MyName()), clean(p.name), "F", ack, "", tostring(S.ADDON_VER) }, "^")
-    local sig = key and sign(key, header .. "\n" .. body) or ""
-    local raw = sig .. "\n" .. sign("STQ", header .. "\n" .. body) .. "\n" .. header .. "\n" .. body
-    local packed = lib:EncodeForPrint(lib:CompressDeflate(raw, { level = 9 }))
-
-    if type(packed) ~= "string" or #packed == 0 or #packed > S.APP_MAX or packed:find("[^%w%(%)]") then return nil end
-
-    return packed
-end
-
--- A number as short text for S.Serialize
-local function numStr(v)
-    if v % 1 == 0 and v > -1e15 and v < 1e15 then return ("%.0f"):format(v) end
-
-    local t = tostring(v)
-
-    if tonumber(t) == v then return t end
-
-    return ("%.17g"):format(v)
-end
-
--- table -> text, exactly (every key, value and type)
-local function ser(v, out)
-    local t = type(v)
-
-    if t == "table" then
-        out[#out + 1] = "{"
-
-        local n = #v
-
-        for i = 1, n do ser(v[i], out) end
-
-        out[#out + 1] = "|"
-
-        for k, x in pairs(v) do
-            if not (type(k) == "number" and k >= 1 and k <= n and k % 1 == 0) and x ~= nil then ser(k, out); ser(x, out) end
-        end
-
-        out[#out + 1] = "}"
-    elseif t == "number" then out[#out + 1] = "n" .. numStr(v) .. ";"
-    elseif t == "string" then out[#out + 1] = "s" .. #v .. ":" .. v
-    elseif t == "boolean" then out[#out + 1] = v and "T" or "F"
-    else out[#out + 1] = "Z" end
-end
-
--- Reads one value back from a serialized table, and where the next one starts
-local function de(str, i)
-    local c = str:sub(i, i)
-
-    if c == "n" then
-        local j = str:find(";", i, true)
-
-        return tonumber(str:sub(i + 1, j - 1)), j + 1
-    elseif c == "s" then
-        local j = str:find(":", i, true)
-        local len = tonumber(str:sub(i + 1, j - 1))
-
-        return str:sub(j + 1, j + len), j + len + 1
-    elseif c == "T" then return true, i + 1
-    elseif c == "F" then return false, i + 1
-    elseif c == "Z" then return nil, i + 1
-    elseif c == "{" then
-        local t, n = {}, 0
-
-        i = i + 1
-
-        while str:sub(i, i) ~= "|" do
-            local v; v, i = de(str, i); n = n + 1; t[n] = v
-        end
-
-        i = i + 1
-
-        while str:sub(i, i) ~= "}" do
-            local k, v; k, i = de(str, i); v, i = de(str, i)
-
-            if k ~= nil then t[k] = v end
-        end
-
-        return t, i + 1
-    end
-
-    error("bad packed data at " .. i)
-end
-
-function S.Serialize(v) local out = {}; ser(v, out); return table.concat(out) end
-function S.Deserialize(str) local v = de(str, 1); return v end
-
--- The copy for our own other PCs: the order quests were finished in (timestamps), and nicknames.
--- Each PC only knows the quests finished on it (Questie's journey is saved per PC), so both lists merge.
-function S.AppSelfPacket()
-    local lib = LD(); if not lib then return nil end
-    local done = S.DoneTimes() or {}
-    local nick = {}
-
-    for k, v in pairs(SterlingQuestDB.nicknames or {}) do if type(k) == "string" and type(v) == "string" then nick[k] = v end end
-
-    local ser = S.Serialize({ v = 1, done = done, nick = nick })
-    local raw = sign("STQ", "S1\n" .. ser) .. "\nS1\n" .. ser
-    local packed = lib:EncodeForPrint(lib:CompressDeflate(raw, { level = 9 }))
-
-    if type(packed) ~= "string" or #packed == 0 or #packed > S.APP_MAX or packed:find("[^%w%(%)]") then return nil end
-
-    return packed
-end
-
--- A name cleaned to what the Companion app accepts (letters, spaces, - and '), or nil
-local function nameOK(n)
-    n = tostring(n or ""):gsub("[%c%d%p]", function(c) return (c == "-" or c == "'") and c or "" end)
-    n = n:gsub("^%s+", ""):gsub("%s+$", "")
-
-    if n == "" or #n > 24 then return nil end
-
-    return n
-end
-
--- Favourite partners: up to 5 partner character ids, in order, shared with the Companion app.
--- The newest change wins as a whole list (SterlingQuestDB.favsChange = server time of our last change).
+-- Favourite partners: up to 5 partner character ids, in order
 S.MAX_FAVS = 5
 
 -- The favourites list cleaned: valid ids, not you, no repeats, at most 5
@@ -2586,8 +2385,6 @@ function S.SetFav(partner, on)
         table.remove(list, i)
     end
 
-    SterlingQuestDB.favsChange = S.ServerTime()
-
     if S.UI_Update then S.UI_Update() end
 
     return true
@@ -2610,485 +2407,21 @@ function S.PartnersSorted()
     return out
 end
 
-S.CleanFavs = cleanFavs
-
--- Write our part of the outbox. Called at logout (which also fires on /reload).
-function S.AppOutbox()
-    if S.testMode then return end
-
-    local out = rawget(_G, "SterlingQuestSyncOut")
-
-    if type(out) ~= "table" or out.format ~= 1 then return end
-
-    local me = S.MyGUID(); if not me then return end
-
-    if type(out.characters) ~= "table" then out.characters = {} end
-
-    local full = GetUnitName and GetUnitName("player", true)
-
-    if type(full) == "string" then full = full:gsub("%-.*$", "") end   -- no realm suffix
-
-    local name = nameOK(full) or nameOK(S.MyName())
-
-    if not name then return end
-
-    local realm = tostring(GetRealmName and GetRealmName() or ""):gsub("[%c|]", ""):sub(1, 64)
-    local entry = { name = name, realm = realm, saved = S.ServerTime(), proto = S.VERSION, partners = {}, applied = {} }
-
-    -- our own nickname: the display name set in Your profile, only when it isn't just our character name
-    do
-        local profile = nameOK(SterlingQuestDB.profile and SterlingQuestDB.profile.name)
-        local sq = function(x) return (tostring(x or ""):lower():gsub("[%s%p]", "")) end
-
-        if profile and sq(profile) ~= sq(name) and sq(profile) ~= sq(name:match("^(%S+)")) then entry.nick = profile end
-    end
-
-    -- level, class, race and Sterling version, for the app's "You" row
-    do
-        local lv = tonumber(UnitLevel("player")); if lv and lv >= 1 and lv <= 100 then entry.level = math.floor(lv) end
-        local _, classToken = UnitClass("player"); if type(classToken) == "string" and classToken:match("^%u+$") and #classToken <= 16 then entry.class = classToken end
-        local rc = nameOK((UnitRace("player"))); if rc then entry.race = rc end
-        local v = tostring(S.ADDON_VER or ""); if appVerOK(v) or v:match("^%d+%.%d+%.%d+%.%d+$") then entry.sterling = v end   -- internal builds have a 4th part
-    end
-
-    local selfp = S.AppSelfPacket(); if selfp then entry.self = selfp end
-
-    -- favourites: always written; the time only when they were ever changed in game or taken from the app
-    entry.favs = {}
-
-    for i, g in ipairs(S.Favs()) do entry.favs[i] = g end
-
-    local fc = tonumber(SterlingQuestDB.favsChange)
-
-    if fc and fc > 0 then entry.favs_change = math.floor(fc) end
-
-    local body
-
-    for _, partner in ipairs(S.Partners()) do
-        if S.ValidGUID(partner.guid) and partner.guid ~= me then
-            if not body then body = S.MakeSnapshot(nextSeq()) .. "^" .. nextLabel() .. "^o" end
-
-            local pk = S.AppPacket(partner, body, pairKey(partner.guid) or sharedKey(partner))
-
-            if pk then
-                entry.partners[partner.guid] = { packet = pk, change = math.max(0, math.floor(tonumber(partner.change) or 0)) }
-
-                -- shown only in the app's own window: their full character name, plus the nickname you gave them (if any)
-                local nm = nameOK(partner.name)
-
-                if nm then entry.partners[partner.guid].name = nm end
-
-                local nk = nameOK(S.Nickname(partner.name))
-
-                if nk then entry.partners[partner.guid].nick = nk end
-                if partner.app == false or appVerOK(partner.app) then entry.partners[partner.guid].app = partner.app end   -- left out: not seen since 0.2.40
-
-                -- level, class, race as last heard from them, and the last live sync (server time); each left out when unknown
-                local e = entry.partners[partner.guid]
-                local level = (S.snaps[partner.name] and tonumber(S.snaps[partner.name].level)) or tonumber(partner.lvl)   -- their quest log copy is the freshest
-
-                if level and level >= 1 and level <= 100 then e.level = math.floor(level) end
-                if type(partner.class) == "string" and partner.class:match("^%u+$") and #partner.class <= 16 then e.class = partner.class end
-                if type(partner.race) == "string" and partner.race:match("^[%a][%a '%-]*$") and #partner.race <= 24 then e.race = partner.race end   -- exactly as they sent it, or left out
-
-                local snap = tonumber(partner.seen); if snap and snap > 1e9 then e.seen = math.floor(snap) end
-            end
-        end
-    end
-
-    local cutoff = S.ServerTime() - 90 * 86400
-
-    for g, t in pairs(appDB("removedG")) do
-        if type(t) ~= "number" or t < cutoff then SterlingQuestDB.removedG[g] = nil
-        elseif S.ValidGUID(g) and not S.PartnerByGUID(g) then entry.partners[g] = { removed = true, change = math.floor(t) } end
-    end
-
-    for g, n in pairs(appDB("appApplied")) do
-        if S.ValidGUID(g) and type(n) == "number" and n >= 0 then entry.applied[g] = math.floor(n) end
-    end
-
-    -- pairing codes partners handed us, newest per sender, for our app to redeem (a day at most)
-    local codes = {}
-
-    for g, c in pairs(appDB("appCodes")) do
-        if type(c) ~= "table" or not codeOK(c.code) or type(c.time) ~= "number" or c.time < S.ServerTime() - 86400 then SterlingQuestDB.appCodes[g] = nil
-        elseif S.ValidGUID(g) and g ~= me then codes[g] = { code = c.code, time = math.floor(c.time) } end
-    end
-
-    if next(codes) then entry.codes = codes end
-
-    out.characters[me] = entry
-end
-
--- Is version a newer than b? (digits and dots only)
-local function verAbove(a, b)
-    -- dotted version a newer than b (digits and dots only)
-    a, b = tostring(a or ""), tostring(b or "")
-
-    if not a:match("^[%d%.]+$") or not b:match("^[%d%.]+$") then return false end
-
-    local pa, pb = {}, {}
-
-    for n in a:gmatch("%d+") do pa[#pa + 1] = tonumber(n) end
-    for n in b:gmatch("%d+") do pb[#pb + 1] = tonumber(n) end
-    for i = 1, math.max(#pa, #pb) do
-        local x, y = pa[i] or 0, pb[i] or 0
-
-        if x ~= y then return x > y end
-    end
-
-    return false
-end
-
-S.VerAbove = verAbove
-
--- Merges your other PC's finished quests and nicknames from the Companion app
-local function applySelf(data)
-    local lib = LD(); if not lib then return false end
-    local okD, bin = pcall(lib.DecodeForPrint, lib, data); if not okD or not bin then return false end
-    local okZ, raw = pcall(lib.DecompressDeflate, lib, bin); if not okZ or type(raw) ~= "string" then return false end
-    local sum, tag, ser = raw:match("^(%x+)\n(S1)\n(.*)$")
-
-    if not sum or sum ~= sign("STQ", "S1\n" .. ser) then return false end
-
-    local okS, selfData = pcall(S.Deserialize, ser)
-
-    if not okS or type(selfData) ~= "table" then return false end
-
-    local other = appDB("otherDone")
-    local n = 0
-
-    for qid, finishedAt in pairs(type(selfData.done) == "table" and selfData.done or {}) do
-        qid, finishedAt = tonumber(qid), tonumber(finishedAt)
-
-        if qid and finishedAt and qid > 0 and finishedAt > 0 and (not other[qid] or finishedAt < other[qid]) then other[qid] = finishedAt; n = n + 1 end
-    end
-
-    SterlingQuestDB.nicknames = SterlingQuestDB.nicknames or {}
-
-    for k, v in pairs(type(selfData.nick) == "table" and selfData.nick or {}) do
-        if type(k) == "string" and type(v) == "string" and not SterlingQuestDB.nicknames[k] then SterlingQuestDB.nicknames[k] = v:gsub("[|\t]", ""):sub(1, 16) end
-    end
-
-    if n > 0 and S.ResetRank then S.ResetRank() end
-
-    return true
-end
-
--- One partner packet from the inbox. Returns a word for the status line.
-local function applyPartner(from, data, pr)
-    local d = S.OfflineRead(data)
-
-    if not d or d.kind ~= "F" then return "bad" end
-    if d.proto ~= S.VERSION then return "proto" end
-    if not S.IsMe(d.to) or S.IsMe(d.from) then return "notme" end
-
-    local partner = S.PartnerByGUID(from) or S.FindPartner(d.from)
-    local pk = pairKey(from)
-    local gk = partner and sharedKey(partner)
-    local signedBy = (d.sig ~= "" and pk and d.sig == sign(pk, d.header .. "\n" .. d.body) and "pair")
-                                or (d.sig ~= "" and gk and d.sig == sign(gk, d.header .. "\n" .. d.body) and "game") or nil
-    if not signedBy then return (d.sig == "" and not pk) and "unsigned" or "resync" end
-    if not partner then
-        -- paired in the app but not on the list here: add them, unless we removed them after that pairing
-        local rem = appDB("removedG")[from]
-
-        if not (pr and pr.status == "active") or (rem and pr.change and rem >= pr.change) then return "removed" end
-
-        partner = S.AddPartner(d.from, true)
-
-        if not partner then return "full" end
-
-        partner.change = pr.change
-    end
-
-    if not partner.guid then partner.guid = from end
-    if partner.guid ~= from then return "resync" end
-
-    local snap = S.ApplyFull(partner.name, d.body, nil, "offline")
-
-    if not snap then return "bad" end
-    if d.ver then partner.ver = d.ver; S.addonVers = S.addonVers or {}; S.addonVers[partner.name] = d.ver end
-
-    return "ok", partner
-end
-
--- Read the inbox. Called once a session, a few seconds after login (and again after a /reload).
-function S.AppInbox()
-    local st = S.app
-
-    st.present = S.AppPresent()
-
-    if st.present and type(rawget(_G, "SterlingQuestAccountDB")) == "table" then SterlingQuestAccountDB.appSeen = true end
-
-    local ib = rawget(_G, "SterlingQuestSync_Inbox")
-
-    if type(ib) ~= "table" or ib.format ~= 1 then return end
-
-    st.written = tonumber(ib.written) or 0
-
-    local app = type(ib.app) == "table" and ib.app or {}
-
-    st.version = type(app.version) == "string" and app.version:match("^[%d%.]+$") and app.version or nil
-    st.latest = type(app.latest) == "string" and app.latest:match("^[%d%.]+$") and app.latest or nil
-    st.sterlingLatest = type(app.sterling_latest) == "string" and app.sterling_latest:match("^[%d%.]+$") and app.sterling_latest or nil
-    st.appUpdate = st.version and st.latest and verAbove(st.latest, st.version) or false
-    st.sterlingUpdate = st.sterlingLatest and S.CompareVer and S.CompareVer(S.ADDON_VER, st.sterlingLatest) < 0 or false
-
-    local me = S.MyGUID()
-    local mine = me and type(ib.chars) == "table" and ib.chars[me]
-
-    if type(mine) ~= "table" then return end
-
-    -- pairs first: keys and states
-    local pairsT = appDB("appPairs")
-    local seen = {}
-
-    for _, pair in ipairs(type(mine.pairs) == "table" and mine.pairs or {}) do
-        if type(pair) == "table" and S.ValidGUID(pair.partner) and pair.partner ~= me then
-            local okKey = function(k) return type(k) == "string" and k:match("^[%w%-_]+$") and #k >= 8 and #k <= 128 end
-            local e = { status = (pair.status == "active") and "active" or "ended", change = tonumber(pair.change) or 0 }
-
-            if e.status == "active" and okKey(pair.my_key) and okKey(pair.partner_key) then e.my, e.their = pair.my_key, pair.partner_key
-            elseif e.status == "active" then e.status = "ended" end
-            pairsT[pair.partner] = e; seen[pair.partner] = true
-        end
-    end
-
-    -- favourites changed in the app more recently than in game: take its whole list
-    local afc = tonumber(mine.favs_change)
-
-    if afc and type(mine.favs) == "table" and afc > (tonumber(SterlingQuestDB.favsChange) or 0) then
-        SterlingQuestDB.favs = cleanFavs(mine.favs); SterlingQuestDB.favsChange = math.floor(afc)
-    end
-
-    -- pairing codes to hand to partners; codes we were given are done once that pairing is active
-    st.offers = {}
-
-    local now = S.ServerTime()
-
-    for _, offer in ipairs(type(mine.offers) == "table" and mine.offers or {}) do
-        if type(offer) == "table" and S.ValidGUID(offer.partner) and offer.partner ~= me and codeOK(offer.code) and tonumber(offer.expires) and tonumber(offer.expires) > now then
-            st.offers[offer.partner] = { code = offer.code, expires = tonumber(offer.expires) }
-        end
-    end
-
-    for g, e in pairs(pairsT) do if e.status == "active" and SterlingQuestDB.appCodes then SterlingQuestDB.appCodes[g] = nil end end
-
-    st.problems = {}
-
-    for g, e in pairs(pairsT) do
-        if e.status ~= "active" then st.problems[g] = "resync" end
-    end
-
-    -- packets, newest per sender; only those numbered above what we already applied
-    local applied = appDB("appApplied")
-    local list = {}
-
-    for _, packet in ipairs(type(mine.packets) == "table" and mine.packets or {}) do
-        if type(packet) == "table" and S.ValidGUID(packet.from) and tonumber(packet.seq) and type(packet.data) == "string" and #packet.data <= S.APP_MAX and not packet.data:find("[^%w%(%)]") then
-            list[#list + 1] = packet
-        end
-    end
-
-    table.sort(list, function(a, b) return tonumber(a.seq) < tonumber(b.seq) end)
-
-    st.got = {}
-
-    for _, pk in ipairs(list) do
-        local seq = math.floor(tonumber(pk.seq))
-
-        if seq > (applied[pk.from] or -1) then
-            if pk.kind == "self" and pk.from == me then
-                local ok, good = pcall(applySelf, pk.data)
-
-                if ok and good then applied[pk.from] = seq; st.selfAt = tonumber(pk.time) end
-            elseif pk.kind == "partner" and pk.from ~= me then
-                local pr = pairsT[pk.from]
-
-                if not (pr and pr.status == "ended") then
-                    local ok, res, p = pcall(applyPartner, pk.from, pk.data, pr)
-
-                    if ok and res == "ok" then
-                        applied[pk.from] = seq; st.problems[pk.from] = nil
-                        st.got[#st.got + 1] = p.name
-                    elseif ok and (res == "resync") then st.problems[pk.from] = "resync"
-                    elseif ok and (res == "removed" or res == "notme" or res == "bad") then applied[pk.from] = seq   -- never retried
-                    end
-                end
-            end
-        end
-    end
-
-    st.read = time()
-
-    if #st.got > 0 then
-        S.SyncEvent("Companion app: got " .. table.concat(st.got, ", "))
-        say("sync", 1, "Sterling Quest Sync Companion: got the latest from " .. table.concat(st.got, ", ") .. ".")
-
-        if S.OnPartnerData then for _, n in ipairs(st.got) do S.Safe("partner data", S.OnPartnerData, n) end end
-    end
-
-    if not st.told then
-        st.told = true
-
-        if st.appUpdate then msg("Sterling Quest Sync Companion update available (v" .. st.latest .. "). Open the Companion app to update.") end
-        if st.sterlingUpdate then msg("Sterling update available (v" .. st.sterlingLatest .. ").") end
-    end
-
-    pcall(S.AppSendCodes)
-
-    if S.UI_Update then S.UI_Update() end
-end
-
--- Auto-pairing (handoff section 9). The app puts a one-time pairing code for each Sterling partner it
--- isn't paired with yet into the inbox (offers). We hand it to that partner, signed with our game key,
--- while they're online; their Sterling saves it in its outbox (codes) and their app redeems it.
--- Sterling never makes, changes or shows a code.
-local function codeSig(key, code, fromG, toG) return sign(key, "PCODE\n" .. code .. "\n" .. fromG .. "\n" .. toG) end
-
--- Send offered codes to partners who are online now. Each code goes once; resent only when it wasn't
--- acknowledged (every 2 minutes, 5 tries a session) or the app made a new one.
-function S.AppSendCodes()
-    local offers = S.app and S.app.offers
-
-    if type(offers) ~= "table" then return end
-
-    local me = S.MyGUID(); if not me then return end
-    local sent = appDB("codeSent")
-    local now = S.ServerTime()
-
-    for g in pairs(sent) do if not offers[g] then sent[g] = nil end end   -- pairing made (or offer withdrawn)
-    for g, off in pairs(offers) do
-        local partner = S.PartnerByGUID(g)
-        local key = partner and sharedKey(partner)
-
-        if partner and partner.on and key and off.expires > now and partner.app ~= false then   -- not to someone who told us they have no app
-            local st = sent[g]
-            local fresh = not st or st.code ~= off.code
-            local retry = st and st.code == off.code and not st.acked and (st.tries or 0) < 5 and time() - (st.at or 0) >= 120
-
-            if (fresh or retry) and S.PartnerStatus(partner.name) then
-                send("PCODE\t" .. off.code .. "\t" .. codeSig(key, off.code, me, g), { chan = "WHISPER", target = partner.name, key = "W:" .. partner.name })
-
-                sent[g] = { code = off.code, at = time(), acked = false, tries = (fresh and 1) or ((st.tries or 0) + 1) }
-            end
-        end
-    end
-end
-
--- A code from a partner: only from someone on the list whose character id we know, signed with our key.
-function S.AppTakeCode(short, code, sig)
-    local partner = S.FindPartner(short)
-    local me = S.MyGUID()
-
-    if not (partner and me and S.ValidGUID(partner.guid) and codeOK(code) and type(sig) == "string") then return false end
-
-    local key = sharedKey(partner)
-
-    if not key or sig ~= codeSig(key, code, partner.guid, me) then return false end
-
-    appDB("appCodes")[partner.guid] = { code = code, time = S.ServerTime() }
-
-    send("PCOK\t" .. code, { chan = "WHISPER", target = partner.name, key = "W:" .. partner.name })
-
-    return true
-end
-
--- A partner confirmed they got a pairing code: stop sending it
-function S.AppCodeAcked(short, code)
-    local partner = S.FindPartner(short)
-    local sent = partner and partner.guid and appDB("codeSent")[partner.guid]
-
-    if sent and sent.code == code then sent.acked = true end
-end
-
-if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(30, function() if S.appRead then pcall(S.AppSendCodes) end end) end
-
--- "missing key, resync" for this partner, if the app says so
-function S.AppProblem(name)
-    local partner = S.FindPartner(name)
-
-    if not (partner and partner.guid) then return nil end
-
-    return S.app.problems and S.app.problems[partner.guid]
-end
-
--- The app is installed but its SterlingQuestSync helper add-on isn't running in this session.
--- WoW only finds new add-ons when the game starts, so after the app installs it a /reload isn't enough.
--- Signs the app is there: the game knows the add-on (unticked or not loadable), it ran here before on
--- this account, or there are pairings made in the app.
-S.APP_ADDON_MISSING = "The Companion add-on (Sterling Quest Sync Companion) isn't loaded. Exit WoW completely and start it again, then make sure it's ticked in AddOns at character select."
-
--- Is the Companion app there but its add-on not loaded (unticked, or installed while the game ran)?
-function S.AppAddonMissing()
-    if S.AppPresent() then return false end
-
-    local info = (C_AddOns and C_AddOns.GetAddOnInfo) or rawget(_G, "GetAddOnInfo")
-
-    if info then
-        local ok, name, _, _, _, reason = pcall(info, "SterlingQuestSync")
-
-        if ok and name and reason ~= "MISSING" then return true end
-    end
-
-    local acc = rawget(_G, "SterlingQuestAccountDB")
-
-    if type(acc) == "table" and acc.appSeen then return true end
-
-    local ap = SterlingQuestDB and SterlingQuestDB.appPairs
-
-    if type(ap) == "table" and next(ap) ~= nil then return true end
-
-    return false
-end
-
--- One status per partner, worded like the Companion app (0.1.24). Returns key, text, r, g, b.
---   syncing   "Syncing..."                           only while a live in-game sync with them is running
---   current   "Up to date" (green)                   we have their latest progress and it's loaded
---   paired    "Paired. Waiting for their next save"  paired in the app, no progress from them yet
---   pairsoon  "Pairs when you're both next online"   both have the app; Sterling pairs them next time both are in game
---   noapp     "No Companion app" (grey)              they told us they don't have it (live sync still works)
---   unknown   "Not online with you yet"              we don't know about their app yet
--- plus "Sync disabled", "Missing key, resync" and "Not synced yet" (no app on either side we know of).
--- The app's "New copy, /reload to see it" can't happen in game: the app's new progress is only read at login
--- and /reload, and everything there is loaded right then. Only the app can show it.
+-- One status per partner: "Syncing..." only while a live sync with them is running. Returns key, text, r, g, b.
 function S.PartnerSyncState(name)
     local partner = S.FindPartner(name)
 
     if not partner then return nil end
     if not partner.on then return "off", "Sync disabled", .55, .53, .48 end
-    if S.AppProblem(partner.name) then return "key", S.Mark("warn") .. "Missing key, resync", .95, .77, .42 end
 
     local progress = S.sync and S.sync.prog
     local live = (S.pending and S.pending[partner.name]) or (progress and progress.who == partner.name and progress.t and GetTime() - progress.t < 6 and progress.got < progress.n)
 
     if live then return "syncing", "Syncing...", .95, .77, .42 end
+    if S.LastSynced(partner.name) then return "current", S.Mark("good") .. "Up to date", .49, .89, .64 end
 
-    local have = S.LastSynced(partner.name)
-    local paired = partner.guid and S.AppPairKey and S.AppPairKey(partner.guid)
-
-    if paired then
-        if have then return "current", S.Mark("good") .. "Up to date", .49, .89, .64 end
-
-        return "paired", "Paired. Waiting for their next save", .84, .86, .91
-    end
-
-    -- app statuses only mean something when you have the app yourself
-    if not S.AppPresent() then
-        if have then return "current", S.Mark("good") .. "Up to date", .49, .89, .64 end
-
-        return "never", "Not synced yet", .55, .53, .48
-    end
-
-    if type(partner.app) == "string" then return "pairsoon", "Pairs when you're both next online", .95, .77, .42 end
-    if partner.app == false then return "noapp", "No Companion app", .62, .65, .72 end
-    if have then return "current", S.Mark("good") .. "Up to date", .49, .89, .64 end
-
-    return "unknown", "Not online with you yet", .84, .86, .91
+    return "never", "Not synced yet", .55, .53, .48
 end
-
-S.NOAPP_TIP = "You still sync live in game when you're both online. Offline syncing starts once they install the Sterling Quest Sync Companion app."
 
 S.found = {}
 
@@ -3562,8 +2895,6 @@ function S.TakeGID(short, gid)
         partner.guid = gid
     end
 
-    if SterlingQuestDB.removedG then SterlingQuestDB.removedG[gid] = nil end
-
     return true
 end
 
@@ -3676,15 +3007,7 @@ local function onAddonMessage(prefix, text, chan, sender)
     -- Where to answer the sender
     local function tgtFor() return direct(short) end
 
-    do
-        local pc, psig = text:match("^PCODE\t(%S+)\t(%x+)$")
-
-        if pc then S.AppTakeCode(short, pc, psig) return end
-
-        local ack = text:match("^PCOK\t(%S+)$")
-
-        if ack then S.AppCodeAcked(short, ack) return end
-    end
+    if text:find("^PCODE\t") or text:find("^PCOK\t") or text:find("^APPV\t") then return end   -- for Sterling's Companion app
 
     local nk, nid, nlist = text:match("^NEED\t(%u+)\t(%d+)\t([%d,]+)$")
 
@@ -3768,19 +3091,6 @@ local function onAddonMessage(prefix, text, chan, sender)
             if clvl and clvl >= 1 and clvl <= 100 then partner.lvl = clvl end
             if ccls ~= "" and #ccls <= 16 then partner.class = ccls end
             if crace ~= "" and #crace <= 24 then partner.race = crace end
-        end
-
-        return
-    end
-
-    local appv = text:match("^APPV\t(.*)$")
-
-    if appv then
-        -- what a partner told us about their Companion app; kept until they tell us otherwise
-        local partner = S.FindPartner(short)
-
-        if partner then
-            if appv == "" then partner.app = false elseif appVerOK(appv) then partner.app = appv end
         end
 
         return
@@ -3967,8 +3277,6 @@ local function onAddonMessage(prefix, text, chan, sender)
         if snap then
             S.sync.snapsIn = S.sync.snapsIn + 1; S.sync.lastSnapIn = time(); bump(short, "snapsIn", 1, "lastSnapIn")
 
-            do local partner = S.FindPartner(short); if partner then partner.seen = S.ServerTime() end end   -- last live sync, for the app
-
             if snap.seq and snap.seq > 0 then send("ACK\t" .. snap.seq, tgtFor()); dbg("sync", "confirming " .. short .. "'s full copy #" .. snap.seq) end
             if first then say("sync", 1, "Live sync with " .. S.PartnerLabel(short) .. " is on.") end
             if S.OnPartnerData then S.OnPartnerData(short) end
@@ -3999,8 +3307,6 @@ local function onAddonMessage(prefix, text, chan, sender)
         end
 
         send("ACK\t" .. a2, tgtFor()); dbg("sync", "applied and confirming " .. short .. "'s change #" .. tostring(a2))
-
-        do local partner = S.FindPartner(short); if partner then partner.seen = S.ServerTime() end end   -- last live sync, for the app
 
         if S.OnPartnerData then S.OnPartnerData(short) end
 
@@ -4275,10 +3581,6 @@ frame:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4)
     if ev == "ADDON_LOADED" then
         if a1 ~= ADDON then return end
 
-        -- 5.30: saved data renamed SterlingDB -> SterlingQuestDB. Carry the old table over once.
-        if SterlingQuestDB == nil and type(SterlingDB) == "table" then SterlingQuestDB = SterlingDB end
-
-        SterlingDB = nil
         SterlingQuestDB = SterlingQuestDB or {}
         SterlingQuestDB.manual = SterlingQuestDB.manual or {}
         SterlingQuestDB.opts = SterlingQuestDB.opts or {}
@@ -4290,27 +3592,12 @@ frame:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4)
         SterlingQuestAccountDB.told = SterlingQuestAccountDB.told or {}
 
         if SterlingQuestDB.sync == nil then SterlingQuestDB.sync = true end
-        if SterlingQuestDB.opts.syncopt == false then SterlingQuestDB.sync = true end   -- it had a switch in Options: nobody stays stuck on off
-
-        SterlingQuestDB.opts.syncopt = nil
-
         if SterlingQuestDB.path == nil then SterlingQuestDB.path = true end
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(S.PREFIX)
         elseif RegisterAddonMessagePrefix then RegisterAddonMessagePrefix(S.PREFIX) end
-        -- migrate the old single-partner fields
+
         SterlingQuestDB.partners = SterlingQuestDB.partners or {}
-
-        if SterlingQuestDB.partnerName and SterlingQuestDB.partnerName ~= "" then S.AddPartner(SterlingQuestDB.partnerName, true) end
-
         SterlingQuestDB.snaps = SterlingQuestDB.snaps or {}
-
-        if SterlingQuestDB.partnerSnap then
-            local snap = S.ParseSnapshot(SterlingQuestDB.partnerSnap)
-
-            if snap and snap.name then SterlingQuestDB.snaps[snap.name] = SterlingQuestDB.snaps[snap.name] or SterlingQuestDB.partnerSnap end
-        end
-
-        SterlingQuestDB.partnerName, SterlingQuestDB.partnerExplicit, SterlingQuestDB.partnerSnap = nil, nil, nil
 
         for n, profile in pairs(SterlingQuestDB.profiles or {}) do S.profiles[n] = profile end
         for name in pairs(SterlingQuestDB.snaps) do
@@ -4333,12 +3620,7 @@ frame:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4)
             if snap then snap.source = "saved"; snap.name = name; S.snaps[name] = snap end
         end
 
-        -- every partner gets their half of the offline sync key; nobody is dropped for not having one yet
-        for _, partner in ipairs(SterlingQuestDB.partners) do partner.k1 = partner.k1 or newKey() end
-
         S.SelectPartner(nil)
-
-        if S.ThemeInit then S.ThemeInit() end
 
         S.Safe("window", S.UI_Init)
 
@@ -4347,17 +3629,12 @@ frame:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4)
 
     if ev == "CHAT_MSG_ADDON" then if not S.IsSecret(a1, a2, a3, a4) then onAddonMessage(a1, a2, a3, a4) end return end
     if ev == "CHAT_MSG_SYSTEM" then if S.SyncSystemMessage and not S.IsSecret(a1) then pcall(S.SyncSystemMessage, a1) end return end
-    if ev == "PLAYER_LOGOUT" then if S.testMode then S.TestModeOff(true) end; S.Safe("saving your progress for the Companion app", S.AppOutbox) return end
+    if ev == "PLAYER_LOGOUT" then if S.testMode then S.TestModeOff(true) end return end
 
     if ev == "PLAYER_ENTERING_WORLD" then
-        if not S.appRead then S.appRead = true; C_Timer.After(2, function() S.Safe("reading new progress from the Companion app", S.AppInbox) end) end
-
         C_Timer.After(3, function()
             -- who is already here, noted now: alone at login there may be no roster event until a partner joins
             S.inGroupWith = S.inGroupWith or partnersInGroup()
-
-            -- following a recorded session is gone: whoever still was starts without a path, and without its check-offs
-            if SterlingQuestDB.following then SterlingQuestDB.following = nil; wipe(SterlingQuestDB.manual) end
 
             -- your name is certain by now (it can be missing while the addon first loads): drop yourself if listed
             for i = #S.Partners(), 1, -1 do
@@ -4524,13 +3801,13 @@ function S.TestModeOn()
     local now = time()
 
     real = { db = SterlingQuestDB, snaps = S.snaps, profiles = S.profiles, addonVers = S.addonVers, sync = S.sync,
-             PartnerStatus = S.PartnerStatus, MyName = S.MyName, app = S.app, IsFlaggedDone = S.IsFlaggedDone, ReadCompleted = S.ReadCompleted, ReadLog = S.ReadLog, pending = S.pending, QuestPartnerStatus = S.QuestPartnerStatus,
+             PartnerStatus = S.PartnerStatus, MyName = S.MyName, IsFlaggedDone = S.IsFlaggedDone, ReadCompleted = S.ReadCompleted, ReadLog = S.ReadLog, pending = S.pending, QuestPartnerStatus = S.QuestPartnerStatus,
              legs = S.legs, catchupLabel = S.catchupLabel, catchupWho = S.catchupWho, manual = deepCopy(SterlingQuestDB.manual or {}) }
     local db = deepCopy(SterlingQuestDB)
 
-    db.partners, db.snaps, db.profiles, db.nicknames, db.favs, db.favsChange = {}, {}, {}, {}, {}, nil
+    db.partners, db.snaps, db.profiles, db.nicknames, db.favs = {}, {}, {}, {}, {}
     db.path, db.manual, db.catchup = nil, {}, nil
-    db.appPairs, db.appCodes, db.offline, db.removedG, db.otherDone = {}, {}, {}, {}, {}
+    db.offline = {}
     db.profile = { name = FAKE_ME.name, race = FAKE_ME.race, color = FAKE_ME.color }
     db.myFullName = FAKE_ME.char
     SterlingQuestDB = db
@@ -4629,7 +3906,6 @@ function S.TestModeOn()
     end
 
     S.pending = {}
-    S.app = { got = {}, problems = {} }
 
     local byName = {}
 
@@ -4685,7 +3961,7 @@ function S.TestModeOff(quiet)
     if not S.testMode or not real then S.testMode = nil return end
 
     SterlingQuestDB = real.db
-    S.snaps, S.profiles, S.addonVers, S.sync, S.app = real.snaps, real.profiles, real.addonVers, real.sync, real.app
+    S.snaps, S.profiles, S.addonVers, S.sync = real.snaps, real.profiles, real.addonVers, real.sync
     S.PartnerStatus, S.MyName = real.PartnerStatus, real.MyName
     S.pending = real.pending or {}
     S.QuestPartnerStatus = real.QuestPartnerStatus

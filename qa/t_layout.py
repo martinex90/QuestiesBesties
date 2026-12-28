@@ -4,7 +4,6 @@ quiet = "-q" in sys.argv
 SV = '''
 SterlingQuestDB = { opts = { cb = %s } }
 SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }
-SterlingQuestSyncOut = { format = 1, characters = {} }
 ''' % ("true" if "cb" in sys.argv else "false")
 p = sim.Player("Kaelith Emberfall", [(2, "Fishy Business"), (188, "Tiger Mastery")], [6, 185, 186], level=38, sv=SV, questie=True, tomtom=True)
 L, S = p.L, p.S
@@ -30,7 +29,6 @@ S.addonVers = { ["Brannoc Ashvale"] = S.ADDON_VER, Tovak = "6.29", Branthepaladi
 S.sync.vers = { ["Brannoc Ashvale"] = 6, Tovak = 6, Branthepaladin = 6, Grukk = 5 }
 S.profiles["Brannoc Ashvale"] = { name = "Bran", race = "Troll", color = "gold" }
 SterlingQuestDB.partners[1].guid = "Player-6800-0A1B2C3D"; SterlingQuestDB.partners[3].guid = "Player-6800-0000BEEF"
-S.app = { written = time() - 60, got = { "Brannoc Ashvale" }, problems = { ["Player-6800-0000BEEF"] = "resync" }, appUpdate = true }
 end''')(S)
 sim.pump(12)
 findings = []

@@ -7,9 +7,8 @@ def check(name, cond, extra=""):
     print(("PASS " if cond else "FAIL ") + name + (("  " + str(extra)) if extra and not cond else ""))
     if not cond: ok = False
 ACC = 'SterlingQuestAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
-COMP = 'SterlingQuestSyncOut = { format = 1, characters = {} }; SterlingQuestSync_Inbox = { format = 1, written = 0, chars = {} }'
 FRIEND = 'C_FriendList = { GetNumFriends = function() return 1 end, GetFriendInfoByIndex = function() return { name = "%s", connected = true } end }'
-R = sim.Player("Garrow Thane", [(188, "a")], [185], account=ACC, pre=COMP + "; " + FRIEND % "Vessa Marr", questie=True)
+R = sim.Player("Garrow Thane", [(188, "a")], [185], account=ACC, pre=FRIEND % "Vessa Marr", questie=True)
 L = sim.Player("Vessa Marr", [(200, "b")], [185], account=ACC, pre=FRIEND % "Garrow Thane")
 R.S.AddPartner("Vessa Marr", True); L.S.AddPartner("Garrow Thane", True)
 R.L.eval('function(S) S.SetNickname("Vessa Marr", "Vess") end')(R.S)
@@ -19,7 +18,7 @@ orig = R.L.globals().SEND
 def wrap(prefix, text, chan, target=None):
     sent.append(str(text)); return orig(prefix, text, chan, target)
 R.L.globals().SEND = wrap
-before = R.L.eval('function(S) return S.Serialize and S.Serialize(SterlingQuestDB) or "" end')(R.S)
+before = R.L.eval('function(S) return "" end')(R.S)
 R.lua('REAL_DB = SterlingQuestDB')
 R.lua('''
 QUESTIE_N[13] = { name = "Nimboya", spawns = { [33] = { { 32.2, 17.4 } } } }
@@ -81,15 +80,13 @@ sim.pump(30)
 check("no addon messages sent", sent == [], sent[:3])
 L.lua('SEND("SterlingQuest", "PROF\\tOrc\\tred\\tHacked", "WHISPER", "Garrow Thane")'); sim.pump(2)
 check("incoming messages ignored", R.L.eval('function(S) return S.profiles["Vessa Marr"] == nil end')(R.S))
-# a /reload while on: the real data is put back before the game saves, and the outbox isn't fake
+# a /reload while on: the real data is put back before the game saves
 R.L.eval('function(S) local p = S.FindPartner("Brannoc Ashvale"); p.show = false end')(R.S)
 R.fire("PLAYER_LOGOUT")
 check("logout turns it off", R.L.eval('function(S) return S.testMode == nil end')(R.S))
 check("real saved table is back (same table)", R.ev('SterlingQuestDB == REAL_DB') is True)
 check("real partners intact", R.L.eval('function(S) return S.FindPartner("Vessa Marr") ~= nil and S.FindPartner("Brannoc Ashvale") == nil end')(R.S))
 check("real nickname intact", R.L.eval('function(S) return S.Nickname("Vessa Marr") end')(R.S) == "Vess")
-out = R.ev('SterlingQuestSyncOut.characters["%s"]' % R.ev('MYGUID'))
-check("outbox written with real data only", out is not None and "Brannoc" not in str(R.L.eval('function() local t = {} for g, p in pairs(SterlingQuestSyncOut.characters[MYGUID].partners) do t[#t+1] = tostring(p.name) end return table.concat(t, ",") end')()))
 # toggling off by command
 R.lua('SlashCmdList.STERLINGQUEST("testmode")'); R.lua('SlashCmdList.STERLINGQUEST("testmode")')
 check("real path back", R.L.eval('function(S) return S.steps[1] and S.steps[1].text end')(R.S) == "real step 1")

@@ -81,9 +81,10 @@ for t in ["path", "sync", "catchup"]:
     if Q.ev('SterlingQuestCoach:IsShown()'): again += 1
 check("and never again", again == 0)
 # ---------- account-wide: a second character on the same account sees none of it
-acc = Q.L.eval('function(S) return S.Serialize(SterlingQuestAccountDB) end')(Q.S)
-R = sim.Player("Altchar", [], [], pre='ACCRAW = %r' % acc)
-R.L.eval('function(S) local a = S.Deserialize(ACCRAW); for k, v in pairs(a) do SterlingQuestAccountDB[k] = v end end')(R.S)
+acc = Q.L.eval('''function() local function lua(v) if type(v) ~= "table" then return type(v) == "string" and ("%q"):format(v) or tostring(v) end
+    local t = {}; for k, x in pairs(v) do t[#t + 1] = "[" .. lua(k) .. "] = " .. lua(x) end return "{ " .. table.concat(t, ", ") .. " }" end
+    return lua(SterlingQuestAccountDB) end''')()
+R = sim.Player("Altchar", [], [], account="SterlingQuestAccountDB = " + acc)
 sim.pump(12)
 check("flags are account-wide (welcomed, hints carry to another character)", R.ev('SterlingQuestAccountDB.welcomed == true and SterlingQuestAccountDB.hints.path == true'))
 # ---------- combat: nothing pops up mid-fight
