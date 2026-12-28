@@ -4222,12 +4222,13 @@ local function fitSave()
 end
 
 -- Yes/no question built on the save window (no text box).
-function S.UI_Confirm(title, hint, okText, onOk)
+-- stay: OK leaves it open. For a reload: Forever refuses one from a button that's no longer on screen.
+function S.UI_Confirm(title, hint, okText, onOk, stay)
     save.title:SetText(title)
     save.meta:SetText(hint or "")
     save.eb:Hide()
     save.ok:SetText(okText or "OK"); save.no:SetText("Cancel"); save.no:Show()
-    save.ok:SetScript("OnClick", function() save:Hide(); onOk() end)
+    save.ok:SetScript("OnClick", function() if not stay then save:Hide() end onOk() end)
     save.no:SetScript("OnClick", function() save:Hide() end)
 
     local h = math.max(12, save.meta:GetStringHeight() or 12)

@@ -82,6 +82,7 @@ All Lua in `QuestiesBesties/` and `qa/` follows one style:
 - **Colour picker:** retail uses `ColorPickerFrame:SetupColorPickerAndShow(info)` (`swatchFunc`, `opacityFunc`, `cancelFunc`, `GetColorAlpha`). Older clients use `.func` / `.opacityFunc` / `.cancelFunc` plus `ShowUIPanel`, with opacity inverted.
 - **Addon messages:** `C_ChatInfo.SendAddonMessage`, about 255 bytes each, roughly 3 a second. Chunk long strings and queue them. Whisper only people known to be online, or you get "No player named X is currently playing" spam.
 - **Edit boxes double `|`.** Use `^` and `:` as separators in export strings.
+- **A click stops counting once its button is gone.** `ReloadUI()` needs a real click, and Forever refuses it when the handler hides the button or its window first (tried in the game with two buttons that differ only in that). Act first, close after. The chat line "Interface action failed because of an AddOn" shows only once until the next reload, so a second refusal is silent.
 - **SavedVariables are written on logout and `/reload`.** A brand-new .lua file needs a full game restart, not a reload.
 - **Renaming a SavedVariables table:** list both names in the toc (`SterlingQuestDB, SterlingDB`), copy the old table over once in ADDON_LOADED, then set the old one to nil. The file name follows the folder, so keep the folder name.
 - **Transport detection:** `UnitOnTaxi` for flights. For boats/zeppelins, watch for a continent change (`C_Map.GetWorldPosFromMapPos` returns the continent). Ignore all position jumps while `UnitIsDeadOrGhost`.

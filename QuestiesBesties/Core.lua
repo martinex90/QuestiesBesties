@@ -3558,7 +3558,10 @@ function S.SterlingToo()
         if off then pcall(off, "Sterling") end
 
         ReloadUI()
-    end)
+
+        -- still here a moment later: the game refused the reload
+        C_Timer.After(1, function() msg("Sterling Quest Sync goes off with the next reload. Type /reload to do it now.") end)
+    end, true)
 
     return true
 end

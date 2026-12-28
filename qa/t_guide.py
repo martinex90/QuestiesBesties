@@ -106,12 +106,14 @@ do('S.UI_Help("start"); S.ResetSettings(); S.UI_Help("sync"); S.TourStart()')
 check("after a reset, Help and the tour still work", P.ev('QuestiesBestiesHelp:IsShown()') and P.ev('QuestiesBestiesCoach:IsShown()'))
 do('S.TourEnd(false)')
 # Sterling Quest Sync still installed: asked at login, before the welcome page; one click turns it off and reloads
-BOTH = 'C_AddOns = C_AddOns or {}; C_AddOns.IsAddOnLoaded = function(n) return n == "Sterling" end; C_AddOns.DisableAddOn = function(n) TURNEDOFF = n end; ReloadUI = function() RELOADED = true end'
+BOTH = 'C_AddOns = C_AddOns or {}; C_AddOns.IsAddOnLoaded = function(n) return n == "Sterling" end; C_AddOns.DisableAddOn = function(n) TURNEDOFF = n end; ReloadUI = function() if QuestiesBestiesSaveFrame.ok:IsVisible() then RELOADED = true else REFUSED = true end end'
 D = sim.Player("Switcher", [], [], pre=BOTH)
 sim.pump(12)
 check("both installed: asks to turn Sterling Quest Sync off, no welcome page yet", D.ev('QuestiesBestiesSaveFrame:IsShown()') and D.ev('QuestiesBestiesSaveFrame.title:GetText()') == "Sterling Quest Sync is on too" and not D.ev('QuestiesBestiesWelcome ~= nil and QuestiesBestiesWelcome:IsShown()') and D.ev('QuestiesBestiesAccountDB.welcomed') is None)
 D.lua('QuestiesBestiesSaveFrame.ok:Click()')
-check("Turn off: that one add-on off, then a reload", D.ev('TURNEDOFF') == "Sterling" and D.ev('RELOADED') is True)
+check("Turn off: that one add-on off, then a reload while the button is still there", D.ev('TURNEDOFF') == "Sterling" and D.ev('RELOADED') is True and D.ev('REFUSED') is not True)
+sim.pump(2)
+check("a reload the game refuses: chat says to type /reload", any("Type /reload" in c for c in D.L.globals().CHAT.values()))
 # the map window's X, in a fight
 C.L.eval('function(S) INCOMBAT = false; S.ViewerShowPlaces("Test", {}, 1500) end')(C.S)
 check("the map window opens", C.ev('QuestiesBestiesMapViewer:IsShown()'))
