@@ -18,7 +18,7 @@ S.UI_Toggle(true); S.UI_Options()
 for _, f in ipairs(FRAMES) do if rawget(f, "ShowTab") and rawget(f, "sections") and f:IsVisible() then f.ShowTab("general") end end
 SL = QuestiesBestiesScaleSlider; MAIN = QuestiesBestiesFrame; OPT = QuestiesBestiesOptions
 -- the 100% button: the Button next to the slider
-for _, c in ipairs({ SL:GetParent():GetChildren() }) do
+for _, c in ipairs(SL:GetParent()._children) do
   local p, rel = c:GetPoint()
   if rel == SL and c.GetText and c:GetText() == "100%" then NORMAL = c end
 end
@@ -26,7 +26,7 @@ end
 def scale(): return float(do('return MAIN:GetScale()'))
 def optscale(): return float(do('return OPT:GetScale()'))
 def saved(): return float(do('return QuestiesBestiesDB.opts.scale or 1'))
-def label(): return str(do('for _, r in ipairs({ SL:GetParent():GetChildren() }) do if r.GetText and (r:GetText() or ""):find("^Window size") then return r:GetText() end end return ""'))
+def label(): return str(do('for _, r in ipairs(SL:GetParent()._children) do if r.GetText and (r:GetText() or ""):find("^Window size") then return r:GetText() end end return ""'))
 def tick(): do('ADVANCE(0.05)')
 def corner(): return [round(float(v), 3) for v in do('local e = MAIN:GetEffectiveScale(); return { MAIN:GetLeft() * e, MAIN:GetTop() * e }').values()]
 

@@ -175,7 +175,7 @@ do('local h = HEADS["Riverglades"]; h:GetScript("OnClick")(h, "RightButton")'); 
 def boxes(w, h):
     do('QuestiesBestiesDB.opts.size = { %d, %d }; S.UI_Update()' % (w, h)); sim.pump(1)
     r = do('''local page, view, list = S.UI_Page("map"), nil, nil
-for _, c in ipairs(page._children) do if c._scripts and c._scripts.OnMouseWheel then view = c elseif rawget(c, "empty") then list = c end end
+for _, c in ipairs(page._children) do if c._scripts and c._scripts.OnMouseWheel then view = c elseif c == QuestiesBestiesViewerScroll._parent then list = c end end
 local out = {}; for i, o in ipairs({ page, view, list }) do local r = GEOM.rect(o); out[i] = { r[1], r[2], r[3], r[4] } end return out''')
     return [tuple(x.values()) for x in r.values()]
 for w, h in ((920, 560), (380, 560), (620, 760), (1200, 760)):

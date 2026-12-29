@@ -6,7 +6,7 @@ Quest with your friends on WoW Forever, and always know who has done what.
 
 - **Sync quest logs** with up to 10 friends, by itself whenever you're both online. Tooltips, quest givers and your quest log show who has a quest, who is ready to turn it in and who has done it.
 - **Catch up**: pick a friend and a zone, or all zones at once, and get the quests they did that you haven't.
-- **Follow the path** step by step, with an arrow on the next stop and every stop on a map.
+- **Follow the path** step by step, with an arrow on the next stop and every stop on a map, also as a tab in the game's own map.
 
 ## Install
 

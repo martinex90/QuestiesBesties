@@ -1,5 +1,5 @@
--- QuestiesBesties: its own maps. Zone artwork from the client's map tiles (plus the player's explored patches), on the Map tab
--- with numbered pins and a list of the places, and as small maps for other windows.
+-- QuestiesBesties: its maps. Zone artwork from the client's map tiles (plus the player's explored patches), on the Map tab
+-- with numbered pins and a list of the places, and as small maps for other windows. The same pins and list on the game's own map.
 local _, S = ...
 local msg = S.msg
 
@@ -10,19 +10,23 @@ local PANEL_W, PANEL_H = 250, 120         -- the least room the list keeps: besi
 local BESIDE_W = 620                      -- from this width on the list is beside the map, else under it
 local ROW_H, ROW_1, HEAD_H = 36, 22, 24   -- a row with two lines, with one, a zone's heading
 
-local page, canvas, art, view, panel, content
+local page, art, view, panel
 local zoom, ox, dy = 1, 0, 0          -- map zoom and pan (content offset inside the viewport, dy <= 0)
 local baseW, baseH = 1, 1              -- the map's size at zoom 1
 local drawnW, drawnH                  -- the page's size it was drawn for
-local tiles, fogs, lines, dots, pins = {}, {}, {}, {}, {}
-local lineN, dotN, pinN = 0, 0, 0
-local shown, zones                    -- what the map shows, and its places by zone for the list
-local viewMap                         -- the zone on the map
+local tiles, fogs = {}, {}
 local artCache = {}
-local rowFrames, headFrames = {}, {}
-local collapsed = {}                  -- the zones you folded (true) or unfolded (false) in the list, by map
 local MANY = 60                       -- with more places than this only the zone on the map is unfolded
-local lit                             -- the quest whose pins are ringed
+
+-- Places on a map with a list of them, on the Map tab (tab) and on the game's own map (world). Each is a side:
+-- canvas = what the pins hang on; content = what the list's rows hang on; empty = its text for a list without places;
+-- shown = { name =, places =, marks =, paths =, tag =, note = }, marks being every spot of every place: { place =, map =, x =, y = };
+-- zones = its places by zone; map = the zone on the map; folds = the zones you folded (true) or unfolded (false), by map;
+-- lit = the quest whose pins are ringed; chips = the partners' chips in its rows; bare = no heading over one zone; redraw() draws it again; go(map) turns the map to
+-- a zone; click(place, x, y, button) is a click on a row; pins, lines, dots, rows and heads are its frames, pinN, lineN and dotN of them in use.
+local function newSide() return { pins = {}, lines = {}, dots = {}, rows = {}, heads = {}, pinN = 0, lineN = 0, dotN = 0, folds = {} } end
+
+local tab = newSide()
 
 local KIND_TEXT = { pickup = "PICK UP", turnin = "TURN IN", ["do"] = "DO" }
 
@@ -155,7 +159,7 @@ local function fitMap(info)
 
     if beside then panel:SetPoint("TOPLEFT", view, "TOPRIGHT", 6, 0) else panel:SetPoint("TOPLEFT", view, "BOTTOMLEFT", 0, -FOOT_ROW) end
 
-    content:SetWidth((beside and drawnW - w - 6 or drawnW) - 30)
+    tab.content:SetWidth((beside and drawnW - w - 6 or drawnW) - 30)
     art.fallbackText:SetWidth(w - 10)
 end
 
@@ -170,8 +174,8 @@ local function drawArt(map)
     -- clamp the pan so the map always fills the viewport, then place the canvas
     ox = math.max(baseW - W, math.min(0, ox)); dy = math.max(baseH - H, math.min(0, dy))
 
-    canvas:SetSize(W, H)
-    canvas:ClearAllPoints(); canvas:SetPoint("TOPLEFT", view, "TOPLEFT", ox, -dy)
+    art:SetSize(W, H)
+    art:ClearAllPoints(); art:SetPoint("TOPLEFT", view, "TOPLEFT", ox, -dy)
     art.fallback:SetShown(not info)
     paintArt(art, tiles, fogs, map, W, H)
 
@@ -362,32 +366,26 @@ function S.ZoneMap(parent, w, h)
 end
 
 ---------------------------------------------------------------------------
--- The Map tab: a zone with places on it, and a list of them beside it (under it in a narrow window). shown = { name =, places =,
--- marks =, paths =, tag =, note = }, marks being every spot of every place: { place =, map =, x =, y = }.
+-- A side's list and pins
 ---------------------------------------------------------------------------
-
--- The maps with something on them, in the order of the list
-local function shownMaps()
-    local seen, list = {}, {}
-
-    for _, mark in ipairs(shown and shown.marks or {}) do if not seen[mark.map] then seen[mark.map] = true; list[#list + 1] = mark.map end end
-
-    return list
-end
-
--- The list: a heading per zone, a row per place
-local function buildZones()
+-- Puts places on a side (see S.ViewerShowPlaces)
+local function setPlaces(side, title, places, tag, note)
+    local shown = { name = title, places = places, marks = {}, paths = {}, tag = tag, note = note }
     local byMap = {}
 
-    zones = {}
+    side.shown, side.zones = shown, {}
 
-    for _, p in ipairs(shown.places) do
+    for _, p in ipairs(places) do
+        for _, sp in ipairs(p.map and p.spawns or {}) do shown.marks[#shown.marks + 1] = { place = p, map = p.map, x = sp.x, y = sp.y } end
+        for _, points in ipairs(p.paths or {}) do shown.paths[#shown.paths + 1] = { map = p.map, points = points } end
+
+        -- for the list: a heading per zone, a row per place
         local key = p.map or 0
         local zone = byMap[key]
 
         if not zone then
-            zone = { map = p.map, name = p.map and S.MapName(p.map) or "No place on a map", rows = {} }
-            byMap[key] = zone; zones[#zones + 1] = zone
+            zone = { map = p.map, name = p.map and S.MapName(p.map) or p.under or "No place on a map", rows = {} }
+            byMap[key] = zone; side.zones[#side.zones + 1] = zone
         end
 
         local spawns = p.spawns or {}
@@ -402,27 +400,36 @@ local function buildZones()
     end
 end
 
--- Rings a quest's pins on the map; nil: none
-local function light(qid)
-    lit = qid
+-- The maps with something on them, in the order of the list
+local function shownMaps(side)
+    local seen, list = {}, {}
 
-    for i = 1, pinN do
-        local pin = pins[i]
+    for _, mark in ipairs(side.shown and side.shown.marks or {}) do if not seen[mark.map] then seen[mark.map] = true; list[#list + 1] = mark.map end end
+
+    return list
+end
+
+-- Rings a quest's pins on the map; nil: none
+local function light(side, qid)
+    side.lit = qid
+
+    for i = 1, side.pinN do
+        local pin = side.pins[i]
         local on = false
 
         for _, mark in ipairs(qid and pin.list or {}) do if mark.place.qid == qid then on = true end end
 
-        pin.glow:SetShown(on); pin:SetFrameLevel(canvas:GetFrameLevel() + (on and 7 or 5))
+        pin.glow:SetShown(on); pin:SetFrameLevel(side.canvas:GetFrameLevel() + (on and 7 or 5))
     end
 end
 
 -- A row in the list, made when first needed
-local function rowFrame(i)
-    local row = rowFrames[i]
+local function rowFrame(side, i)
+    local row = side.rows[i]
 
     if row then return row end
 
-    row = CreateFrame("Button", nil, content)
+    row = CreateFrame("Button", nil, side.content)
 
     row:SetHeight(ROW_H)
 
@@ -430,34 +437,26 @@ local function rowFrame(i)
     row.hl = row:CreateTexture(nil, "BORDER"); row.hl:SetAllPoints(); row.hl:SetColorTexture(S.AR, S.AG, S.AB, .18); row.hl:Hide()
     row.badge = row:CreateFontString(nil, "OVERLAY", "GameFontNormal"); row.badge:SetPoint("TOPLEFT", 6, -4); row.badge:SetWidth(26); row.badge:SetJustifyH("RIGHT"); row.badge:SetTextColor(.6, .65, .75)
     row.mark = row:CreateFontString(nil, "OVERLAY", "GameFontNormal"); row.mark:SetPoint("TOPLEFT", 35, -4); row.mark:SetWidth(12); row.mark:SetJustifyH("CENTER")
-    row.label = row:CreateFontString(nil, "OVERLAY", S.FONT); row.label:SetPoint("TOPLEFT", 50, -4); row.label:SetPoint("RIGHT", -4, 0); row.label:SetJustifyH("LEFT"); row.label:SetWordWrap(false)
-    row.sub = row:CreateFontString(nil, "OVERLAY", S.FONT); row.sub:SetPoint("BOTTOMLEFT", 50, 4); row.sub:SetPoint("RIGHT", -4, 0); row.sub:SetJustifyH("LEFT"); row.sub:SetWordWrap(false); row.sub:SetTextColor(.56, .6, .7)
+    row.label = row:CreateFontString(nil, "OVERLAY", S.FONT); row.label:SetPoint("RIGHT", -4, 0); row.label:SetJustifyH("LEFT"); row.label:SetWordWrap(false)
+    row.sub = row:CreateFontString(nil, "OVERLAY", S.FONT); row.sub:SetPoint("TOPLEFT", 50, -18); row.sub:SetPoint("RIGHT", -4, 0); row.sub:SetJustifyH("LEFT"); row.sub:SetWordWrap(false); row.sub:SetTextColor(.56, .6, .7)
 
-    row:SetScript("OnEnter", function(self) self.hl:Show(); if self.row then light(self.row.place.qid) end end)
-    row:SetScript("OnLeave", function(self) self.hl:Hide(); if lit then light(nil) end end)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnEnter", function(self) self.hl:Show(); if self.row then light(side, self.row.place.qid) end end)
+    row:SetScript("OnLeave", function(self) self.hl:Hide(); if side.lit then light(side, nil) end end)
+    row:SetScript("OnClick", function(self, btn) if self.row then side.click(self.row.place, self.row.x, self.row.y, btn) end end)
 
-    -- its zone, with the place in the middle when zoomed in
-    row:SetScript("OnClick", function(self)
-        if not (self.row and self.row.x) then return end
-
-        viewMap = self.row.place.map
-        ox, dy = baseW / 2 - self.row.x / 100 * baseW * zoom, baseH / 2 - self.row.y / 100 * baseH * zoom
-
-        S.ViewerRedraw()
-    end)
-
-    rowFrames[i] = row
+    side.rows[i] = row
 
     return row
 end
 
 -- A zone heading in the list, made when first needed
-local function headFrame(i)
-    local h = headFrames[i]
+local function headFrame(side, i)
+    local h = side.heads[i]
 
     if h then return h end
 
-    h = CreateFrame("Button", nil, content)
+    h = CreateFrame("Button", nil, side.content)
 
     h:SetHeight(HEAD_H)
 
@@ -467,88 +466,99 @@ local function headFrame(i)
 
     h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     h:SetScript("OnClick", function(self, btn)
-        if btn == "RightButton" then collapsed[self.zone.map or 0] = not self.folded else viewMap = self.zone.map or viewMap end
+        if btn == "RightButton" then side.folds[self.zone.map or 0] = not self.folded elseif self.zone.map then side.go(self.zone.map) end
 
-        S.ViewerRedraw()
+        side.redraw()
     end)
 
     h:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine(self.zone.name); GameTooltip:AddLine("Click: jump here.  Right-click: fold / unfold.", .5, .55, .65); GameTooltip:Show() end)
     h:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    headFrames[i] = h
+    side.heads[i] = h
 
     return h
 end
 
 -- Is a zone folded in the list?
-local function folded(zone)
-    local yours = collapsed[zone.map or 0]
+local function folded(side, zone)
+    local yours = side.folds[zone.map or 0]
 
     if yours ~= nil then return yours end
 
-    return #shown.places > MANY and zone.map ~= viewMap
+    return #side.shown.places > MANY and zone.map ~= nil and zone.map ~= side.map
 end
 
--- Draws the list; the zone on the map has a gold heading
-local function drawList()
-    for _, r in ipairs(rowFrames) do r:Hide() end
-    for _, h in ipairs(headFrames) do h:Hide() end
+-- Draws the list; the zone on the map has a gold heading. On the game's map it has none when it's the only one: the title names it.
+local function drawList(side)
+    local content = side.content
+
+    for _, r in ipairs(side.rows) do r:Hide() end
+    for _, h in ipairs(side.heads) do h:Hide() end
 
     local y, n = 0, 0
+    local columns = side.chips and S.UI_ChipColumns(content, content:GetWidth() - 12) or nil
 
-    for i, zone in ipairs(zones) do
-        local h = headFrame(i)
+    local bare = side.bare and #side.zones == 1 and (side.zones[1].map or side.map) == side.map
 
-        h.zone, h.folded = zone, folded(zone)
+    for i, zone in ipairs(side.zones) do
+        local h = headFrame(side, i)
+
+        h.zone, h.folded = zone, not bare and folded(side, zone)
 
         h.chev:SetText(h.folded and "+" or "-")
         h.name:SetText(zone.name)
 
-        if zone.map == viewMap then h.name:SetTextColor(1, .85, .3) else h.name:SetTextColor(.9, .92, 1) end
+        if zone.map == side.map then h.name:SetTextColor(1, .85, .3) else h.name:SetTextColor(.9, .92, 1) end
 
         h:ClearAllPoints(); h:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y); h:SetPoint("RIGHT", content, "RIGHT", 0, 0)
-        h:Show()
+        h:SetShown(not bare)
 
-        y = y + HEAD_H + 1
+        y = y + (bare and 0 or HEAD_H + 1)
 
         for _, row in ipairs(h.folded and {} or zone.rows) do
             n = n + 1
 
-            local r = rowFrame(n)
-            local color = MINI_COLOR[row.place.kind] or MINI_COLOR.both
+            local r = rowFrame(side, n)
+            local place = row.place
+            local color = MINI_COLOR[place.kind] or MINI_COLOR.both
+            local high = row.sub ~= "" and ROW_H or ROW_1
 
             r.row = row
 
-            r.mark:SetText(MINI_MARK[row.place.kind] or ""); r.mark:SetTextColor(color[1], color[2], color[3])
-            r.label:SetText(row.place.quest or "")
-            r.sub:SetText(row.sub); r:SetHeight(row.sub ~= "" and ROW_H or ROW_1)
-            r.badge:SetText(row.place.n and tostring(row.place.n) or "")
+            r.mark:SetText(MINI_MARK[place.kind] or ""); r.mark:SetTextColor(color[1], color[2], color[3])
+            r.label:SetText(place.quest or ""); r.label:SetPoint("TOPLEFT", place.kind and 50 or 8, -4)
+            r.sub:SetText(row.sub)
+            r.badge:SetText(place.n and tostring(place.n) or "")
 
-            if row.place.later then r.label:SetTextColor(.7, .72, .78) else r.label:SetTextColor(S.TR, S.TG, S.TB) end
+            for _, chip in ipairs(r.chips or {}) do chip:Hide() end
+
+            if columns then high = high + S.UI_RowChips(r, columns, place.item, 6, high) end
+
+            r:SetHeight(high)
+
+            if place.later then r.label:SetTextColor(.7, .72, .78) else r.label:SetTextColor(S.TR, S.TG, S.TB) end
 
             r:ClearAllPoints(); r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y); r:SetPoint("RIGHT", content, "RIGHT", 0, 0)
             r:Show()
 
-            y = y + r:GetHeight() + 1
+            y = y + high + 1
         end
     end
 
     content:SetHeight(math.max(y, 10))
-    panel.empty:SetText(#zones == 0 and shown.note or "")
+    side.empty:SetText(#side.zones == 0 and side.shown.note or "")
 end
 
----------------------------------------------------------------------------
--- Map drawing
----------------------------------------------------------------------------
-
 -- A stretch of a walking route in canvas pixels (top-left origin): the game's line object when the client has it, dots otherwise
-local function segment(x1, y1, x2, y2)
+local function segment(side, x1, y1, x2, y2)
+    local canvas = side.canvas
+
     if canvas.CreateLine then
-        lineN = lineN + 1
+        side.lineN = side.lineN + 1
 
-        local l = lines[lineN]
+        local l = side.lines[side.lineN]
 
-        if not l then l = canvas:CreateLine(nil, "ARTWORK"); lines[lineN] = l end
+        if not l then l = canvas:CreateLine(nil, "ARTWORK"); side.lines[side.lineN] = l end
 
         l:SetColorTexture(.95, .77, .42, .85); l:SetThickness(2)
         l:SetStartPoint("TOPLEFT", canvas, x1, -y1); l:SetEndPoint("TOPLEFT", canvas, x2, -y2)
@@ -561,11 +571,11 @@ local function segment(x1, y1, x2, y2)
     local n = math.max(1, math.floor(math.sqrt(dx * dx + dy * dy) / 3))
 
     for i = 0, n do
-        dotN = dotN + 1
+        side.dotN = side.dotN + 1
 
-        local d = dots[dotN]
+        local d = side.dots[side.dotN]
 
-        if not d then d = canvas:CreateTexture(nil, "ARTWORK"); d:SetColorTexture(.95, .77, .42, .85); d:SetSize(2, 2); dots[dotN] = d end
+        if not d then d = canvas:CreateTexture(nil, "ARTWORK"); d:SetColorTexture(.95, .77, .42, .85); d:SetSize(2, 2); side.dots[side.dotN] = d end
 
         d:ClearAllPoints(); d:SetPoint("CENTER", canvas, "TOPLEFT", x1 + dx * i / n, -(y1 + dy * i / n))
         d:Show()
@@ -588,21 +598,30 @@ local function pinTip(marks)
         if p.note and p.note ~= "" then GameTooltip:AddLine(p.note, .56, .6, .7) end
     end
 
-    GameTooltip:AddLine("Click: set arrow.", .5, .55, .65)
+    GameTooltip:AddLine("Click: set arrow.  Right-click: quest details.", .5, .55, .65)
     GameTooltip:Show()
 end
 
--- The next free pin
-local function getPin()
-    pinN = pinN + 1
+-- A click on a place: the arrow goes there, or with the right button the quest's details open
+local function clickPlace(p, x, y, btn)
+    if btn == "RightButton" then S.UI_QuestDetails(p.qid, p.item) return end
+    if not (p.map and x) then return end
 
-    local pin = pins[pinN]
+    S.SetWaypoint({ kind = p.kind, qid = p.qid, quest = p.quest, npc = p.npc, map = p.map, x = x, y = y })
+    msg("Arrow set: " .. (p.quest or "") .. ((p.npc and p.npc ~= "") and (", " .. p.npc) or "") .. ".")
+end
+
+-- The next free pin
+local function getPin(side)
+    side.pinN = side.pinN + 1
+
+    local pin = side.pins[side.pinN]
 
     if pin then return pin end
 
-    pin = CreateFrame("Frame", nil, canvas)
+    pin = CreateFrame("Frame", nil, side.canvas)
 
-    pin:SetSize(14, 14); pin:SetFrameLevel(canvas:GetFrameLevel() + 5)
+    pin:SetSize(14, 14); pin:SetFrameLevel(side.canvas:GetFrameLevel() + 5)
 
     pin.glow = pin:CreateTexture(nil, "BACKGROUND", nil, -1); pin.glow:SetPoint("TOPLEFT", -4, 4); pin.glow:SetPoint("BOTTOMRIGHT", 4, -4); pin.glow:SetColorTexture(1, 1, 1, .9); pin.glow:Hide()
     pin.ring = pin:CreateTexture(nil, "BACKGROUND"); pin.ring:SetPoint("TOPLEFT", -1, 1); pin.ring:SetPoint("BOTTOMRIGHT", 1, -1); pin.ring:SetColorTexture(0, 0, 0, .7)
@@ -612,27 +631,35 @@ local function getPin()
     pin:EnableMouse(true)
     pin:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); pinTip(self.list) end)
     pin:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    pin:SetScript("OnMouseUp", function(self, btn) local mark = self.list[1]; clickPlace(mark.place, mark.x, mark.y, btn) end)
 
-    -- the arrow goes there
-    pin:SetScript("OnMouseUp", function(self)
-        local mark = self.list[1]
-        local p = mark.place
-
-        S.SetWaypoint({ kind = p.kind, qid = p.qid, quest = p.quest, npc = p.npc, map = mark.map, x = mark.x, y = mark.y })
-        msg("Arrow set: " .. (p.quest or "") .. ((p.npc and p.npc ~= "") and (", " .. p.npc) or "") .. ".")
-    end)
-
-    pins[pinN] = pin
+    side.pins[side.pinN] = pin
 
     return pin
 end
 
--- The pins on a map. Places closer together than a pin is wide share one; zooming in splits them up.
+-- Draws a side's pins and routes on its map, W x H. Places closer together than a pin is wide share one; zooming in splits them up.
 -- It carries their numbers, or ! and ? when they have none, and is faded when nothing there can be done yet.
-local function drawPins(map, W, H)
+local function drawPins(side, W, H)
+    local map, canvas = side.map, side.canvas
     local spots = {}
 
-    for _, mark in ipairs(shown.marks) do
+    side.lineN, side.dotN, side.pinN = 0, 0, 0
+
+    for _, line in ipairs(side.lines) do line:Hide() end
+    for _, dot in ipairs(side.dots) do dot:Hide() end
+    for _, pin in ipairs(side.pins) do pin:Hide() end
+
+    -- from step to step, or where an NPC that walks about goes
+    for _, path in ipairs(side.shown.paths) do
+        for i = 2, path.map == map and #path.points or 0 do
+            local a, b = path.points[i - 1], path.points[i]
+
+            segment(side, a.x / 100 * W, a.y / 100 * H, b.x / 100 * W, b.y / 100 * H)
+        end
+    end
+
+    for _, mark in ipairs(side.shown.marks) do
         if mark.map == map then
             local x, y = mark.x / 100 * W, mark.y / 100 * H
             local spot
@@ -646,7 +673,7 @@ local function drawPins(map, W, H)
     end
 
     for _, spot in ipairs(spots) do
-        local pin = getPin()
+        local pin = getPin(side)
         local kind, later, numbers, seen = nil, true, {}, {}
 
         for _, mark in ipairs(spot.list) do
@@ -675,43 +702,43 @@ local function drawPins(map, W, H)
         pin:Show()
     end
 
-    light(lit)
+    light(side, side.lit)
 end
 
--- Draws the Map tab: art, routes, pins, list
+-- A list that scrolls on a parent, for a side. Its place is up to the caller.
+local function buildList(side, parent, name)
+    side.empty = parent:CreateFontString(nil, "OVERLAY", S.FONT); side.empty:SetPoint("TOPLEFT", 10, -12); side.empty:SetPoint("RIGHT", -10, 0); side.empty:SetTextColor(.6, .65, .75)
+
+    local scroll = CreateFrame("ScrollFrame", name, parent, "UIPanelScrollFrameTemplate")
+
+    scroll:SetPoint("TOPLEFT", 4, -4); scroll:SetPoint("BOTTOMRIGHT", -26, 4)
+
+    side.content = CreateFrame("Frame", nil, scroll)
+
+    scroll:SetScrollChild(side.content)
+end
+
+---------------------------------------------------------------------------
+-- The Map tab: a zone with places on it, and the list beside it (under it in a narrow window)
+---------------------------------------------------------------------------
+-- Draws it: art, pins, list
 local function redraw()
-    if not (page and page:IsVisible() and shown) then return end
+    if not (page and page:IsVisible() and tab.shown) then return end
 
-    lineN, dotN, pinN = 0, 0, 0
-
-    for _, line in ipairs(lines) do line:Hide() end
-    for _, dot in ipairs(dots) do dot:Hide() end
-    for _, pin in ipairs(pins) do pin:Hide() end
-
-    local map = viewMap
+    local map = tab.map
     local W, H = drawArt(map)
-
-    local maps = shownMaps()
+    local maps = shownMaps(tab)
     local idx = 0
 
     for i, m in ipairs(maps) do if m == map then idx = i end end
 
-    page.title:SetText(shown.name)
+    page.title:SetText(tab.shown.name)
     page.sub:SetText((map and S.MapName(map) or "") .. (#maps > 1 and ("   " .. idx .. "/" .. #maps .. " zones") or "")
         .. (zoom > 1 and ("   %.1fx zoom  (wheel to zoom, drag to pan, double-click to reset)"):format(zoom) or ""))
     page.prev:SetEnabled(#maps > 1); page.next:SetEnabled(#maps > 1); page.world:SetEnabled(map ~= nil)
 
-    -- where an NPC that walks about goes
-    for _, path in ipairs(shown.paths) do
-        for i = 2, path.map == map and #path.points or 0 do
-            local a, b = path.points[i - 1], path.points[i]
-
-            segment(a.x / 100 * W, a.y / 100 * H, b.x / 100 * W, b.y / 100 * H)
-        end
-    end
-
-    drawPins(map, W, H)
-    drawList()
+    drawPins(tab, W, H)
+    drawList(tab)
 end
 
 local queued = false
@@ -728,15 +755,28 @@ end
 -- Redraws it when the page has another size than it was drawn for
 function S.ViewerFit() if page and (page:GetWidth() ~= drawnW or page:GetHeight() ~= drawnH) then S.ViewerRedraw() end end
 
----------------------------------------------------------------------------
--- The tab's page
----------------------------------------------------------------------------
+tab.redraw = S.ViewerRedraw
+
+function tab.go(map) tab.map = map end
+
+-- A click on a row goes to its zone, with the place in the middle when zoomed in
+function tab.click(place, x, y, btn)
+    if btn == "RightButton" then clickPlace(place, x, y, btn) return end
+    if not x then return end
+
+    tab.map = place.map
+    ox, dy = baseW / 2 - x / 100 * baseW * zoom, baseH / 2 - y / 100 * baseH * zoom
+
+    S.ViewerRedraw()
+end
 
 -- Builds the Map tab in its page (again after a reset, which makes new windows)
 function S.ViewerBuild(frame)
-    page, shown, drawnW = frame, nil, nil
-    tiles, fogs, lines, dots, pins, rowFrames, headFrames, collapsed = {}, {}, {}, {}, {}, {}, {}, {}
-    lineN, dotN, pinN, lit = 0, 0, 0, nil
+    page, drawnW, tiles, fogs = frame, nil, {}, {}
+
+    for key, fresh in pairs(newSide()) do tab[key] = fresh end
+
+    tab.shown, tab.lit = nil, nil
 
     -- on one line: what it shows, and the buttons
     page.next = S.UI_Button(page, ">", 24); page.next:SetPoint("TOPRIGHT", 0, 0)
@@ -749,17 +789,17 @@ function S.ViewerBuild(frame)
 
     -- Moves to the previous or next map with something on it
     local function step(d)
-        local maps = shownMaps(); if #maps < 2 then return end
-        local idx = 1; for i, map in ipairs(maps) do if map == viewMap then idx = i end end
+        local maps = shownMaps(tab); if #maps < 2 then return end
+        local idx = 1; for i, map in ipairs(maps) do if map == tab.map then idx = i end end
 
         idx = ((idx - 1 + d) % #maps) + 1
-        viewMap = maps[idx]; S.ViewerRedraw()
+        tab.map = maps[idx]; S.ViewerRedraw()
     end
 
     page.prev:SetScript("OnClick", function() step(-1) end)
     page.next:SetScript("OnClick", function() step(1) end)
 
-    page.world:SetScript("OnClick", function() S.ShowZoneOnMap(viewMap) end)
+    page.world:SetScript("OnClick", function() S.ShowZoneOnMap(tab.map) end)
 
     -- map art + canvas
     view = CreateFrame("Frame", nil, page); view:SetPoint("TOPLEFT", 0, -HEAD_ROW); view:SetSize(1, 1)
@@ -820,14 +860,14 @@ function S.ViewerBuild(frame)
         if nox ~= ox or ndy ~= dy then
             ox, dy = nox, ndy
 
-            canvas:ClearAllPoints(); canvas:SetPoint("TOPLEFT", view, "TOPLEFT", ox, -dy)
+            art:ClearAllPoints(); art:SetPoint("TOPLEFT", view, "TOPLEFT", ox, -dy)
         end
     end)
 
     art = CreateFrame("Frame", nil, view); art:SetPoint("TOPLEFT", 0, 0)
     art.fallback = art:CreateTexture(nil, "BACKGROUND", nil, 2); art.fallback:SetAllPoints(); art.fallback:SetColorTexture(.14, .16, .22, 1)
     art.fallbackText = art:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); art.fallbackText:SetPoint("TOP", 0, -8)
-    canvas = art
+    tab.canvas = art
 
     art:SetSize(1, 1)
 
@@ -841,38 +881,232 @@ function S.ViewerBuild(frame)
 
     S.SkinBox(panel); panel:SetBackdropColor(.08, .09, .13, 1); panel:SetBackdropBorderColor(.25, .28, .4, 1)
 
-    panel.empty = panel:CreateFontString(nil, "OVERLAY", S.FONT); panel.empty:SetPoint("TOPLEFT", 10, -12); panel.empty:SetPoint("RIGHT", -10, 0); panel.empty:SetTextColor(.6, .65, .75)
-
-    local scroll = CreateFrame("ScrollFrame", "QuestiesBestiesViewerScroll", panel, "UIPanelScrollFrameTemplate")
-
-    scroll:SetPoint("TOPLEFT", 4, -4); scroll:SetPoint("BOTTOMRIGHT", -26, 4)
-
-    content = CreateFrame("Frame", nil, scroll)
-
-    content:SetSize(PANEL_W - 32, 10)
-    scroll:SetScrollChild(content)
+    buildList(tab, panel, "QuestiesBestiesViewerScroll")
+    tab.content:SetSize(PANEL_W - 32, 10)
 
     page:SetScript("OnShow", function() S.Safe("the Map tab", redraw) end)
 end
 
 -- The mark of the places the map shows now, nil when it has none
-function S.ViewerTag() return shown and shown.tag or nil end
+function S.ViewerTag() return tab.shown and tab.shown.tag or nil end
 
 -- Puts places on the Map tab. places = { { kind = "pickup", "do" or "turnin", qid =, quest =, npc =, map =,
 -- spawns = { { x =, y = } }, paths =, n = number on the pin, later = can't be done yet (faded), note = why } }, in the order
 -- the list has them. tag: the caller's own mark for S.ViewerTag. note: what the list says without places. Without a map it's
 -- an update of the places on show: zone and zoom stay.
 function S.ViewerShowPlaces(title, places, map, tag, note)
-    shown = { name = title, places = places, marks = {}, paths = {}, tag = tag, note = note }
+    setPlaces(tab, title, places, tag, note)
 
-    for _, p in ipairs(places) do
-        for _, sp in ipairs(p.map and p.spawns or {}) do shown.marks[#shown.marks + 1] = { place = p, map = p.map, x = sp.x, y = sp.y } end
-        for _, points in ipairs(p.paths or {}) do shown.paths[#shown.paths + 1] = { map = p.map, points = points } end
-    end
-
-    buildZones()
-
-    if map then viewMap, zoom, ox, dy, collapsed = map, 1, 0, 0, {} end
+    if map then tab.map, zoom, ox, dy, tab.folds = map, 1, 0, 0, {} end
 
     S.ViewerRedraw()
+end
+
+---------------------------------------------------------------------------
+-- The game's own map: a tab beside its quest log, with our list over the log and our pins over the map. Nothing of the game's is hidden,
+-- moved or changed, and none of these frames has an OnShow or OnHide: those would run inside the game's own opening and closing of
+-- its map, which an add-on's code can break. So they look on every update what the map shows.
+---------------------------------------------------------------------------
+local world
+local LIST_TOP, LIST_FOOT = 54, 34        -- the room above and under the list
+
+-- Is our tab the one that's open on the game's map?
+function S.GameMapOpen() return world ~= nil and world.on == true and WorldMapFrame:IsShown() end
+
+-- What it shows changed: it looks again when it's open
+function S.GameMapStale() if world then world.stale = true end end
+
+-- The tabs of the game and other add-ons that show beside the quest log, and the lowest of them
+local function otherTabs()
+    local list, lowest = {}, nil
+
+    for _, one in ipairs({ QuestMapFrame:GetChildren() }) do
+        if one ~= world.button and one ~= world.quests and type(one.SelectedTexture) == "table" and one:IsShown() then
+            list[#list + 1] = one
+
+            if not lowest or (one:GetBottom() or 0) < (lowest:GetBottom() or 0) then lowest = one end
+        end
+    end
+
+    return list, lowest
+end
+
+-- Opens our tab, or closes it: then the quest log or the other add-on's list is there again, it never left
+local function choose(on)
+    world.on = on
+
+    world.panel:SetShown(on); world.canvas:SetShown(on)
+    world.button:SetChecked(on); world.quests:SetChecked(not on)
+
+    if on then
+        world.map, world.stale = nil, true
+
+        for _, one in ipairs((otherTabs())) do if one.SelectedTexture:IsShown() then world.under = one; one:SetChecked(false) end end
+    elseif world.under then
+        local another = false
+
+        for _, one in ipairs((otherTabs())) do another = another or one.SelectedTexture:IsShown() end
+
+        if not another then world.under:SetChecked(true) end
+
+        world.under = nil
+    end
+end
+
+-- Keeps the tabs in their places: ours under the others. Without any there's one for the quest log above it.
+local function placeTabs()
+    local _, lowest = otherTabs()
+
+    if world.placed and world.above == lowest then return end
+
+    world.placed, world.above = true, lowest
+
+    world.quests:SetShown(lowest == nil)
+    world.button:ClearAllPoints(); world.button:SetPoint("TOP", lowest or world.quests, "BOTTOM", 0, -3)
+end
+
+-- Fills the list for the zone on the map, or with your path
+local function fillWorld(map)
+    world.map, world.stale, world.at = map, false, GetTime()     -- first, so a fault here isn't one on every update
+
+    local onPath = S.catchupLabel ~= nil and world.path ~= false
+    local content = S.UI_GameMap(map, onPath)
+    local panel = world.panel
+
+    world.start, world.chips = content.start, content.chips
+
+    setPlaces(world, content.title, content.places, nil, content.note)
+
+    panel.title:SetText(content.title or "")
+    panel.who:Refresh()
+    panel.switch:SetShown(S.catchupLabel ~= nil); panel.switch:SetText(onPath and "This zone" or "Your path")
+    panel.go:SetText(onPath and "Stop path" or "Start path"); panel.go:SetEnabled(onPath or content.start ~= nil)
+
+    world.onPath = onPath
+
+    world.content:SetWidth(panel.list:GetWidth() - 30)
+    drawList(world)
+end
+
+-- On every update while our tab is open: another zone on the map, another zoom, or something new to show
+local function followWorld()
+    local canvas = WorldMapFrame:GetCanvas()
+    local map, scale = WorldMapFrame:GetMapID(), canvas:GetScale()
+    local W, H = canvas:GetWidth() * scale, canvas:GetHeight() * scale
+    local filled = map ~= world.map or world.stale and GetTime() - (world.at or 0) > .5 and not S.InCombat()
+
+    if filled then fillWorld(map) end
+    if not filled and W == world.W and H == world.H then return end
+
+    -- pins keep their size when you zoom: what they hang on undoes the map's own scale
+    world.W, world.H = W, H
+
+    world.canvas:SetScale(1 / scale); world.canvas:SetSize(W, H)
+
+    drawPins(world, W, H)
+end
+
+-- Turns the game's map to a zone. In a fight the game doesn't let an add-on do that.
+local function goWorld(map)
+    if S.InCombat() then msg("The map can't be turned to another zone in a fight.") else S.ShowZoneOnMap(map) end
+end
+
+-- Builds our tab on the game's map. A client without that map or its tabs goes without.
+function S.GameMapBuild()
+    if world or not (WorldMapFrame and QuestMapFrame and WorldMapFrame.GetCanvas) then return end
+
+    local made, button, quests = pcall(function()
+        return CreateFrame("Button", "QuestiesBestiesMapTab", QuestMapFrame, "LargeSideTabButtonTemplate"), CreateFrame("Button", nil, QuestMapFrame, "LargeSideTabButtonTemplate")
+    end)
+
+    if not made then return end
+
+    world = newSide()
+    world.button, world.quests = button, quests
+    world.go, world.redraw, world.bare = goWorld, S.GameMapStale, true
+
+    function world.click(place, x, y, btn) if place.open then goWorld(place.open) elseif place.qid then clickPlace(place, x, y, btn) end end
+
+    -- the tabs: ours, and one for the quest log when nothing else has made one
+    button.tooltipText = "QuestiesBesties"
+
+    button.Icon:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon"); button.Icon:SetSize(28, 28)
+
+    quests.tooltipText, quests.activeAtlas, quests.inactiveAtlas = QUESTS_LABEL or "Quests", "questlog-tab-icon-quest", "questlog-tab-icon-quest-inactive"
+
+    quests:SetPoint("TOPLEFT", QuestMapFrame, "TOPRIGHT", 0, -28)
+
+    for one, on in pairs({ [button] = true, [quests] = false }) do
+        one:SetCustomOnMouseUpHandler(function(_, btn, inside) if btn == "LeftButton" and inside then S.Safe("the game's map", choose, on) end end)
+    end
+
+    local wait = 0
+
+    button:SetScript("OnUpdate", function(_, dt)
+        wait = wait - dt
+
+        if wait <= 0 then wait = .5; S.Safe("the game's map", placeTabs) end
+        if not world.on then return end
+
+        -- a click on another tab opens that one again
+        for _, one in ipairs((otherTabs())) do if one.SelectedTexture:IsShown() then S.Safe("the game's map", choose, false) return end end
+    end)
+
+    -- so does a quest you click in the tracker
+    if QuestMapFrame_ShowQuestDetails then hooksecurefunc("QuestMapFrame_ShowQuestDetails", function() if world.on then S.Safe("the game's map", choose, false) end end) end
+
+    -- the pins' own layer, under the arrows of you and your group
+    local canvas = WorldMapFrame:GetCanvas()
+    local levels = WorldMapFrame.GetPinFrameLevelsManager and WorldMapFrame:GetPinFrameLevelsManager()
+
+    world.canvas = CreateFrame("Frame", nil, canvas); world.canvas:SetPoint("TOPLEFT", canvas, "TOPLEFT", 0, 0); world.canvas:SetSize(1, 1)
+
+    world.canvas:SetFrameLevel((levels and levels.GetValidFrameLevel and levels:GetValidFrameLevel("PIN_FRAME_LEVEL_GROUP_MEMBER") or 3000) - 10)
+    world.canvas:SetScript("OnUpdate", function() S.Safe("the game's map", followWorld) end)
+
+    -- over the quest log, and under the edge of the game's window (500)
+    local panel = CreateFrame("Frame", "QuestiesBestiesMapPanel", QuestMapFrame)
+
+    world.panel = panel
+
+    panel:SetAllPoints(QuestMapFrame); panel:SetFrameLevel(math.max(300, QuestMapFrame:GetFrameLevel() + 100))
+    panel:EnableMouse(true); panel:EnableMouseWheel(true); panel:SetScript("OnMouseWheel", function() end)
+
+    S.RockFloor(panel)
+
+    panel.label = panel:CreateFontString(nil, "OVERLAY", S.FONT); panel.label:SetPoint("TOPLEFT", 10, -9); panel.label:SetText("Catch up to"); panel.label:SetTextColor(S.LabelColor())
+    panel.who = S.UI_PartnerPick(panel); panel.who:SetPoint("LEFT", panel.label, "RIGHT", 6, 0)
+    panel.switch = S.UI_Button(panel, "This zone", 76); panel.switch:SetPoint("TOPRIGHT", -8, -5)
+    panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal"); panel.title:SetPoint("TOPLEFT", 10, -34); panel.title:SetPoint("RIGHT", -10, 0); panel.title:SetJustifyH("LEFT"); panel.title:SetWordWrap(false)
+
+    panel.switch:SetScript("OnClick", function() world.path = not world.onPath; world.map = nil end)
+
+    panel.list = S.UI_Box(panel); panel.list:SetPoint("TOPLEFT", 6, -LIST_TOP); panel.list:SetPoint("BOTTOMRIGHT", -8, LIST_FOOT)
+
+    buildList(world, panel.list, "QuestiesBestiesMapScroll")
+    world.content:SetSize(200, 10)
+
+    panel.go = S.UI_Button(panel, "Start path", 86); panel.go:SetPoint("BOTTOMLEFT", 6, 8)
+    panel.open = S.UI_Button(panel, "Open window", 100); panel.open:SetPoint("BOTTOMRIGHT", -8, 8)
+
+    panel.go:SetScript("OnClick", function()
+        if world.onPath then S.StopFollowing() elseif world.start and S.CatchupStart(S.catchupWho, world.start) then world.path = nil end
+
+        world.map = nil
+
+        S.UI_Update()
+    end)
+
+    panel.open:SetScript("OnClick", function() S.UI_ShowCatchup(not world.onPath and world.start or nil) end)
+
+    -- see above: nothing of ours runs when the game's map opens or closes
+    local function quiet(frame)
+        frame:SetScript("OnShow", nil); frame:SetScript("OnHide", nil)
+
+        for _, one in ipairs({ frame:GetChildren() }) do quiet(one) end
+    end
+
+    quiet(panel); quiet(button); quiet(quests); quiet(world.canvas)
+
+    choose(false); placeTabs()
 end

@@ -106,13 +106,12 @@ function S.SkinBox(f, flat)
     return f
 end
 
--- A top-level window's chrome: the game's own frame (frame.nine), title bar and all. portrait: with the round corner its main
--- windows have, and our icon in it.
-function S.SkinWindow(frame, portrait)
-    if not frame.SetBackdrop then return end
+-- A frame's background, this far from its left edge and the others: dark rock
+function S.RockFloor(frame, left, gap)
+    left, gap = left or 0, gap or 0
 
     -- solid dark floor so a missing texture never leaves a see-through window
-    frame.base = frame:CreateTexture(nil, "BACKGROUND", nil, -8); frame.base:SetPoint("TOPLEFT", portrait and 2 or 4, -4); frame.base:SetPoint("BOTTOMRIGHT", -4, 4); frame.base:SetColorTexture(.09, .09, .09, .97)
+    frame.base = frame:CreateTexture(nil, "BACKGROUND", nil, -8); frame.base:SetPoint("TOPLEFT", left, -gap); frame.base:SetPoint("BOTTOMRIGHT", -gap, gap); frame.base:SetColorTexture(.09, .09, .09, .97)
 
     -- rock background, tiled (what the profession, character and bag windows use)
     frame.bg = frame:CreateTexture(nil, "BACKGROUND", nil, -7); frame.bg:SetAllPoints(frame.base)
@@ -120,6 +119,15 @@ function S.SkinWindow(frame, portrait)
     if texOK(frame.bg, "Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT") then
         pcall(frame.bg.SetHorizTile, frame.bg, true); pcall(frame.bg.SetVertTile, frame.bg, true); frame.bg:SetVertexColor(.9, .9, .9, 1)
     else frame.bg:Hide() end
+end
+
+-- A top-level window's chrome: the game's own frame (frame.nine), title bar and all. portrait: with the round corner its main
+-- windows have, and our icon in it.
+function S.SkinWindow(frame, portrait)
+    if not frame.SetBackdrop then return end
+
+    S.RockFloor(frame, portrait and 2 or 4, 4)
+
     -- gold metal nine-slice edge; fall back to the classic dialog border
     local okNine = pcall(function()
         local ns = CreateFrame("Frame", nil, frame, "NineSlicePanelTemplate")

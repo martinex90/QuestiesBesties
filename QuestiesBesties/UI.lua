@@ -49,14 +49,16 @@ end
 
 local function hits(a, b) return a and b and a[1] < b[3] - 2 and a[3] > b[1] + 2 and a[2] < b[4] - 2 and a[4] > b[2] + 2 end
 
--- Opens a side window next to the main window, clear of other QuestiesBesties windows (or where you dragged it)
+-- Opens a side window next to the main window, or the game's map while our tab is open there, clear of other QuestiesBesties windows
+-- (or where you dragged it)
 function S.PlaceSide(self)
     local saved = QuestiesBestiesDB.pos and QuestiesBestiesDB.pos[self:GetName() or ""]
 
     if saved then self:Restore() end
 
-    local m = _G.QuestiesBestiesFrame
+    local m, beside = _G.QuestiesBestiesFrame, 8
 
+    if S.GameMapOpen() and not (m and m:IsShown()) then m, beside = WorldMapFrame, 60 end     -- past its tabs
     if not (m and m ~= self and m:IsShown()) then return end
 
     local others = {}
@@ -92,9 +94,9 @@ function S.PlaceSide(self)
     local tries =
     {
         { "TOPRIGHT", "TOPLEFT", -8, 0, mr[1] - 8 - w, mr[4] - h },
-        { "TOPLEFT", "TOPRIGHT", 8, 0, mr[3] + 8, mr[4] - h },
+        { "TOPLEFT", "TOPRIGHT", beside, 0, mr[3] + beside, mr[4] - h },
         { "TOPRIGHT", "TOPLEFT", -8, -60, mr[1] - 8 - w, mr[4] - 60 - h },
-        { "TOPLEFT", "TOPRIGHT", 8, -60, mr[3] + 8, mr[4] - 60 - h },
+        { "TOPLEFT", "TOPRIGHT", beside, -60, mr[3] + beside, mr[4] - 60 - h },
     }
 
     local pick
@@ -2237,40 +2239,54 @@ end
 ---------------------------------------------------------------------------
 -- Catch-up tab: a partner, a zone, and the quests they did there that you haven't
 ---------------------------------------------------------------------------
+-- Ticks a partner or takes the tick off; somebody stays ticked
+local function tickPartner(name)
+    local names, had = {}, false
+
+    for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do if one == name then had = true else names[#names + 1] = one end end
+
+    if not had then names[#names + 1] = name end
+    if #names > 0 then S.CatchupPick(S.CatchupJoin(names)); pages.catchup.offset = 0; pages.catchup.unfolded = {} end
+
+    S.UI_Update()
+end
+
+-- The menu: a box for every partner whose quests are here
+local function partnerItems()
+    local items, ticked = {}, {}
+
+    for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do ticked[one] = true end
+    for _, partner in ipairs(S.Partners()) do
+        local name = partner.name
+
+        if S.snaps[name] then items[#items + 1] = { text = S.InClassColor(name, S.PartnerLabel(name)), box = true, checked = ticked[name] == true, stay = partnerItems, func = function() tickPartner(name) end } end
+    end
+
+    if #items == 0 then items[1] = { text = "Nobody synced yet", disabled = true } end
+
+    return items
+end
+
+-- The dropdown for who to catch up to
+function S.UI_PartnerPick(parent) return Dropdown(parent, 112, function() return S.catchupWho and S.CatchupLabel(S.catchupWho) or "pick someone" end, partnerItems) end
+
+-- Who to catch up to when nobody is picked: the ones from last time, else the first partner
+local function whoToCatch()
+    S.catchupWho = S.CatchupJoin(S.CatchupMembers(S.catchupWho)) or S.CatchupJoin(S.CatchupMembers(QuestiesBestiesDB.catchupWho))
+
+    if not S.catchupWho then
+        for _, partner in ipairs(S.Partners()) do if S.snaps[partner.name] and not S.catchupWho then S.catchupWho = partner.name end end
+    end
+
+    return S.catchupWho
+end
+
 local function BuildCatchup(page)
     local y = 0
 
     page.whoLabel = page:CreateFontString(nil, "OVERLAY", S.FONT); page.whoLabel:SetPoint("TOPLEFT", S.BESIDE_PORTRAIT, y - 5); page.whoLabel:SetText("Catch up to"); page.whoLabel:SetTextColor(S.LabelColor())
 
-    -- Ticks a partner or takes the tick off; somebody stays ticked
-    local function tick(name)
-        local names, had = {}, false
-
-        for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do if one == name then had = true else names[#names + 1] = one end end
-
-        if not had then names[#names + 1] = name end
-        if #names > 0 then S.CatchupPick(S.CatchupJoin(names)); page.offset = 0; page.unfolded = {} end
-
-        S.UI_Update()
-    end
-
-    -- The menu: a box for every partner whose quests are here
-    local function partnerItems()
-        local items, ticked = {}, {}
-
-        for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do ticked[one] = true end
-        for _, partner in ipairs(S.Partners()) do
-            local name = partner.name
-
-            if S.snaps[name] then items[#items + 1] = { text = S.InClassColor(name, S.PartnerLabel(name)), box = true, checked = ticked[name] == true, stay = partnerItems, func = function() tick(name) end } end
-        end
-
-        if #items == 0 then items[1] = { text = "Nobody synced yet", disabled = true } end
-
-        return items
-    end
-
-    page.who = Dropdown(page, 112, function() return S.catchupWho and S.CatchupLabel(S.catchupWho) or "pick someone" end, partnerItems)
+    page.who = S.UI_PartnerPick(page)
 
     page.who:SetPoint("LEFT", page.whoLabel, "RIGHT", 6, 0)
 
@@ -2641,6 +2657,35 @@ local function fillChips(r, columns, item, from)
     end
 end
 
+-- Chips in a list on a map (Viewer.lua), under a row's text and as many on a line as fit: { names = the partners, heads = their
+-- names on the chips, per = how many on a line, wide = how wide one is }
+function S.UI_ChipColumns(parent, room)
+    local names = S.CatchupMembers(S.catchupWho)
+    local heads, you, least = chipParts(parent, names)
+    local per = math.max(1, math.min(#names + 1, math.floor((room + CHIP_GAP) / (math.max(you, least) + CHIP_GAP))))
+
+    return { names = names, heads = heads, per = per, wide = math.min(math.max(you, least) + 24, math.floor((room + CHIP_GAP) / per) - CHIP_GAP) }
+end
+
+-- Puts a quest's chips in such a row, from x, y. Returns how high they are; nothing without a quest.
+function S.UI_RowChips(r, columns, item, x, y)
+    local count = item and #columns.names + 1 or 0
+
+    r.chips = r.chips or {}
+
+    for n = 1, count do
+        local name = columns.names[n - 1]
+
+        r.chips[n] = r.chips[n] or newChip(r)
+
+        r.chips[n]:ClearAllPoints(); r.chips[n]:SetPoint("TOPLEFT", x + (n - 1) % columns.per * (columns.wide + CHIP_GAP), -y - math.floor((n - 1) / columns.per) * 18)
+
+        setChip(r.chips[n], name, name and columns.heads[n - 1] or "You", item, columns.wide)
+    end
+
+    return math.ceil(count / columns.per) * 18 + (count > 0 and 2 or 0)
+end
+
 -- The steps of a quest's chain where a partner is ahead: they did it, or have it in their log, and you haven't done it.
 -- Returns { { it = the step, step = its number }, ... }, or nil without any.
 local function stepsAhead(names, chain)
@@ -2730,14 +2775,7 @@ end
 local function UpdateCatchup(page)
     fitWindow(); main.right:SetText("")
 
-    -- the partners you ticked, else the ones from last time, else the first one
-    S.catchupWho = S.CatchupJoin(S.CatchupMembers(S.catchupWho)) or S.CatchupJoin(S.CatchupMembers(QuestiesBestiesDB.catchupWho))
-
-    if not S.catchupWho then
-        for _, partner in ipairs(S.Partners()) do if S.snaps[partner.name] and not S.catchupWho then S.catchupWho = partner.name end end
-    end
-
-    local who = S.catchupWho
+    local who = whoToCatch()
     local columns = chipSizes(page)
 
     page.who:Refresh(); page.order:Refresh()
@@ -2993,7 +3031,7 @@ local function listPlaces(plan)
 
                 if quest then sp = item.turnin elseif not sp then sp = S.QuestLocations(item.qid).pickup end
 
-                local p = { kind = quest and "turnin" or "pickup", qid = item.qid, quest = item.name, n = n }
+                local p = { kind = quest and "turnin" or "pickup", qid = item.qid, quest = item.name, n = n, item = item }
 
                 p.npc = sp and (sp.kind == "item" and ("starts from an item: " .. sp.name) or sp.name) or "Questie doesn't know where"
                 p.later = item.state ~= "ready" and not (quest and quest.complete)
@@ -3085,6 +3123,42 @@ local function listMapContent(tag)
     tag.sig = title .. "|" .. table.concat(bits, "|")
 
     return title, places, map, note
+end
+
+-- What our tab on the game's map shows (Viewer.lua) while that map has this zone: your path, else what there is to catch up on there,
+-- else the zones that have something. { title =, places = see S.ViewerShowPlaces; one with open = a map leads to that zone, note =,
+-- start = the zone key Start path takes, chips = with everyone's chips }
+function S.UI_GameMap(map, onPath)
+    local who = whoToCatch()
+
+    if onPath then return { title = S.catchupLabel, places = pathPlaces(), note = "Nothing left to do." } end
+
+    local zones = who and S.CatchupZones(who)
+
+    if not S.HasAddon("Questie") or who and not zones then return { places = {}, note = "Catch-up needs Questie." } end
+    if not who then return { places = {}, note = "Sync with a partner first. Their quests show up here." } end
+
+    local here
+
+    for _, zone in ipairs(zones) do if zone.map == map and (not here or zone.count > here.count) then here = zone end end
+
+    if here then
+        return { title = zoneLabel(here) .. S.TEXT_HEX .. "  " .. here.count .. " to go|r", places = listPlaces(S.CatchupPlan(who, here.key)), note = "Nothing you can do here.", start = here.key, chips = true }
+    end
+
+    local places = {}
+
+    for _, zone in ipairs(zones) do places[#places + 1] = { under = "Zones", quest = zoneLabel(zone) .. S.TEXT_HEX .. "  " .. zone.count .. " to catch up|r", open = zone.map } end
+
+    return { title = #zones > 0 and "Nothing to catch up on here" or "", places = places, note = "You're caught up with " .. S.CatchupLabel(who) .. " everywhere.",
+        start = #zones > 1 and S.ALL_ZONES or zones[1] and zones[1].key or nil }
+end
+
+-- Opens the main window on the Catch-up tab with this zone, or without one on your path
+function S.UI_ShowCatchup(zone)
+    main:Show(); S.UI_Tab(zone and "catchup" or "path")
+
+    if zone then pages.catchup.zone, pages.catchup.manual, pages.catchup.scrollToSel = zone, true, true; S.UI_Update() end
 end
 
 -- The Catch-up list's tag: its partners and zone, also when that tab hasn't been open yet. nil without a zone to show.
@@ -4389,6 +4463,7 @@ function S.UI_Update()
     if main and (main.testTag or S.testMode) then S.UI_TestTag() end
 
     S.Safe("the quest details", refreshDetails)
+    S.GameMapStale()
 
     if not main or not main:IsShown() then return end
 
@@ -5271,6 +5346,7 @@ end
 -- Builds every window at login
 function S.UI_Init()
     BuildMain(); BuildSave(); BuildBox(); BuildMinimap()
+    S.Safe("the game's map", S.GameMapBuild)
     S.UI_Tab(current)
 
     if QuestiesBestiesDB.shown ~= false then main:Show() end

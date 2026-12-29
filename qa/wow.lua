@@ -207,7 +207,14 @@ function methods.SetParent(self, p)
 end
 
 function methods.GetParent(self) return self._parent end
-function methods.GetChildren(self) return unpack(self._children) end
+function methods.GetChildren(self)   -- frames only, no text or pictures
+    local out = {}
+
+    for _, c in ipairs(self._children) do if c._scripts then out[#out + 1] = c end end
+
+    return unpack(out)
+end
+
 function methods.GetName(self) return self._name end
 function methods.GetObjectType(self) return self._kind end
 function methods.Show(self)
@@ -336,7 +343,7 @@ MK = function() return new("Frame") end
 
 function CreateFrame(kind, name, parent, template)
     if type(parent) ~= "table" or not rawget(parent, "_children") then parent = nil end
-    if NOTABS and template and template:find("TabButtonTemplate") then error("Couldn't find inherited node: " .. template) end   -- a client without the game's bottom tabs
+    if NOTABS and template and template:find("PanelTabButtonTemplate") then error("Couldn't find inherited node: " .. template) end   -- a client without the game's bottom tabs
 
     local f = new(kind or "Frame", name, parent, template)
 
@@ -350,6 +357,16 @@ function CreateFrame(kind, name, parent, template)
     if template and template:find("UICheckButtonTemplate") then f._w, f._h = 32, 32 end
     if template == "UIPanelButtonTemplate" then f._w, f._h = 40, 22 end
     if template == "InputBoxTemplate" then f._h = 20 end
+
+    -- the tab beside the game's quest log
+    if template == "LargeSideTabButtonTemplate" then
+        f._w, f._h = 43, 55
+        f.Icon = f:CreateTexture(nil, "ARTWORK"); f.Icon:SetPoint("CENTER", -4, 0)
+        f.SelectedTexture = f:CreateTexture(nil, "OVERLAY"); f.SelectedTexture:SetAllPoints()
+        f.SetChecked = function(self, on) self.SelectedTexture:SetShown(on) end
+        f.SetCustomOnMouseUpHandler = function(self, fn) self.onUp = fn end
+        f._scripts.OnMouseUp = function(self, button, inside) if self.onUp then self.onUp(self, button, inside) end end
+    end
 
     -- the game's bottom tab: art on both ends, hanging past the button, and its label
     if template == "PanelTabButtonTemplate" then
@@ -371,7 +388,23 @@ function CreateFont(name) local f = { _fontName = name }; f.SetFontObject = func
 UIParent = new("Frame", "UIParent"); UIParent._isUIParent = true; UIParent._w, UIParent._h = SCREEN_W, SCREEN_H
 Minimap = new("Frame", "Minimap", UIParent); Minimap._w, Minimap._h = 140, 140; Minimap._points = { { "TOPRIGHT", UIParent, "TOPRIGHT", -20, -20 } }
 GameTooltip = new("GameTooltip", "GameTooltip", UIParent); GameTooltip._shown = false
+
+-- the game's map as it is with the quest log beside it: the map on a canvas with a scale of its own, and the log's frame
 WorldMapFrame = new("Frame", "WorldMapFrame", UIParent); WorldMapFrame._shown = false
+WorldMapFrame._w, WorldMapFrame._h = 1035, 534; WorldMapFrame._points = { { "TOPLEFT", UIParent, "TOPLEFT", 16, -100 } }
+QuestMapFrame = new("Frame", "QuestMapFrame", WorldMapFrame); QuestMapFrame._w = 330; QuestMapFrame._points = { { "TOPRIGHT", WorldMapFrame, "TOPRIGHT", -3, -25 }, { "BOTTOMRIGHT", WorldMapFrame, "BOTTOMRIGHT", -3, 3 } }
+
+do
+    local canvas = new("Frame", nil, WorldMapFrame); canvas._w, canvas._h, canvas._scale = 1002, 668, .697; canvas._points = { { "TOPLEFT", WorldMapFrame, "TOPLEFT", 2, -67 } }
+    local map = 1424
+
+    WorldMapFrame.GetCanvas = function() return canvas end
+    WorldMapFrame.GetMapID = function() return map end
+    WorldMapFrame.SetMapID = function(_, id) map = id end
+    WorldMapFrame.GetPinFrameLevelsManager = function() return { GetValidFrameLevel = function(_, kind) return kind == "PIN_FRAME_LEVEL_GROUP_MEMBER" and 2780 or 2000 end } end
+    OpenWorldMap = function(id) WorldMapFrame._shown = true; if id then map = id end end
+end
+
 ChatFontSmall = { _fontName = "ChatFontSmall" }
 
 -- the game's window frames: only which one it is
