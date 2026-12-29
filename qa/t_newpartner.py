@@ -214,4 +214,23 @@ call(b, "S.Invite(a)", ME.lower()); sim.pump(1)
 a.fire("CHAT_MSG_ADDON", a.S.PREFIX, b.out["INV"][0], "WHISPER", HIM)   # the game delivers it whatever the case
 check("typed in lower case: linked too", both(a, b), said(b))
 check("no Lua errors (new PC)", a.errors() == 0 and b.errors() == 0)
+
+# Removed while their quest log is still coming in, and added again: they aren't taken for someone flooding us
+import random
+LONG = sorted(random.Random(4).sample(range(1, 26000), 900))   # doesn't pack well, so it takes many messages
+for after in (2, 4, 8, 60):
+    sim.reset()
+    a = sim.Player(ME, [(200, "Raptor")], [185], account=ACC, pre=FRIEND % HIM); b = sim.Player(HIM, [(200, "Raptor")], LONG, account=ACC, pre=FRIEND % ME)
+    sim.pump(40); call(a, "S.Invite(a)", HIM); sim.pump(3); b.lua('QuestiesBestiesInvite.yes:Click()'); sim.pump(after)
+    call(a, "S.RemovePartner(a)", HIM); sim.pump(10); a.lines = []; call(a, "S.Invite(a)", HIM)
+    check("removed %d s into the sync, added again: linked, with all their quests" % after, both(a, b) and call(a, "return S.snaps[a].completed[b] == true", HIM, LONG[-1]), said(a))
+    check("...and nobody is ignored", not has(a, "Ignoring") and not has(b, "Ignoring"), said(a))
+
+# The guard itself: a stranger who keeps sending invites is ignored, until you add them yourself
+sim.reset(); a = sim.Player(ME, [], [185], account=ACC); b = sim.Player(HIM, [], [185, 186], account=ACC); sim.pump(40)
+for i in range(30): a.fire("CHAT_MSG_ADDON", a.S.PREFIX, "INV\t%d" % (100000 + i), "WHISPER", HIM)
+check("a stranger flooding us is ignored", has(a, "Ignoring " + HIM), said(a))
+call(a, "S.Invite(a)", HIM); sim.pump(3); b.lua('QuestiesBestiesInvite.yes:Click()')
+check("adding them yourself ends that", both(a, b), said(a))
+check("no Lua errors (added again)", a.errors() == 0 and b.errors() == 0)
 print("ALL OK" if ok else "FAILED")

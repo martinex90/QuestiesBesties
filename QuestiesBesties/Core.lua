@@ -836,7 +836,7 @@ function S.AddPartner(name, enabled)
 
     partner = { name = name, on = (enabled ~= false), k1 = newKey() }
 
-    table.insert(S.Partners(), partner)
+    table.insert(S.Partners(), partner); S.FreshCount(name)
 
     return partner
 end
@@ -855,6 +855,8 @@ function S.RemovePartner(name)
 
     -- an open invite goes too, or their answer to it would put them back
     local key = S.FindInvite(name); if key then S.Invites()[key] = nil end
+
+    S.FreshCount(name)
 
     if QuestiesBestiesDB.compareWith and sameName(QuestiesBestiesDB.compareWith, name) then QuestiesBestiesDB.compareWith = nil end
 
@@ -2528,6 +2530,14 @@ end
 function S.BlockedCount() local n = 0; for _ in pairs(QuestiesBestiesDB.blocked or {}) do n = n + 1 end; return n end
 function S.ClearBlocked() QuestiesBestiesDB.blocked = nil; if S.UI_Update then S.UI_Update() end end
 
+-- Counts someone's messages from zero again, and hears them again if they were ignored. When they come on or go off
+-- your list: what they sent as a partner isn't flooding, and somebody you add yourself is somebody you want to hear.
+function S.FreshCount(name)
+    for _, list in ipairs({ muted, rate }) do
+        for n in pairs(list) do if sameName(n, name) then list[n] = nil end end
+    end
+end
+
 -- Per person: partners get plenty of room (a full log is a few dozen parts), anyone else very little.
 function S.Flooding(name)
     if muted[name] then return true end
@@ -2756,6 +2766,7 @@ function S.Invite(name, auto)
 
     if key then S.Invites()[key] = nil end
     if partner and not auto then partner.saidNo = nil end
+    if not auto then S.FreshCount(name) end
 
     local invite = { code = code, at = time() }
 
