@@ -3,8 +3,8 @@
 ## Notes: Quest with your friends. Sync your quest logs, catch up on what they have done, and follow the way there step by step with an arrow. Works with Questie and TomTom.
 ## Author: martinex90
 ## X-Website: https://github.com/martinex90/QuestiesBesties
-## Version: 1.0.0
-## X-Build: 10000000
+## Version: 1.1.0
+## X-Build: 10100000
 ## X-Credits: Based on Sterling Quest Sync (Sterling). Works with Questie (the Questie team) and TomTom (Cladhaire). Bundles ChatThrottleLib (Mikk), LibDeflate (Haoqian He) and LibStub.
 ## IconTexture: Interface\AddOns\QuestiesBesties\Media\icon
 ## SavedVariables: QuestiesBestiesAccountDB
