@@ -1214,7 +1214,7 @@ function S.UI_PartnerMenu(name)
         { text = (partner and S.IsFav(partner)) and "Remove from favourites" or "Add to favourites", disabled = not (partner and S.ValidGUID(partner.guid)) or (not S.IsFav(partner) and #S.Favs() >= S.MAX_FAVS), func = function() if partner then S.ToggleFav(partner) end end },
         { text = "Set nickname...", func = function() S.UI_SetNicknamePrompt(name) end },
         { text = "Clear nickname", disabled = S.Nickname(name) == nil, func = function() S.SetNickname(name, nil); S.UI_Update() end },
-        { text = "Remove partner", danger = true, func = function() S.RemovePartner(name); S.UI_Update() end },
+        { text = "Remove partner", danger = true, func = function() S.RemovePartner(name, true); S.UI_Update() end },
     }
 
     S.ShowMenu(menu, "cursor")
@@ -1693,15 +1693,34 @@ local function BuildOptions(outer)
     Row("Chat line when someone in my party can sync", "partyNote", true, nil, "Once per person per session, with a link to invite them.")
 
     do
-        local bl = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); bl:SetPoint("TOPLEFT", 4, y - 5); bl:SetTextColor(.84, .86, .92)
-        local button = Button(page, "Clear", 60); button:SetPoint("TOPLEFT", 196, y)
+        local kept = Button(page, "Allow again", 90); kept:SetPoint("TOPLEFT", 196, y); outer.kept = kept
 
-        local function upd() local n = S.BlockedCount and S.BlockedCount() or 0; bl:SetText("Hidden players: " .. n) end
+        kept.label = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); kept.label:SetPoint("TOPLEFT", 4, y - 5); kept.label:SetTextColor(.84, .86, .92)
 
-        button:SetScript("OnClick", function() S.ClearBlocked(); upd() end)
-        button:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Hidden players"); GameTooltip:AddLine("People you hid with x in the Add window. They can't invite or sync with you. Clear lets them back.", 1, 1, 1, true); GameTooltip:Show() end)
-        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        upd()
+        local function upd() local n = #S.KeptOut(); kept.label:SetText("Removed or hidden people: " .. n); kept:SetEnabled(n > 0) end
+
+        -- Everyone who can't invite you: a click allows that one
+        kept:SetScript("OnClick", function()
+            local list, menu = S.KeptOut(), { { text = "Who can invite you again?", isTitle = true } }
+
+            for i = 1, math.min(#list, 25) do
+                local item = list[i]
+
+                menu[#menu + 1] = { text = item.name .. "  |cff8a93a8" .. (item.hidden and "hidden" or "removed") .. "|r", func = function()
+                    S.AllowAgain(item.name); S.msg(item.name .. " can invite you again. To invite them yourself, use + Add."); upd()
+                end }
+            end
+
+            if #list > 25 then menu[#menu + 1] = { text = "+" .. (#list - 25) .. " more", disabled = true } end
+
+            S.ShowMenu(menu, kept)
+        end)
+
+        kept:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Removed or hidden people"); GameTooltip:AddLine("People you took off your Sync list, or hid with x in the Add window. You get no pop-up when they invite you. Allow them again here; adding them with + Add does it too.", 1, 1, 1, true); GameTooltip:Show() end)
+        kept:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+        upd(); kept.Sync = upd
+
         page:HookScript("OnShow", upd)
 
         y = y - 28
@@ -3193,7 +3212,7 @@ function S.UI_AddPartner()
             r.x = CreateFrame("Button", nil, r); r.x:SetSize(18, 18); r.x:SetPoint("RIGHT", -2, 0)
             r.x.t = r.x:CreateFontString(nil, "OVERLAY", "GameFontNormal"); r.x.t:SetPoint("CENTER"); r.x.t:SetText("x"); r.x.t:SetTextColor(.6, .62, .7)
 
-            r.x:SetScript("OnEnter", function(self) self.t:SetTextColor(1, .61, .57); GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Hide " .. (r.who or "")); GameTooltip:AddLine("Hides them here for good and ignores their invites and sync. Undo: Options > Sync > Hidden players.", 1, 1, 1, true); GameTooltip:Show() end)
+            r.x:SetScript("OnEnter", function(self) self.t:SetTextColor(1, .61, .57); GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Hide " .. (r.who or "")); GameTooltip:AddLine("Hides them here for good and ignores their invites and sync. Undo: Options > Sync > Removed or hidden people.", 1, 1, 1, true); GameTooltip:Show() end)
             r.x:SetScript("OnLeave", function(self) self.t:SetTextColor(.6, .62, .7); GameTooltip:Hide() end)
             r.x:SetScript("OnClick", function() if r.who then S.Block(r.who); frame.refresh() end end)
 
@@ -3800,6 +3819,8 @@ function S.UI_Update()
         local page = pages.options.inner
 
         for _, checkbox in ipairs(page.checks) do checkbox.Sync() end
+
+        pages.options.kept.Sync()
     end
 
     refreshProfile()

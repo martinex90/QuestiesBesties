@@ -836,18 +836,21 @@ function S.AddPartner(name, enabled)
 
     partner = { name = name, on = (enabled ~= false), k1 = newKey() }
 
-    table.insert(S.Partners(), partner); S.FreshCount(name)
+    table.insert(S.Partners(), partner); S.FreshCount(name); S.AllowAgain(name)
 
     return partner
 end
 
--- Takes someone off the Sync list and forgets their quest log
-function S.RemovePartner(name)
+-- Takes someone off the Sync list and forgets their quest log. "byYou": you did it yourself, so their add-on, which
+-- still has you on its list, can't ask you to add them back.
+function S.RemovePartner(name, byYou)
     local partner, i = S.FindPartner(name)
 
     if partner and S.IsFav and S.IsFav(partner) then S.SetFav(partner, false) end   -- a removed partner is no longer a favourite
     if partner then
         table.remove(S.Partners(), i); S.snaps[partner.name] = nil
+
+        if byYou then QuestiesBestiesDB.removed = QuestiesBestiesDB.removed or {}; QuestiesBestiesDB.removed[partner.name] = true end
 
         if QuestiesBestiesDB.snaps then QuestiesBestiesDB.snaps[partner.name] = nil end
         if QuestiesBestiesDB.offline then QuestiesBestiesDB.offline[partner.name] = nil end
@@ -2527,8 +2530,31 @@ function S.Block(name)
     if S.UI_Update then S.UI_Update() end
 end
 
-function S.BlockedCount() local n = 0; for _ in pairs(QuestiesBestiesDB.blocked or {}) do n = n + 1 end; return n end
-function S.ClearBlocked() QuestiesBestiesDB.blocked = nil; if S.UI_Update then S.UI_Update() end end
+-- Did you take them off your Sync list yourself? Their invites aren't shown then.
+function S.WasRemoved(name)
+    for n in pairs(QuestiesBestiesDB.removed or {}) do if sameName(n, name) then return true end end
+
+    return false
+end
+
+-- Everyone who can't invite you, by name: { name, hidden = hid with x in the Add window (else: removed) }
+function S.KeptOut()
+    local out = {}
+
+    for n in pairs(QuestiesBestiesDB.blocked or {}) do out[#out + 1] = { name = n, hidden = true } end
+    for n in pairs(QuestiesBestiesDB.removed or {}) do if not S.IsBlocked(n) then out[#out + 1] = { name = n } end end
+
+    table.sort(out, function(a, b) return a.name < b.name end)
+
+    return out
+end
+
+-- Lets someone you removed or hid invite you again
+function S.AllowAgain(name)
+    for _, list in ipairs({ QuestiesBestiesDB.blocked or {}, QuestiesBestiesDB.removed or {}, declined }) do
+        for n in pairs(list) do if sameName(n, name) then list[n] = nil end end
+    end
+end
 
 -- Counts someone's messages from zero again, and hears them again if they were ignored. When they come on or go off
 -- your list: what they sent as a partner isn't flooding, and somebody you add yourself is somebody you want to hear.
@@ -2757,7 +2783,7 @@ function S.InviteAway(name) local _, invite = S.FindInvite(name); if invite then
 function S.Invite(name, auto)
     name = shortName(name); if not name or name == "" or S.IsMe(name) then return end
 
-    if S.IsBlocked(name) then QuestiesBestiesDB.blocked[name] = nil end   -- inviting someone undoes a block
+    S.AllowAgain(name)   -- inviting someone undoes hiding or removing them
 
     -- sent again: the same code, so a prompt that's already on their screen still counts
     local key, open = S.FindInvite(name)
@@ -2778,8 +2804,8 @@ function S.Invite(name, auto)
     -- only while this very invite is open: answered, or sent again by hand, and these stop
     for _, after in ipairs(S.INVITE_RETRY) do C_Timer.After(after, function() if S.Invites()[name] == invite then inviteAgain(name, invite) end end) end
 
-    if auto then msg(S.PartnerLabel(name) .. "'s add-on doesn't have you on its Sync list, so it's been sent an invite. They get a prompt to accept.")
-    else msg("Invite sent to " .. name .. ". They get a prompt to accept (none if you're already on their list).") end
+    if auto then msg(S.PartnerLabel(name) .. "'s add-on doesn't have you on its Sync list, so it's been sent an invite. They get a prompt to accept, unless they removed you themselves.")
+    else msg("Invite sent to " .. name .. ". They get a prompt to accept (none if you're already on their list, or if they removed you).") end
 
     if S.UI_Update then S.UI_Update() end
 end
@@ -2823,6 +2849,17 @@ function S.DeclineInvite(name, code)
     declined[name] = true
 
     send("INVNO\t" .. code, { chan = "WHISPER", target = name })
+end
+
+-- Says once a session that someone who isn't on your list wants to sync
+local function knock(short)
+    S.knocked = S.knocked or {}
+
+    if S.knocked[short] then return end
+
+    S.knocked[short] = true
+
+    msg(short .. " is trying to sync with you. To accept, add them in the Sync tab (+ Add).")
 end
 
 local acceptedAt = {}   -- name -> time() we last said an invite was accepted for you
@@ -2873,6 +2910,7 @@ function S.OnDiscovery(short, text, chan)
         if S.FindPartner(short) then acceptForYou(short, code) return true end
         if S.FindInvite(short) then S.AcceptInvite(short, code) return true end   -- you invited each other: that's a yes from both
         if declined[short] then return true end
+        if S.WasRemoved(short) then knock(short) return true end
         if S.UI_InvitePrompt then S.UI_InvitePrompt(short, code) end
 
         return true
@@ -3043,13 +3081,7 @@ local function onAddonMessage(prefix, text, chan, sender)
     if not listed then
         -- not on your Sync list: nothing is taken from them, but say once that they're trying,
         -- and tell their copy (at most once a minute) so it stops sending and explains
-        S.knocked = S.knocked or {}
-
-        if asks and not S.knocked[short] then
-            S.knocked[short] = true
-
-            msg(short .. " is trying to sync with you. To accept, add them in the Sync tab (+ Add).")
-        end
+        if asks then knock(short) end
 
         S.notpAt = S.notpAt or {}
 
@@ -4112,8 +4144,8 @@ SlashCmdList.QUESTIESBESTIES = function(input)
     elseif cmd == "partner" or cmd == "partners" then
         local sub, who = rest:match("^(%a+)%s+(.+)$")
 
-        if rest == "clear" or rest == "none" then QuestiesBestiesDB.partners = {}; S.SelectPartner(nil); msg("All partners removed.")
-        elseif sub == "remove" or sub == "del" then S.RemovePartner(who); msg("Removed " .. who .. "."); S.UI_Update()
+        if rest == "clear" or rest == "none" then for i = #S.Partners(), 1, -1 do S.RemovePartner(S.Partners()[i].name, true) end; msg("All partners removed.")
+        elseif sub == "remove" or sub == "del" then S.RemovePartner(who, true); msg("Removed " .. who .. "."); S.UI_Update()
         elseif sub == "off" then S.AddPartner(who, false); msg(who .. ": sync off.")
         elseif sub == "on" then S.AddPartner(who, true); msg(who .. ": sync on.")
         elseif sub == "compare" then S.SelectPartner(who); msg("Compare tab now shows " .. who .. "."); S.UI_Update()
