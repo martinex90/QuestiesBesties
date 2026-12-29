@@ -761,7 +761,7 @@ local function buildProfile()
             button.face = button:CreateTexture(nil, "ARTWORK"); button.face:SetPoint("TOPLEFT", 1, -1); button.face:SetPoint("BOTTOMRIGHT", -1, 1); S.SetFace(button.face, race, female)
             button.race, button.female = race, female
 
-            button:SetScript("OnClick", function() local profile = S.Profile(); profile.race = race; profile.female = female or nil; S.SendProfile(); S.UI_Update() end)
+            button:SetScript("OnClick", function() local profile = S.Profile(); profile.race = race; profile.female = female or nil; profile.picked = true; S.SendProfile(); S.UI_Update() end)
             button:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(S.RACE_NAME[race] .. (female and " (female)" or " (male)")); GameTooltip:Show() end)
             button:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -1256,10 +1256,9 @@ local function UpdateSync(page)
         local online, how = S.PartnerStatus(p.name)
         local snap = S.snaps[p.name]
         local cr, cg, cb = partnerRGB(p.name)
-        local prof = S.profiles and S.profiles[p.name]
 
         -- face: a soft tint (their colour mixed toward white) so the portrait still reads; dimmed and grey when offline
-        S.SetFace(row.face, prof and prof.race or "Troll", prof and prof.female)
+        S.SetFace(row.face, S.PartnerFace(p.name))
 
         local trail, tg, tb = .55 + .45 * cr, .55 + .45 * cg, .55 + .45 * cb
 

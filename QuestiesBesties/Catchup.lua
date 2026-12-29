@@ -2723,7 +2723,7 @@ function S.CatchupCan(who, qid)
 
     if not (snap and S.HasQuestie()) then return true end
 
-    local class, race = partner and partner.class, partner and partner.race
+    local class, race = partner and partner.class, S.PartnerLooks(partner) or partner and partner.race
     local stamp = table.concat({ tostring(snap), snap.seq or 0, snap.level or 0, class or "", race or "" }, ":")
     local known = canTake[who]
 
@@ -2794,7 +2794,7 @@ function S.ShareCandidates(partner)
             if can ~= false then
                 local ok, why = true, nil
 
-                if questie then ok, why = theirDoable(qid, snap, partnerClass, entry and entry.race) end
+                if questie then ok, why = theirDoable(qid, snap, partnerClass, S.PartnerLooks(entry) or entry and entry.race) end
 
                 add("mine", { qid = qid, name = quest.title or name(qid), ok = ok, why = why }, theirLevel, theirRange)
             end

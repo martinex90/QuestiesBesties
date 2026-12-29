@@ -313,9 +313,10 @@ function S.Profile()
 
     if not profile.name or profile.name == "" then profile.name = S.MyName() end
     if profile.race then profile.race = normRace(profile.race) end
-    if not profile.race then
-        local _, token = UnitRace("player"); token = normRace(token)
 
+    local _, token = UnitRace("player"); token = normRace(token)
+
+    if not profile.race then
         profile.race = token or "Troll"
 
         if token and not knownRace(token) then table.insert(S.RACES, token); S.RACE_NAME[token] = (UnitRace("player")) end
@@ -323,7 +324,38 @@ function S.Profile()
 
     if not profile.color then profile.color = "gold" end
 
+    -- a woman's picture for a woman, until you pick one yourself
+    if not profile.picked and profile.race == token and UnitSex("player") == 3 then profile.female = true end
+
     return profile
+end
+
+-- A partner's own race (the game's word for it) and whether they're female, by their character id. nil until the game knows them.
+function S.PartnerLooks(partner)
+    if not partner then return nil end
+
+    if not partner.looks and partner.guid and type(GetPlayerInfoByGUID) == "function" then
+        local ok, _, _, _, race, sex = pcall(GetPlayerInfoByGUID, partner.guid)
+
+        if ok and race and race ~= "" then partner.looks = { race = normRace(race), female = sex == 3 } end
+    end
+
+    if partner.looks then return partner.looks.race, partner.looks.female end
+end
+
+-- Which picture a partner gets: race, and true for a female one. The one they picked, else their own character's: up to 1.0.0
+-- everybody's was male to begin with.
+function S.PartnerFace(name)
+    local profile = S.profiles and S.profiles[name]
+    local race, female = profile and profile.race, profile and profile.female
+
+    if not (profile and profile.picked) then
+        local ownRace, ownFemale = S.PartnerLooks(S.FindPartner(name))
+
+        if ownRace and (not race or race == ownRace) then race, female = ownRace, female or ownFemale end
+    end
+
+    return race or "Troll", female
 end
 
 -- Where you are: map id and x, y on it
@@ -1913,6 +1945,9 @@ function S.SendProfile(target)
 
     send("PROF\t" .. (profile.race or "Troll") .. "\t" .. (profile.color or "gold") .. "\t" .. (profile.name or ""), target)
     send("FACE\t" .. (profile.female and "f" or "m"), target)   -- female or male portrait, right after PROF (older copies ignore it)
+
+    if profile.picked then send("FACE\t" .. (profile.female and "f" or "m") .. "\tpicked", target) end   -- they chose it, so don't go by their character
+
     send("AVER\t" .. tostring(S.ADDON_VER), target)   -- addon version, shown on hover in the Sync list (older copies ignore it)
     send("ME\t" .. S.SESSION_TOKEN, target)            -- if this comes back to us, its sender name is ours
 
@@ -3211,13 +3246,13 @@ local function onAddonMessage(prefix, text, chan, sender)
 
     if gid then S.TakeGID(short, gid); return end
 
-    local face = text:match("^FACE\t([mf])$")
+    local face, picked = text:match("^FACE\t([mf])\t?(%a*)$")
 
     if face then
         local pr = S.profiles[short]
 
         if pr then
-            pr.female = (face == "f") or nil
+            pr.female, pr.picked = (face == "f") or nil, picked == "picked" or nil
             QuestiesBestiesDB.profiles = QuestiesBestiesDB.profiles or {}; QuestiesBestiesDB.profiles[short] = pr
 
             if S.UI_Update then S.UI_Update() end
@@ -3233,7 +3268,7 @@ local function onAddonMessage(prefix, text, chan, sender)
 
         local was = S.profiles[short]
 
-        S.profiles[short] = { name = (pname ~= "" and pname or short), race = normRace(prace), color = pcolor:sub(1, 12), female = was and was.female or nil }
+        S.profiles[short] = { name = (pname ~= "" and pname or short), race = normRace(prace), color = pcolor:sub(1, 12), female = was and was.female or nil, picked = was and was.picked or nil }
 
         if S.LooksLikeMe(short) then
             S.LearnMyName(short); S.profiles[short] = nil
