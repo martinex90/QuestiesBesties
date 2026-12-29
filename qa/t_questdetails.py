@@ -91,18 +91,18 @@ m.view._scripts.OnUpdate(m.view, .02)
 m.view._scripts.OnMouseUp(m.view, "LeftButton")
 IsMouseButtonDown = function() return false end''')
 check("small map: dragging moves it", do('return QuestiesBestiesDetails.blocks[1].map.st.ox ~= OX0 and QuestiesBestiesDetails.blocks[1].map.st.dragged'))
-check("small map: a drag doesn't open the full map", not do('return QuestiesBestiesMapViewer ~= nil and QuestiesBestiesMapViewer:IsShown()'))
+check("small map: a drag doesn't open the full map", do('return S.UI_CurrentTab()') != "map")
 
-# a plain click: Sterling's full map
+# a plain click: the Map tab
 do('''GetCursorPosition = function() return 100, 100 end
 local m = QuestiesBestiesDetails.blocks[1].map
 m.view._scripts.OnMouseDown(m.view, "LeftButton"); m.view._scripts.OnMouseUp(m.view, "LeftButton")''')
 sim.pump(1)
-check("small map: a click opens Sterling's full map", do('return QuestiesBestiesMapViewer ~= nil and QuestiesBestiesMapViewer:IsShown()'))
-check("full map: titled with the quest", do('return QuestiesBestiesMapViewer.title:GetText()') == "Long Road", do('return QuestiesBestiesMapViewer.title:GetText()'))
+check("small map: a click opens the Map tab", do('return S.UI_CurrentTab() == "map" and S.UI_Page("map"):IsVisible()'))
+check("full map: titled with the quest", do('return S.UI_Page("map").title:GetText()') == "Long Road", do('return S.UI_Page("map").title:GetText()'))
 
 # the full map: a pin on every spot, the list beside it, and a pin click sets the arrow
-m = do('''local w = QuestiesBestiesMapViewer; local out = { pins = {}, tips = {}, texts = {} }
+m = do('''local w = S.UI_Page("map"); local out = { pins = {}, tips = {}, texts = {} }
 local function walk(f)
     for _, r in ipairs(f._children) do if r._kind == "FontString" and r._shown and r:GetText() then out.texts[#out.texts + 1] = r:GetText() end end
     for _, c in ipairs(f._children) do
@@ -122,15 +122,20 @@ return out''')
 pins, tips, texts = [str(x) for x in m["pins"].values()], [clean(x) for x in m["tips"].values()], [clean(x) for x in m["texts"].values()]
 check("full map: a ! on each place it starts", pins == ["!", "!"], pins)
 check("full map: the pin names the NPC, spot and what to do", any(t.startswith("Warden Tal (4") for t in tips) and any(t.startswith("Long Road") and t.endswith("pick up") for t in tips), tips)
-check("full map: the side panel lists both places", "PICK UP" in texts and "TURN IN" in texts, texts)
+check("full map: the list has both places", "!" in texts and "?" in texts, texts)
 do('WP = nil; PIN._scripts.OnMouseUp(PIN, "LeftButton")')
 check("full map: a click on a pin sets the arrow", do('return WP ~= nil and WP.map') == 1500)
-do('OPENED = nil; OpenWorldMap = function(id) OPENED = id end; QuestiesBestiesMapViewer.world._scripts.OnClick(QuestiesBestiesMapViewer.world)')
+do('OPENED = nil; OpenWorldMap = function(id) OPENED = id end; S.UI_Page("map").world._scripts.OnClick(S.UI_Page("map").world)')
 check("full map: World map opens the game's map on that zone", do('return OPENED') == 1500)
 do('S.StopFollowing()'); sim.pump(1)
-check("full map: starting or stopping a path leaves it alone", do('return QuestiesBestiesMapViewer.title:GetText()') == "Long Road")
-do('QuestiesBestiesMapViewer:Hide()')
-check("full map: nothing on it once closed", do('return S.ViewerTag()') is None and not do('return QuestiesBestiesMapViewer:IsShown()'))
+check("full map: starting or stopping a path leaves it alone", do('return S.UI_Page("map").title:GetText()') == "Long Road")
+do('for _, b in ipairs(QuestiesBestiesFrame.Tabs) do if b:GetText() == "Map" then b._scripts.OnClick(b, "LeftButton") end end'); sim.pump(1)
+check("full map: a click on the tab goes back to the list or the path", do('return S.ViewerTag().what') != "quest", do('return S.ViewerTag().what'))
+do('S.UI_Tab("catchup")')
+
+# at the standard size and place the details fit beside the main window
+do('S.UI_QuestDetails(90)'); do('if not QuestiesBestiesDetails:IsShown() then S.UI_QuestDetails(90) end')
+check("the details fit beside the main window, on the screen", do('local a, b = QuestiesBestiesFrame, QuestiesBestiesDetails; return b:GetLeft() >= a:GetRight() and b:GetRight() <= UIParent:GetWidth() and a:GetLeft() >= 0 and a:GetTop() <= UIParent:GetHeight()'), do('local a, b = QuestiesBestiesFrame, QuestiesBestiesDetails; return table.concat({ a:GetLeft(), a:GetRight(), a:GetTop(), b:GetLeft(), b:GetRight() }, " ")'))
 
 # the place line sets the arrow
 do('QuestiesBestiesDetails.blocks[1].head._scripts.OnClick(QuestiesBestiesDetails.blocks[1].head)')

@@ -357,29 +357,32 @@ local function pathRowsFit(page)
     return n
 end
 
--- The standard window size, the same for every tab; only "Less" on Path collapses it. Dragging the corner makes it bigger or
--- narrower (opts.mainW and mainH): MIN_W to MAX_W wide, and up to the height of the screen.
-local STD_W, STD_H = 520, 510
-local MIN_W, MAX_W = 380, 760
+-- The standard window size, the same for every tab; only "Less" on Path collapses it, to SMALL_W wide. It's what the map with
+-- its list needs. Dragging the corner makes it bigger or narrower (opts.size): from MIN_W to MAX_W wide, within the screen.
+local STD_W, STD_H = 860, 510
+local MIN_W, MAX_W, SMALL_W = 380, 1300, 380
 local PAGES_TOP = -34   -- where a tab's page starts, under the title row
 local SHOW_SMALL = 0     -- "Less" shows only the active step
 local current = "catchup"
 
--- A window's largest height: the screen's, in the window's own units
-local function maxHeight(window)
-    return math.max(STD_H, math.floor((UIParent:GetHeight() or STD_H) * (UIParent:GetEffectiveScale() or 1) / (window:GetEffectiveScale() or 1)))
+-- The screen's width and height, in a window's own units: the most it can be
+local function screenSize(window)
+    local k = (UIParent:GetEffectiveScale() or 1) / (window:GetEffectiveScale() or 1)
+
+    return math.max(MIN_W, math.floor((UIParent:GetWidth() or STD_W) * k)), math.max(STD_H, math.floor((UIParent:GetHeight() or STD_H) * k))
 end
 
 -- Gives the window its size: yours, or the height a small view needs. Left alone while you're dragging the corner.
 local function fitWindow(small)
     if not main.sizing then
+        local size = S.Opt("size", { STD_W, STD_H })
+        local most, tallest = screenSize(main)
+        local width = math.max(MIN_W, math.min(MAX_W, most, size[1]))
+
         main.grip:SetShown(not small and not S.Opt("lock", false))
 
-        -- a saved width under the narrowest was the standard one before it got wider
-        local width = S.Opt("mainW", STD_W)
-
-        main:SetWidth(width < MIN_W and STD_W or math.min(MAX_W, width))
-        main:SetHeight(small or math.max(STD_H, math.min(maxHeight(main), S.Opt("mainH", STD_H))))
+        main:SetWidth(small and math.min(SMALL_W, width) or width)
+        main:SetHeight(small or math.max(STD_H, math.min(tallest, size[2])))
     end
 
     -- Blizzard's tabs run from corner to corner
@@ -393,11 +396,44 @@ local function extraHeight() return math.max(0, (main:GetHeight() or STD_H) - ST
 
 local tabOrder = {}   -- key -> index, for Blizzard's bottom tabs
 
+-- A tab's page, built the first time it's needed
+local function built(key)
+    if builders[key] then local build = builders[key]; builders[key] = nil; build(pages[key]) end
+
+    return pages[key]
+end
+
+-- The small view of "Less" on Path: no tabs, the page right under the title. The other tabs always have the full window.
+local function setCompact(on)
+    if (main.compact or false) == on then return end
+
+    main.compact = on
+
+    -- the top left corner stays where it is
+    local left, top = main:GetLeft(), main:GetTop()
+
+    if main:IsShown() and left and top then
+        main:ClearAllPoints(); main:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+
+        if QuestiesBestiesDB.pos and QuestiesBestiesDB.pos.QuestiesBestiesFrame then QuestiesBestiesDB.pos.QuestiesBestiesFrame = { "TOPLEFT", "BOTTOMLEFT", left, top } end
+    end
+
+    for _, tab in pairs(tabs) do tab:SetShown(not on) end
+
+    if main.inset then main.inset:SetPoint("TOPLEFT", 6, on and -30 or PAGES_TOP + 2) end
+
+    local page = pages.path
+
+    page.tlline:SetShown(not on)
+    page:ClearAllPoints(); page:SetPoint("TOPLEFT", 12, on and -38 or PAGES_TOP - 4); page:SetPoint("BOTTOMRIGHT", -12, 12)
+end
+
 -- Switches the main window to a tab (building it the first time)
 function S.UI_Tab(key)
     current = key
 
-    if builders[key] then local b = builders[key]; builders[key] = nil; b(pages[key]) end
+    built(key)
+    setCompact(key == "path" and not S.Opt("expanded", true))
 
     for k in pairs(tabs) do
         if pages[k] then if k == key then pages[k]:Show() else pages[k]:Hide() end end
@@ -410,11 +446,11 @@ function S.UI_Tab(key)
     if S.GuideTab then S.Safe("tips", S.GuideTab, key) end
 end
 
--- You walked into a new zone: the Catch-up tab follows, unless you picked a zone yourself.
+-- You walked into a new zone: the Catch-up tab and its list on the map follow, unless you picked a zone yourself.
 function S.UI_ZoneChanged()
     local page = pages.catchup
 
-    if page and not page.manual then page.follow = true; if current == "catchup" and main and main:IsShown() then S.UI_Update() end end
+    if page and not page.manual then page.follow = true; if (current == "catchup" or current == "map") and main and main:IsShown() then S.UI_Update() end end
 end
 
 -- For the tour and tips (Guide.lua): the main window, a tab's page, the tab showing now.
@@ -469,7 +505,7 @@ local function BuildPath(page)
 
     page.sb:SetPoint("TOPRIGHT", page.listArea, "TOPRIGHT", 0, 0); page.sb:SetPoint("BOTTOMRIGHT", page.listArea, "BOTTOMRIGHT", 0, 0)
     page.listArea:SetScript("OnMouseWheel", function(_, delta)
-        local maxRows = QuestiesBestiesDB.opts.expanded and pathRowsFit(page) or SHOW_SMALL
+        local maxRows = S.Opt("expanded", true) and pathRowsFit(page) or SHOW_SMALL
 
         if maxRows == 0 then return end
 
@@ -602,12 +638,12 @@ local function BuildPath(page)
 
     page.b3 = Button(page, "Map", 42); page.b3:SetPoint("BOTTOMRIGHT", 0, 0)
 
-    page.b3:SetScript("OnClick", function() S.UI_PathMap() end)
+    page.b3:SetScript("OnClick", function() S.UI_ShowMap({ what = "path" }) end)
 
     page.more = Button(page, "More", 44); page.more:SetPoint("RIGHT", page.b3, "LEFT", -4, 0)
     page.scrollHint = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.scrollHint:SetPoint("BOTTOM", page.undo, "TOP", 0, 6); page.scrollHint:SetPoint("LEFT", 0, 0); page.scrollHint:SetJustifyH("LEFT"); page.scrollHint:SetTextColor(.42, .46, .55)
 
-    page.more:SetScript("OnClick", function() QuestiesBestiesDB.opts.expanded = not QuestiesBestiesDB.opts.expanded; S.UI_Update() end)
+    page.more:SetScript("OnClick", function() QuestiesBestiesDB.opts.expanded = not S.Opt("expanded", true); S.UI_Update() end)
 
     page.empty = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.empty:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -16); page.empty:SetWidth(330); page.empty:SetJustifyH("LEFT"); page.empty:SetTextColor(.56, .6, .7)
 end
@@ -1468,6 +1504,51 @@ function S.UI_PartnerInfo(name)
     info:Show()
 end
 
+---------------------------------------------------------------------------
+-- See-through while you move, like the game's own map (Options > General > Opacity while you move)
+---------------------------------------------------------------------------
+local fader, faded = CreateFrame("Frame"), {}   -- faded: each window's opacity now
+local moving = false
+
+-- The opacity a window should have. While you move it goes down, but not for the one under the cursor, for the small step card
+-- (you follow that on the way) or for pop-ups that ask you something.
+local function wantedAlpha(window)
+    local full = S.Opt("alpha", 1)
+    local fades = window.bestiesSide ~= nil and not (window == main and main.compact)
+
+    if fader.preview then fades = fades and window ~= fader.preview elseif not moving or window:IsMouseOver() then fades = false end
+
+    return fades and math.min(full, S.Opt("moveAlpha", .5)) or full
+end
+
+-- Moves every window towards the opacity it should have; stops when they're there and you stand still
+local function fade(_, elapsed)
+    moving = IsPlayerMoving() or false
+
+    local busy = moving or fader.preview ~= nil
+
+    for _, window in ipairs(S.windows or {}) do
+        local now, want = faded[window] or S.Opt("alpha", 1), wantedAlpha(window)
+
+        if now ~= want then
+            local by = window:IsShown() and elapsed * 3 or 1
+
+            now = now < want and math.min(want, now + by) or math.max(want, now - by)
+            faded[window] = now; window:SetAlpha(now)
+
+            if now ~= want then busy = true end
+        end
+    end
+
+    if not busy then fader:SetScript("OnUpdate", nil) end
+end
+
+fader:RegisterEvent("PLAYER_STARTED_MOVING")
+fader:SetScript("OnEvent", function() fader:SetScript("OnUpdate", fade) end)
+
+-- Shows the windows as they are while you move, except the one with the slider you're dragging; nil: back to normal
+local function previewFade(window) fader.preview = window; fader:SetScript("OnUpdate", fade) end
+
 -- Options: three tabs (General, Sync, Quest status), each a scrolling page.
 -- optTabs(outer) makes the tab buttons; BuildOptions fills the pages.
 local OPT_TABS = { { "general", "General" }, { "sync", "Sync" }, { "status", "Quest status" } }
@@ -1652,19 +1733,38 @@ local function BuildOptions(outer)
 
     y = y - 50
 
-    -- see-through: the whole window (frame, text and buttons) at this opacity
-    local albl = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); albl:SetPoint("TOPLEFT", 4, y); albl:SetTextColor(.84, .86, .92)
-    local asl = CreateFrame("Slider", "QuestiesBestiesAlphaSlider", page, "OptionsSliderTemplate")
+    -- A slider for an opacity, 20% to 100%: whole windows, with their frame, text and buttons
+    local function Opacity(name, label, key, default)
+        local head = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); head:SetPoint("TOPLEFT", 4, y); head:SetTextColor(.84, .86, .92)
+        local slider = CreateFrame("Slider", name, page, "OptionsSliderTemplate")
 
-    asl:SetPoint("TOPLEFT", 4, y - 18); asl:SetWidth(200); asl:SetHeight(16)
-    asl:SetMinMaxValues(0.2, 1); asl:SetValueStep(0.05); asl:SetObeyStepOnDrag(true); asl:SetValue(S.Opt("alpha", 1))
+        slider:SetPoint("TOPLEFT", 4, y - 18); slider:SetWidth(200); slider:SetHeight(16)
+        slider:SetMinMaxValues(.2, 1); slider:SetValueStep(.05); slider:SetObeyStepOnDrag(true); slider:SetValue(S.Opt(key, default))
 
-    if QuestiesBestiesAlphaSliderLow then QuestiesBestiesAlphaSliderLow:SetText("20%"); QuestiesBestiesAlphaSliderHigh:SetText("100%"); QuestiesBestiesAlphaSliderText:SetText("") end
+        if _G[name .. "Low"] then _G[name .. "Low"]:SetText("20%"); _G[name .. "High"]:SetText("100%"); _G[name .. "Text"]:SetText("") end
 
-    albl:SetText(("Window opacity  %d%%"):format(S.Opt("alpha", 1) * 100))
-    asl:SetScript("OnValueChanged", function(_, v) v = math.floor(v * 20 + .5) / 20; QuestiesBestiesDB.opts.alpha = v; albl:SetText(("Window opacity  %d%%"):format(v * 100)); S.UI_ApplyOptions() end)
+        head:SetText((label .. "  %d%%"):format(S.Opt(key, default) * 100 + .5))
 
-    y = y - 50
+        slider:SetScript("OnValueChanged", function(_, value)
+            value = math.floor(value * 20 + .5) / 20
+            QuestiesBestiesDB.opts[key] = value; head:SetText((label .. "  %d%%"):format(value * 100 + .5))
+
+            S.UI_ApplyOptions()
+        end)
+
+        y = y - 50
+
+        return slider
+    end
+
+    Opacity("QuestiesBestiesAlphaSlider", "Window opacity", "alpha", 1)
+
+    -- you see what it does while you drag it
+    local moveSlider = Opacity("QuestiesBestiesMoveAlphaSlider", "Opacity while you move", "moveAlpha", .5)
+
+    moveSlider:HookScript("OnMouseDown", function() previewFade(QuestiesBestiesOptions) end)
+    moveSlider:HookScript("OnMouseUp", function() previewFade(nil) end)
+    moveSlider:HookScript("OnHide", function() previewFade(nil) end)
 
     Section("Accessibility")
     Row("Colour-blind mode", "cb", false, function()
@@ -1996,9 +2096,9 @@ end
 
 -- Applies the window size and opacity settings to every window
 function S.UI_ApplyOptions()
-    local sc, al = S.Opt("scale", 1), S.Opt("alpha", 1)
+    local sc = S.Opt("scale", 1)
 
-    for _, window in ipairs(S.windows or {}) do window:SetAlpha(al); window:SetScale(sc) end
+    for _, window in ipairs(S.windows or {}) do faded[window] = wantedAlpha(window); window:SetAlpha(faded[window]); window:SetScale(sc) end
 
     if QuestiesBestiesScaleSlider and QuestiesBestiesScaleSlider.Sync then QuestiesBestiesScaleSlider.Sync() end
     if main and main:IsShown() then S.UI_Update() end     -- a bigger scale leaves less room, and a locked window has no corner grip
@@ -2322,8 +2422,6 @@ local function BuildCatchup(page)
 
             local item = row.it
 
-            if S.ViewerTag() then S.ViewerLight(item.qid) end     -- its pin lights up on the map too
-
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 
             GameTooltip:AddLine(item.name, 1, 1, 1)
@@ -2354,7 +2452,7 @@ local function BuildCatchup(page)
             GameTooltip:Show()
         end)
 
-        row:SetScript("OnLeave", function() GameTooltip:Hide(); S.ViewerLight(nil) end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
         -- a click on a stop of the path through every zone shows its quests, or hides them again
         row:HookScript("OnClick", function() if row.leg then page.unfolded[row.leg.key] = not row.leg.open; S.UI_Update() end end)
@@ -2373,7 +2471,7 @@ local function BuildCatchup(page)
 
     page.map = Button(page, "Show on map", 92); page.map:SetPoint("LEFT", page.start, "RIGHT", 4, 0)
 
-    page.map:SetScript("OnClick", function() if page.zoneInfo then S.UI_ListMap({ what = "list", who = S.catchupWho, zone = page.zone }) end end)
+    page.map:SetScript("OnClick", function() if page.zoneInfo then S.UI_ShowMap({ what = "list", who = S.catchupWho, zone = page.zone }) end end)
 
     page.stop = Button(page, "Stop", 48); page.stop:SetPoint("LEFT", page.map, "RIGHT", 4, 0)
 
@@ -2861,13 +2959,14 @@ local function UpdateCatchup(page)
     local active = QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who == who and QuestiesBestiesDB.catchup.zone == page.zone
 
     page.start:SetEnabled(plan.total > 0); page.start:SetText(active and "Restart" or "Start path")
-    page.map:SetEnabled(plan.zone.map ~= nil)
+    page.map:SetEnabled(plan.zone.map ~= nil or plan.legs ~= nil)
     page.stop:SetShown(S.catchupLabel ~= nil)
 end
 
 ---------------------------------------------------------------------------
--- Show on map: the Catch-up list, or the catch-up path you're on, as numbered pins in the map window.
--- What the window shows is kept in its tag: { what = "list", who =, zone = } or { what = "path" }, plus sig, to spot changes.
+-- What the Map tab shows: the Catch-up list or the catch-up path you're on, as numbered pins, or one quest's places.
+-- Its tag says which: { what = "list", who =, zone = }, { what = "path" }, { what = "quest" } or { what = "none" }, plus sig, to
+-- spot changes.
 ---------------------------------------------------------------------------
 -- The Catch-up list as places, with the numbers its rows have: where to pick a quest up, or hand it in once it's in your
 -- log. Faded when it can't be done yet. "Not available to you" has numbers in the list but no places here.
@@ -2904,9 +3003,13 @@ local function listPlaces(plan)
     return here
 end
 
--- The steps left on the path as places, with their step numbers and a line from each to the next in the same zone
-local function pathPlaces()
-    local places, last = {}, nil
+-- The steps left on the path as places, with their step numbers and a line from each to the next in the same zone. With the
+-- All zones list: the steps it would take, with the numbers of its stops.
+local function pathPlaces(plan)
+    local places, last, steps = {}, nil, {}
+
+    for n, leg in ipairs(plan and plan.legs or {}) do for _, step in ipairs(leg.steps) do steps[#steps + 1] = { step = step, n = n } end end
+    for i = S.CurrentIndex(), plan and 0 or #S.steps do if not QuestiesBestiesDB.manual[i] then steps[#steps + 1] = { step = S.steps[i], n = i } end end
 
     -- Adds a stop
     local function add(i, step, kind, npc, map, x, y)
@@ -2923,10 +3026,10 @@ local function pathPlaces()
         places[#places + 1] = p
     end
 
-    for i = S.CurrentIndex(), #S.steps do
-        local step = S.steps[i]
+    for _, one in ipairs(steps) do
+        local step, i = one.step, one.n
 
-        if not QuestiesBestiesDB.manual[i] and not S.StepSatisfied(step) then
+        if not S.StepSatisfied(step) then
             if step.kind == "deliver" then
                 local from, to = (step.npc or ""):match("^(.-) >> (.*)$")
 
@@ -2940,11 +3043,13 @@ local function pathPlaces()
     return places
 end
 
--- What to show for a tag: title, places and the map to open on; nil when there's nothing left to show
+-- What to show for a tag: title, places, the map to open on, and what to say when there are no places; nil when there's no such list or path any more
 local function listMapContent(tag)
     local title, places, map
+    local note = "Nothing left to show."
 
-    if tag.what == "path" then
+    if tag.what == "none" then return "Map", {}, nil, "Your path shows here, or the list of the Catch-up tab."
+    elseif tag.what == "path" then
         if not S.catchupLabel then return nil end
 
         title, places = S.catchupLabel, pathPlaces()
@@ -2953,7 +3058,9 @@ local function listMapContent(tag)
 
         if not plan then return nil end
 
-        title, places, map = "Catch up to " .. S.CatchupLabel(tag.who) .. ": " .. plan.zone.name, listPlaces(plan), plan.zone.map
+        title, map = "Catch up to " .. S.CatchupLabel(tag.who) .. ": " .. plan.zone.name, plan.zone.map
+
+        if tag.zone == S.ALL_ZONES then places, note = pathPlaces(plan), not plan.legs and "Working out the path..." or nil else places = listPlaces(plan) end
     end
 
     -- open on the first zone that has something, the list's own zone if it does (its places come first)
@@ -2967,54 +3074,56 @@ local function listMapContent(tag)
 
     tag.sig = title .. "|" .. table.concat(bits, "|")
 
-    return title, places, map
+    return title, places, map, note
 end
 
--- Opens the map window on the Catch-up list or the path; closes it when it already shows that
-function S.UI_ListMap(tag)
-    local shown = S.ViewerTag()
+-- The Catch-up list's tag: its partners and zone, also when that tab hasn't been open yet. nil without a zone to show.
+local function listTag()
+    local page = built("catchup")
 
-    if shown and shown.what == tag.what and shown.who == tag.who and shown.zone == tag.zone then QuestiesBestiesMapViewer:Hide() return end
+    UpdateCatchup(page)
 
-    local title, places, map = listMapContent(tag)
-
-    if not (title and map) then msg("Nothing to show on the map.") return end
-
-    S.ViewerShowPlaces(title, places, map, tag)
+    return page.zoneInfo and (page.zoneInfo.map or page.zone == S.ALL_ZONES) and { what = "list", who = S.catchupWho, zone = page.zone } or nil
 end
 
--- The path you're on, on the map (Map on the Path tab, the minimap button, the key binding)
-function S.UI_PathMap()
-    if S.catchupLabel then S.UI_ListMap({ what = "path" }) else msg("No path yet. Start one on the Catch-up tab.") end
+local function sameTag(a, b) return a and b and a.what == b.what and a.who == b.who and a.zone == b.zone end
+
+-- Fills the Map tab: with what a tag says, else with the path you're on, else the Catch-up list. What it shows already keeps
+-- its zone and zoom.
+local function fillMap(tag)
+    built("map")
+
+    tag = tag or S.catchupLabel and { what = "path" } or listTag() or { what = "none" }
+
+    local was = S.ViewerTag()
+    local title, places, map, note = listMapContent(tag)
+
+    if not title then tag = { what = "none" }; title, places, map, note = listMapContent(tag) end
+    if sameTag(tag, was) and not was.empty then map = nil else map = map or C_Map.GetBestMapForUnit("player") end
+
+    tag.empty = #places == 0
+
+    S.ViewerShowPlaces(title, places, map, tag, note)
 end
 
--- Keeps the map in step while it shows the list or the path: quests picked up or handed in, another zone picked in Catch-up
-local function refreshListMap()
+-- Opens the Map tab, on what a tag says if you give one
+function S.UI_ShowMap(tag) fillMap(tag); main:Show(); S.UI_Tab("map") end
+
+-- The minimap button's right-click, /qb map and the key binding: the Map tab, or closed again when it's open
+function S.UI_PathMap() if main:IsShown() and current == "map" then main:Hide() else S.UI_ShowMap() end end
+
+-- A click on the tab itself: it's about what you were looking at, the path or the Catch-up list
+local function clickMapTab()
     local tag = S.ViewerTag()
 
-    if not tag or S.InCombat() then return end
-
-    local page = pages.catchup
-
-    if tag.what == "list" and main and main:IsShown() and current == "catchup" and page.zoneInfo and page.zoneInfo.map and (page.zone ~= tag.zone or S.catchupWho ~= tag.who) then
-        tag = { who = S.catchupWho, zone = page.zone, what = "list" }
-
-        local title, places, map = listMapContent(tag)
-
-        if title then S.ViewerShowPlaces(title, places, map, tag) end
-
-        return
-    end
-
-    local before = tag.sig
-    local title, places = listMapContent(tag)
-
-    if not title or #places == 0 then QuestiesBestiesMapViewer:Hide() elseif tag.sig ~= before then S.ViewerShowPlaces(title, places, nil, tag) end
+    if current == "path" and S.catchupLabel then fillMap({ what = "path" })
+    elseif current == "catchup" then fillMap(listTag())
+    elseif not tag or current == "map" and tag.what == "quest" then fillMap() end
 end
 
 ---------------------------------------------------------------------------
 -- Quest details: a chip for you and each partner, levels, reason and chain, what the quest asks and gives, then where it starts
--- and ends, each with a small map (click it for the full map). The place line puts the arrow there.
+-- and ends, each with a small map (click it for the Map tab). The place line puts the arrow there.
 ---------------------------------------------------------------------------
 local details
 local DETAILS_W, MAP_W, MAP_H = 330, 306, 160
@@ -3265,7 +3374,7 @@ local function layoutDetails()
         end
     end
 
-    local room = maxHeight(details) - 6 - rest
+    local room = select(2, screenSize(details)) - 6 - rest
     local open = story ~= nil and details.open == true
 
     stack(0)
@@ -3376,7 +3485,10 @@ function S.UI_QuestDetails(qid, item)
 
                 block.show()
 
-                block.map.onClick = function(map) if S.ViewerShowPlaces then S.ViewerShowPlaces(quest, places, map) end end
+                block.map.onClick = function(map)
+                    built("map"); S.ViewerShowPlaces(quest, places, map, { what = "quest" })
+                    main:Show(); S.UI_Tab("map")
+                end
             end
         end
     end
@@ -3846,7 +3958,7 @@ local function buildGrip()
 
         main:GetScript("OnDragStop")(main)
 
-        QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = math.floor(main:GetWidth() + .5), math.floor(main:GetHeight() + .5)
+        QuestiesBestiesDB.opts.size = { math.floor(main:GetWidth() + .5), math.floor(main:GetHeight() + .5) }
 
         paint(false)
         S.UI_Update()
@@ -3862,7 +3974,7 @@ local function buildGrip()
         local now = GetTime()
 
         if now - lastClick < .35 then
-            lastClick = 0; QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = nil, nil
+            lastClick = 0; QuestiesBestiesDB.opts.size = nil
 
             S.UI_Update()
 
@@ -3871,8 +3983,12 @@ local function buildGrip()
 
         lastClick = now
 
-        if main.SetResizeBounds then main:SetResizeBounds(MIN_W, STD_H, MAX_W, maxHeight(main))
-        else main:SetMinResize(MIN_W, STD_H); main:SetMaxResize(MAX_W, maxHeight(main)) end
+        local most, tallest = screenSize(main)
+
+        most = math.min(MAX_W, most)
+
+        if main.SetResizeBounds then main:SetResizeBounds(MIN_W, STD_H, most, tallest)
+        else main:SetMinResize(MIN_W, STD_H); main:SetMaxResize(most, tallest) end
 
         main.sizing = true
 
@@ -3915,10 +4031,14 @@ local function BuildMain()
     -- tabs: Blizzard's bottom tabs, hanging under the window
     main.Tabs = {}
 
-    for i, t in ipairs({ { "catchup", "Catch-up" }, { "path", "Path" }, { "sync", "Sync" } }) do
+    for i, t in ipairs({ { "catchup", "Catch-up" }, { "path", "Path" }, { "map", "Map" }, { "sync", "Sync" } }) do
         local button = S.BlizzTab(main, "QuestiesBestiesFrameTab" .. i, i, t[2])
 
-        button:SetScript("OnClick", function() S.UI_Tab(t[1]) end)
+        button:SetScript("OnClick", function()
+            if t[1] == "map" then clickMapTab() end
+
+            S.UI_Tab(t[1])
+        end)
 
         main.Tabs[i] = button; tabs[t[1]] = button; tabOrder[t[1]] = i
     end
@@ -3941,7 +4061,7 @@ local function BuildMain()
 
     main.notice:Hide()
 
-    for _, key in ipairs({ "path", "sync", "catchup" }) do
+    for _, key in ipairs({ "path", "map", "sync", "catchup" }) do
         local page = CreateFrame("Frame", nil, main); page:SetPoint("TOPLEFT", 12, PAGES_TOP - 4); page:SetPoint("BOTTOMRIGHT", -12, 12); page:Hide()
 
         page:SetFrameLevel(main:GetFrameLevel() + 3)
@@ -3951,7 +4071,7 @@ local function BuildMain()
 
     BuildPath(pages.path)
 
-    builders.sync, builders.catchup = BuildSync, BuildCatchup
+    builders.sync, builders.catchup, builders.map = BuildSync, BuildCatchup, S.ViewerBuild
 
     -- Options button in the title bar, left of the X
     main.optBtn = Button(main.top, "Options", 62); main.optBtn:SetPoint("RIGHT", main.close, "LEFT", -4, 0); main.optBtn:SetScale(.85)
@@ -3968,6 +4088,9 @@ local function BuildMain()
     -- title on the left, then (right-aligned) the version, Help, Options and the X: nothing can run into anything
     main.ver:SetPoint("RIGHT", main.helpBtn, "LEFT", -8, 0)
     main.right:ClearAllPoints(); main.right:SetPoint("RIGHT", main.ver, "LEFT", -8, 0)
+
+    -- until you drag it: a bit left of the middle, so a quest's details fit beside it
+    main:ClearAllPoints(); main:SetPoint("CENTER", UIParent, "CENTER", -150, 100)
     main:Restore()
     S.UI_ApplyOptions()
 
@@ -3975,6 +4098,27 @@ local function BuildMain()
     local acc = 0
 
     main:SetScript("OnUpdate", function(_, dt) acc = acc + dt; if acc > 1 then acc = 0; if main:IsShown() and current == "sync" then S.UI_Update() end end end)
+end
+
+-- Keeps the Map tab in step: quests picked up or handed in, a path that starts or stops, another zone you walk into
+local function UpdateMap()
+    fitWindow(); main.right:SetText("")
+
+    local tag = S.ViewerTag()
+
+    if not tag then fillMap()
+    elseif tag.what ~= "quest" then
+        if S.InCombat() then dirtyAfterCombat = true
+        elseif tag.what == "none" then fillMap()
+        elseif tag.what == "list" and pages.catchup.follow then fillMap(listTag())
+        else
+            local before = tag.sig
+
+            if not listMapContent(tag) then fillMap() elseif tag.sig ~= before then fillMap(tag) end
+        end
+    end
+
+    S.ViewerFit()
 end
 
 -- Fills the Path tab
@@ -4062,26 +4206,13 @@ local function UpdatePath(page)
 
     local shown = 0
 
-    if QuestiesBestiesDB.opts.expanded == nil then QuestiesBestiesDB.opts.expanded = true end
+    local compact = not S.Opt("expanded", true)
 
-    local compact = not QuestiesBestiesDB.opts.expanded
-
-    -- compact: no tabs, the page right under the title
-    if page.compactState ~= compact then
-        page.compactState = compact
-
-        for _, tab in pairs(tabs) do tab:SetShown(not compact) end
-
-        if main.inset then main.inset:SetPoint("TOPLEFT", 6, compact and -30 or PAGES_TOP + 2) end
-
-        page.tlline:SetShown(not compact)
-        page:ClearAllPoints(); page:SetPoint("TOPLEFT", 12, compact and -38 or PAGES_TOP - 4); page:SetPoint("BOTTOMRIGHT", -12, 12)
-    end
-
+    setCompact(compact)
     fitWindow(compact and 38 + 20 + 58 + 8 + 21 + 12)
 
-    local maxRows = QuestiesBestiesDB.opts.expanded and pathRowsFit(page) or SHOW_SMALL
-    local gap = QuestiesBestiesDB.opts.expanded and (page.rowGap or 18) or 18
+    local maxRows = S.Opt("expanded", true) and pathRowsFit(page) or SHOW_SMALL
+    local gap = not compact and (page.rowGap or 18) or 18
 
     if page.lastGap ~= gap then
         page.lastGap = gap
@@ -4090,7 +4221,7 @@ local function UpdatePath(page)
     end
 
     page.listArea:SetHeight(math.max(18, maxRows * gap))
-    page.more:SetText(QuestiesBestiesDB.opts.expanded and "Less" or "More")
+    page.more:SetText(compact and "More" or "Less")
 
     -- list window: by default the steps after the current one; wheel to look back at done steps
     if page.lastIndex ~= i then page.scrolled = false; page.lastIndex = i end
@@ -4254,18 +4385,18 @@ function S.UI_Update()
 
     S.Safe("the quest details", refreshDetails)
 
-    if not main or not main:IsShown() then S.Safe("the map's quest list", refreshListMap) return end
+    if not main or not main:IsShown() then return end
 
     versionNotice()
 
     -- a tab that hasn't been built yet (right after Apply rebuilds the windows) gets built before it's filled in
-    if builders[current] and pages[current] then local b = builders[current]; builders[current] = nil; b(pages[current]) end
+    built(current)
+
     if current == "path" then S.Safe("the Path tab", UpdatePath, pages.path)
+    elseif current == "map" then S.Safe("the Map tab", UpdateMap)
     elseif current == "sync" then S.Safe("the Sync tab", UpdateSync, pages.sync)
     elseif current == "catchup" then if catchupNow() then S.Safe("the Catch-up tab", UpdateCatchup, pages.catchup) end
     end
-
-    S.Safe("the map's quest list", refreshListMap)
 
     if pages.compare and pages.compare:IsShown() then UpdateCompare(pages.compare) end
     if addWin and addWin:IsShown() and addWin.refresh then S.Safe("the Add window", addWin.refresh) end
@@ -5109,7 +5240,7 @@ local function BuildMinimap()
         if step then GameTooltip:AddLine("Next: " .. S.StepLabel(step), .8, .83, .9, true) end
 
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("Left: window   Right: path on the map   Drag: move", .5, .8, 1)
+        GameTooltip:AddLine("Left: window   Right: map   Drag: move", .5, .8, 1)
         GameTooltip:Show()
     end)
 
@@ -5122,7 +5253,7 @@ end
 -- Key bindings (Bindings.xml)
 BINDING_HEADER_QUESTIESBESTIES = "QuestiesBesties"
 BINDING_NAME_QUESTIESBESTIES_DONE = "Mark current step done"
-BINDING_NAME_QUESTIESBESTIES_MAP = "Path on the map"
+BINDING_NAME_QUESTIESBESTIES_MAP = "Toggle map"
 BINDING_NAME_QUESTIESBESTIES_WINDOW = "Toggle window"
 
 -- The key bindings
@@ -5157,7 +5288,7 @@ function S.UI_Rebuild()
 
     S.windows, S.menus = {}, {}
     main, tabs, pages, builders = nil, {}, {}, {}
-    save, box, info, share, ask, cmpWin, optWin, profWin, every = nil, nil, nil, nil, nil, nil, nil, nil, nil
+    save, box, info, share, ask, cmpWin, optWin, profWin, every, details = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
     addWin, invWin, offWin = nil, nil, nil
 
     if S.GuideReset then S.GuideReset() end

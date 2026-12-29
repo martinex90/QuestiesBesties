@@ -97,9 +97,9 @@ you = full(61)["you"]
 check("you and your partners side by side on the quest's own line, you first", full(61)["lines"] == 0 and full(61)["left"] < you["left"] < you["right"] <= chips[0]["left"] < chips[0]["right"] <= chips[1]["left"] and chips[1]["over"] < 0, (you, chips))
 check("your chip says You, in your class colour", you["name"] == "You" and you["mark"] == "!" and you["state"] == "can", you)
 check("everybody is in the same place under every quest", len({ (r["you"]["left"], *(c["left"] for c in r["chips"])) for r in catchlist.rows(do) if r["quest"] }) == 1)
-do('QuestiesBestiesDB.opts.mainW = 380; S.UI_Update(); S.UI_Update()'); r = full(61)
+do('QuestiesBestiesDB.opts.size = { 380, 510 }; S.UI_Update(); S.UI_Update()'); r = full(61)
 check("a narrow window: they get a line of their own", r["lines"] == 1 and r["you"]["left"] < r["chips"][0]["left"] and all(c["over"] <= 0 for c in r["chips"]), r)
-do('QuestiesBestiesDB.opts.mainW = nil; S.UI_Update(); S.UI_Update()')
+do('QuestiesBestiesDB.opts.size = nil; S.UI_Update(); S.UI_Update()')
 can = lambda who, qid: tuple(do('return { S.CatchupCan("%s", %d) }' % (who, qid)).values())
 check("they can't: it says why", can(YSO, 73) == (False, "needs lvl 50") and can(YSO, 64) == (False, "Warrior only") and can(YSO, 66)[1] == "after Right Branch", [can(YSO, q) for q in (73, 64, 66)])
 do('QUESTIE_Q[72].requiredRaces = 4; S.FindPartner("%s").race = "Dwarf"' % YSO); dwarf = can(YSO, 72)[0]
@@ -135,10 +135,11 @@ for i = 1, 8 do
 end
 local all = {}; for _, p in ipairs(QuestiesBestiesDB.partners) do all[#all + 1] = p.name end
 S.CatchupPick(S.CatchupJoin(all)); S.UI_Update()''')
-ten = full(61); names = [c["name"] for c in ten["chips"]]
-check("ten partners: ten chips, on as many lines as it takes", len(names) == 10 == len(set(names)) and ten["lines"] == 2 and all(c["over"] <= 0 for c in ten["chips"]), (names, ten["lines"]))
+ten = full(61); check("ten partners at the standard size: one line of chips", ten["lines"] == 1 and all(c["over"] <= 0 for c in ten["chips"]), ten)
+do('QuestiesBestiesDB.opts.size = { 520, 510 }; S.UI_Update()'); ten = full(61); names = [c["name"] for c in ten["chips"]]
+check("in a narrower window: on as many lines as it takes", len(names) == 10 == len(set(names)) and ten["lines"] == 2 and all(c["over"] <= 0 for c in ten["chips"]), (names, ten["lines"]))
 check("a dark class colour is lighter on a chip", ten["chips"][-1]["name"] == "Ysolde" and [round(v, 2) for v in ten["chips"][2]["color"][:3]] == [.3, .61, .91], ten["chips"][2])
-do('for i = 1, 8 do table.remove(QuestiesBestiesDB.partners) end; S.CatchupPick(S.CatchupJoin({ "%s", "%s" })); S.UI_Update()' % (BRAN, YSO)); sim.pump(1)
+do('QuestiesBestiesDB.opts.size = nil; for i = 1, 8 do table.remove(QuestiesBestiesDB.partners) end; S.CatchupPick(S.CatchupJoin({ "%s", "%s" })); S.UI_Update()' % (BRAN, YSO)); sim.pump(1)
 
 # --- chains
 check("a quest in a chain says which step it is", row("Back to Tal")[1] == "step 2 of 7" and row("On Its Own")[1] == "", (row("Back to Tal"), row("On Its Own")))
@@ -169,7 +170,7 @@ check("the numbers of the quests themselves stay as they are on the map", row("O
 # --- a step's hover and details
 tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 61 and not r.chainStep then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
 check("hover the quest: its place in the chain", "Step 2 of 7 of its chain" in tip, tip)
-do('QuestiesBestiesDB.opts.mainH = 700; S.UI_Update(); S.UI_Update()')
+do('QuestiesBestiesDB.opts.size = { 520, 700 }; S.UI_Update(); S.UI_Update()')
 tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 3 then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
 check("hover a step: where it starts, and how far everyone is", any(t.startswith("Starts at  Far Guy") for t in tip) and "Brannoc: turned in" in tip and "Ysolde: can't pick it up: needs lvl 45" in tip, tip)
 do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 5 then r:GetScript("OnClick")(r) end end')
@@ -182,8 +183,8 @@ check("nothing opened by that", not do('return QuestiesBestiesDetails:IsShown()'
 # --- a long name comes before the step, and a wider window has room for all of it
 do('S.UI_Page("catchup").zone = 600; S.UI_Update()'); long = row("Assessing")
 check("a long name isn't cut off for the step", long[1] == "", rows())
-do('QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = 760, 510; S.UI_Update(); S.UI_Update()'); check("a wider window: 'step 1 of 2'", row("Assessing")[1] == "step 1 of 2", (do('return QuestiesBestiesFrame:GetWidth()'), rows()))
-do('QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = nil, nil; S.UI_Update(); S.UI_Update()')
+do('QuestiesBestiesDB.opts.size = { 760, 510 }; S.UI_Update(); S.UI_Update()'); check("a wider window: 'step 1 of 2'", row("Assessing")[1] == "step 1 of 2", (do('return QuestiesBestiesFrame:GetWidth()'), rows()))
+do('QuestiesBestiesDB.opts.size = nil; S.UI_Update(); S.UI_Update()')
 
 # --- it keeps up
 do('S.ReadCompleted = function() return { [60] = true, [61] = true } end; S.snaps["%s"].seq = 4; S.snaps["%s"].completed[61] = true; S.UI_Page("catchup").zone = 600; S.UI_Update()' % (YSO, YSO)); sim.pump(1)

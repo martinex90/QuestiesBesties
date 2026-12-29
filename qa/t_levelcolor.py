@@ -95,7 +95,7 @@ do('QuestiesBestiesDB.opts.catchupHideGrey = nil; S.UI_Page("catchup").search:Se
 check("the search still goes by the name", set(names()) == {"500"}, names())
 do('S.UI_Page("catchup").search:SetText("")')
 check("the count next to it", names("n").get("920") == "2 to catch up", names("n").get("920"))
-do('local old = S.CatchupZoneName; S.CatchupZoneName = function(area) return area == 920 and ("Very Long Name "):rep(4) .. "(dungeon)" or old(area) end; S.snaps["Brannoc Ashvale"].seq = 7')
+do('local old = S.CatchupZoneName; S.CatchupZoneName = function(area) return area == 920 and ("Very Long Name "):rep(12) .. "(dungeon)" or old(area) end; S.snaps["Brannoc Ashvale"].seq = 7')
 check("a name too long for that: only the number", names("n").get("920") == "2" and names("n").get("500") == "7 to catch up", (names("n").get("920"), names("n").get("500")))
 check("no errors", P.errors() == 0, P.errors())
 print("ALL OK" if ok else "SOME FAILED")

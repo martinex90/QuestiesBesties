@@ -402,10 +402,11 @@ local HELP =
                 "Catch-up tab: pick that friend and a zone, then Start path.",
                 "Path tab: follow the steps. The arrow moves to each next stop." } },
         { h = "Getting around" },
-        { l = { "The minimap button opens this window. Right-click it for your path on the map.",
+        { l = { "The minimap button opens this window. Right-click it for the map.",
                 "Options is in the title bar. Everything is also a slash command: type /qb for the list.",
                 "Keybinds: Escape > Key Bindings > QuestiesBesties.",
-                "Windows can be dragged anywhere and remember where you left them." } },
+                "Windows can be dragged anywhere and remember where you left them. The main one gets bigger or smaller by its bottom right corner.",
+                "They go see-through while you move, except under your mouse. Options > General > Opacity while you move sets how much; 100% turns it off." } },
     } },
     { "sync", "Partners and sync",
     {
@@ -453,7 +454,7 @@ local HELP =
         { h = "Path order" },
         { l = { "Shortest: the shortest walk from where you stand, picking up before doing before turning in.",
                 "Their order: the order your partner finished them in. For one partner at a time." } },
-        { p = "Click a quest for its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log. Start path sends the list to the Path tab. Show on map puts the list's numbers on a map." },
+        { p = "Click a quest for its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log. Start path sends the list to the Path tab. Show on map puts the list's numbers on the Map tab." },
     } },
     { "path", "Path",
     {
@@ -471,7 +472,9 @@ local HELP =
                 "Undo: takes back your last Done or jump.",
                 "Clear: takes the path away. You can start it again on the Catch-up tab.",
                 "Less / More: a small view with only the current step.",
-                "Map: the path's steps on a map." } },
+                "Map: the path's steps on the Map tab." } },
+        { h = "The Map tab" },
+        { p = "Shows your path, or the Catch-up list when that's the tab you come from, with the same numbers. Next to the map is the list of quests: hover one to see its pins, click it to go there. Scroll to zoom, drag to move the map, and click a pin to put the arrow on it." },
     } },
     { "status", "Quest status",
     {

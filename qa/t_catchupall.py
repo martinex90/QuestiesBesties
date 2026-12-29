@@ -309,7 +309,7 @@ click("Loner Far"); check("a click on a quest under a stop opens its details", g
 g.do('QuestiesBestiesDetails:Hide()')
 check("the line above says what's in it", "6 quests to go" in g.do('return S.UI_Page("catchup").summary:GetText()') and "The path has 4 stops:" in g.do('return S.UI_Page("catchup").summary:GetText()'), g.do('return S.UI_Page("catchup").summary:GetText()'))
 check("looking at it starts nothing", g.steps() == [] and g.do('return S.catchupLabel') is None)
-check("Show on map is for one zone", not g.do('return S.UI_Page("catchup").map:IsEnabled()'))
+check("Show on map is for all zones too", g.do('return S.UI_Page("catchup").map:IsEnabled()'))
 g.do('local page = S.UI_Page("catchup"); page.start:GetScript("OnClick")(page.start)')
 check("Start path opens the Path tab, which says what's going on", g.do('return S.UI_CurrentTab()') == "path" and "Working out the path" in g.do('return S.UI_Page("path").card.q:GetText()'))
 g.wait(); check("and then has the first step", "Loner Here" in g.do('return S.UI_Page("path").card.q:GetText()') or "Chain One" in g.do('return S.UI_Page("path").card.q:GetText()'), g.do('return S.UI_Page("path").card.q:GetText()'))
