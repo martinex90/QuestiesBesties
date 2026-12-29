@@ -1965,7 +1965,7 @@ local TEXT_X = 8
 local function addFold(row, height, onClick)
     row.bar = row:CreateTexture(nil, "BACKGROUND"); row.barGlow = row:CreateTexture(nil, "HIGHLIGHT"); row.barGlow:SetBlendMode("ADD"); row.barGlow:SetAlpha(.4)
 
-    for _, texture in ipairs({ row.bar, row.barGlow }) do texture:SetPoint("TOPLEFT", 0, -1); texture:SetPoint("BOTTOMRIGHT", 0, 1); texture:Hide() end
+    for _, texture in ipairs({ row.bar, row.barGlow }) do texture:SetPoint("LEFT"); texture:SetPoint("RIGHT"); texture:SetHeight(math.min(height - 2, 20)); texture:Hide() end
 
     row.fold = CreateFrame("Button", nil, row); row.fold:SetPoint("RIGHT", 0, 0); row.fold:SetSize(FOLD_W - 4, height); row.fold:Hide()
     row.fold.icon = row.fold:CreateTexture(nil, "ARTWORK"); row.fold.icon:SetPoint("CENTER", 0, 0)
@@ -2149,7 +2149,7 @@ local function BuildCatchup(page)
     page.legend:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- plan list
-    local PH = 22     -- the pictures on two chips under each other just stay apart
+    local PH = 26     -- some air between the lines, and the pictures on two chips under each other stay apart
 
     page.plan = CreateFrame("Frame", nil, page); page.plan:SetPoint("TOPLEFT", 0, -30); page.plan:SetPoint("BOTTOMRIGHT", 0, 30)
 

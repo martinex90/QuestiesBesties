@@ -53,7 +53,7 @@ return table.concat(bad, " ")''')
 
 base = counts()
 check("standard size at first", size() == (920, 560), size())
-check("the rows it always had", base["plan"] == 20 and base["sync"] == 6, base)
+check("the rows it always had", base["plan"] == 17 and base["sync"] == 6, base)
 check("the grip is there", do('return QuestiesBestiesFrame.grip:IsShown()'))
 do('S.UI_Tab("catchup"); S.UI_Update()')
 
