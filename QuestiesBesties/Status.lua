@@ -27,21 +27,13 @@ local function inMyGroup(name)
     return (UnitInParty and UnitInParty(n)) or (UnitInRaid and UnitInRaid(n)) and true or false
 end
 
--- People in the Sync list with the eye on whose quest log we have (never yourself), sorted by name.
+-- The partners to say something about: the ones with the eye on, or only those in your group
 local function knownSnaps()
+    if not S.Opt("statusGroupOnly", false) then return S.ShownPartners() end
+
     local out = {}
-    local groupOnly = S.Opt("statusGroupOnly", false)
-    local me = UnitName("player")
 
-    for _, partner in ipairs(S.Partners and S.Partners() or {}) do
-        local snap = S.snaps and S.snaps[partner.name]
-
-        if type(snap) == "table" and type(snap.log) == "table" and partner.name ~= me and not (S.IsMe and S.IsMe(partner.name)) and partner.show ~= false and (not groupOnly or inMyGroup(partner.name)) then
-            out[#out + 1] = { name = partner.name, sn = snap }
-        end
-    end
-
-    table.sort(out, function(a, b) return a.name < b.name end)
+    for _, one in ipairs(S.ShownPartners()) do if inMyGroup(one.name) then out[#out + 1] = one end end
 
     return out
 end

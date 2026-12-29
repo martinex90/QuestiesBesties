@@ -20,7 +20,7 @@ repeat
     end
     page.offset = last + 5
     S.UI_Update()
-until page.offset == last
+until page.offset == last or next(out) == nil
 page.offset = 0
 S.UI_Update()
 return out

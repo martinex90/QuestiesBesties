@@ -928,7 +928,7 @@ end
 -- its map, which an add-on's code can break. So they look on every update what the map shows.
 ---------------------------------------------------------------------------
 local world
-local LIST_TOP, LIST_FOOT = 54, 34        -- the room above and under the list
+local LIST_TOP, LIST_FOOT = 29, 34        -- the room above and under the list
 local ALL_W = 76                          -- the All zones button
 
 -- Is our tab the one that's open on the game's map?
@@ -1003,7 +1003,6 @@ local function fillWorld(map)
 
     panel.title:SetText(content.title or ""); panel.title:SetPoint("RIGHT", content.one and -ALL_W - 14 or -10, 0)
     panel.all:SetShown(content.one == true)
-    panel.who:Refresh()
     panel.switch:SetShown(S.catchupLabel ~= nil); panel.switch:SetText(onPath and "This zone" or "Your path")
     panel.go:SetText(onPath and "Stop path" or "Start path"); panel.go:SetEnabled(onPath or content.start ~= nil)
 
@@ -1109,15 +1108,10 @@ function S.GameMapBuild()
 
     S.RockFloor(panel)
 
-    panel.label = panel:CreateFontString(nil, "OVERLAY", S.FONT); panel.label:SetPoint("TOPLEFT", 10, -9); panel.label:SetText("Catch up to"); panel.label:SetTextColor(S.LabelColor())
-    panel.who = S.UI_PartnerPick(panel); panel.who:SetPoint("LEFT", panel.label, "RIGHT", 6, 0)
-    panel.switch = S.UI_Button(panel, "This zone", 76); panel.switch:SetPoint("TOPRIGHT", -8, -5)
-    panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal"); panel.title:SetPoint("TOPLEFT", 10, -34); panel.title:SetPoint("RIGHT", -10, 0); panel.title:SetJustifyH("LEFT"); panel.title:SetWordWrap(false)
-
-    panel.switch:SetScript("OnClick", function() world.path = not world.onPath; world.all, world.map = nil, nil end)
+    panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal"); panel.title:SetPoint("TOPLEFT", 10, -9); panel.title:SetPoint("RIGHT", -10, 0); panel.title:SetJustifyH("LEFT"); panel.title:SetWordWrap(false)
 
     -- back to the zones that have something, from one zone or your path
-    panel.all = S.UI_Button(panel, "All zones", ALL_W); panel.all:SetPoint("TOPRIGHT", -8, -29)
+    panel.all = S.UI_Button(panel, "All zones", ALL_W); panel.all:SetPoint("TOPRIGHT", -8, -4)
 
     panel.all:SetScript("OnClick", function() world.all, world.map = true, nil end)
 
@@ -1129,8 +1123,13 @@ function S.GameMapBuild()
     panel.go = S.UI_Button(panel, "Start path", 86); panel.go:SetPoint("BOTTOMLEFT", 6, 8)
     panel.open = S.UI_Button(panel, "Open window", 100); panel.open:SetPoint("BOTTOMRIGHT", -8, 8)
 
+    -- while you're on a path: from its steps to the zone on the map, and back
+    panel.switch = S.UI_Button(panel, "This zone", 76); panel.switch:SetPoint("LEFT", panel.go, "RIGHT", 4, 0)
+
+    panel.switch:SetScript("OnClick", function() world.path = not world.onPath; world.all, world.map = nil, nil end)
+
     panel.go:SetScript("OnClick", function()
-        if world.onPath then S.StopFollowing() elseif world.start and S.CatchupStart(S.catchupWho, world.start) then world.path, world.all = nil, nil end
+        if world.onPath then S.StopFollowing() elseif world.start and S.CatchupStart(S.CatchupWho(), world.start) then world.path, world.all = nil, nil end
 
         world.map = nil
 

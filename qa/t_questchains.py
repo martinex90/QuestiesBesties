@@ -63,7 +63,7 @@ local function snap(name, done, log)
 end
 snap("%s", { 60, 61, 62, 63, 70, 71, 72, 73, 74, 94, 110, 111, 112, 113 }, { [65] = { title = "Right Branch", complete = false, objs = { "4/9 Gnolls" } } })
 snap("%s", { 60, 70 }, { [61] = { title = "Back to Tal", complete = true, objs = {} }, [71] = { title = "Two Things", complete = false, objs = {} } })
-S.catchupWho = S.CatchupJoin({ "%s", "%s" })
+EYES(S, S.CatchupJoin({ "%s", "%s" }))
 S.UI_Toggle(true)
 ''' % (BRAN, YSO, BRAN, YSO, BRAN, YSO))
 
@@ -76,7 +76,7 @@ def row(text, among=None): return next((r for r in (among or rows()) if text in 
 def fold(qid): return do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == %d and not r.chainStep and r.fold:IsShown() then r.fold:GetScript("OnClick")(r.fold); return true end end return false' % qid)
 
 # --- before Questie's quests have all been read: what the list itself knows
-at = [int(x) for x in do('for _, g in ipairs(S.CatchupPlan(S.catchupWho, 500).groups) do for _, it in ipairs(g.items) do if it.qid == 61 then local c = S.CatchupChain(S.catchupWho, 61, it.chain); return { c.at, #c } end end end').values()]
+at = [int(x) for x in do('for _, g in ipairs(S.CatchupPlan(S.CatchupWho(), 500).groups) do for _, it in ipairs(g.items) do if it.qid == 61 then local c = S.CatchupChain(S.CatchupWho(), 61, it.chain); return { c.at, #c } end end end').values()]
 check("right away: the chain as far as the list knows it", at == [2, 3], at)
 catchlist.open_all(do, sim.pump); r = rows()
 
@@ -126,10 +126,10 @@ check("one that leads to a quest they did, or have, is gone for them", can(YSO, 
 check("one that's only there during another quest", can(BRAN, 98) == (True,) and can(YSO, 98) == (False, "only during Right Branch"), (can(BRAN, 98), can(YSO, 98)))
 check("'one of these' done: the other list doesn't count", can(YSO, 99) == (True,), can(YSO, 99))
 do('for id = 96, 99 do QUESTIE_Q[id] = nil end')
-do('local s = S.snaps["%s"]; KEPT = { s.log, s.completed }; s.log, s.completed, s.seq = {}, { [60] = true, [61] = true }, s.seq + 1; S.CatchupPick("%s"); S.UI_Update()' % (BRAN, BRAN))
+do('local s = S.snaps["%s"]; KEPT = { s.log, s.completed }; s.log, s.completed, s.seq = {}, { [60] = true, [61] = true }, s.seq + 1; EYES(S, "%s"); S.UI_Update()' % (BRAN, BRAN))
 check("a chain where they aren't ahead of you: which step it is, but no +", row("Back to Tal")[1].startswith("step 2 of") and not any(r["fold"] for r in listed() if r["quest"]), listed())
 do('local s = S.snaps["%s"]; s.log, s.completed, s.seq = KEPT[1], KEPT[2], s.seq + 1' % BRAN)
-do('S.CatchupPick("%s"); S.UI_Update()' % YSO); one = full(70)
+do('EYES(S, "%s"); S.UI_Update()' % YSO); one = full(70)
 check("one partner: the chip is on the quest's own line", one["lines"] == 0 and [c["name"] for c in one["chips"]] == ["Ysolde"] and one["chips"][0]["left"] > one["left"], one)
 do('''RAID_CLASS_COLORS.SHAMAN = { r = 0, g = .44, b = .87 }
 for i = 1, 8 do
@@ -138,12 +138,12 @@ for i = 1, 8 do
     S.snaps[name] = { log = {}, completed = { [60] = true }, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = name }
 end
 local all = {}; for _, p in ipairs(QuestiesBestiesDB.partners) do all[#all + 1] = p.name end
-S.CatchupPick(S.CatchupJoin(all)); S.UI_Update()''')
+EYES(S, S.CatchupJoin(all)); S.UI_Update()''')
 ten = full(61); check("ten partners at the standard size: a line of chips under the quest", ten["lines"] == 1 and all(c["over"] <= 0 for c in ten["chips"]), ten)
 do('QuestiesBestiesDB.opts.size = { 520, 510 }; S.UI_Update()'); ten = full(61); names = [c["name"] for c in ten["chips"]]
 check("in a narrower window: on as many lines as it takes", len(names) == 10 == len(set(names)) and ten["lines"] == 3 and all(c["over"] <= 0 for c in ten["chips"]), (names, ten["lines"]))
 check("a dark class colour is lighter on a chip", ten["chips"][-1]["name"] == "Ysolde" and [round(v, 2) for v in ten["chips"][2]["color"][:3]] == [.3, .61, .91], ten["chips"][2])
-do('QuestiesBestiesDB.opts.size = nil; for i = 1, 8 do table.remove(QuestiesBestiesDB.partners) end; S.CatchupPick(S.CatchupJoin({ "%s", "%s" })); S.UI_Update()' % (BRAN, YSO)); sim.pump(1)
+do('QuestiesBestiesDB.opts.size = nil; for i = 1, 8 do table.remove(QuestiesBestiesDB.partners) end; EYES(S, S.CatchupJoin({ "%s", "%s" })); S.UI_Update()' % (BRAN, YSO)); sim.pump(1)
 
 # --- chains
 check("a quest in a chain says which step it is", row("Back to Tal")[1] == "step 2 of 7" and row("On Its Own")[1] == "", (row("Back to Tal"), row("On Its Own")))

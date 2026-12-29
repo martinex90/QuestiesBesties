@@ -63,7 +63,7 @@ mix = R.L.eval('''function(S) local seen = {}; local n = 0
 check("quest status: all four states across quests, steady per quest", mix == 4, mix)
 check("test partners in a quest have objective lines", R.L.eval('function(S) for q = 100, 400 do for _, e in ipairs(S.QuestPartnerStatus(q)) do if e.state == "log" and not (e.objs and #e.objs > 0) then return false end end end return true end')(R.S))
 check("quest status uses nicknames", R.L.eval('function(S) return S.QuestPartnerStatus(187)[1].name end')(R.S) == "Bran")
-check("Catch-up picks Bran", R.L.eval('function(S) return S.catchupWho end')(R.S) == "Brannoc Ashvale")
+check("Catch-up has the test partners", R.L.eval('function(S) return S.CatchupWho() end')(R.S).count("+") >= 1)
 check("no TomTom arrow touched", R.L.eval('function(S) return true end')(R.S))
 check("chat says nothing is saved or sent", any("Test mode on: nothing is saved or sent" in c for c in R.chat()))
 names = [R.L.eval('function(S, i) local p = S.PartnersSorted()[i]; return p and p.name end')(R.S, i) for i in range(1, 6)]

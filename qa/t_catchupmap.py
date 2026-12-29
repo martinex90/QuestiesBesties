@@ -37,7 +37,7 @@ S.snaps["Brannoc Ashvale"] = { log = {}, completed = { [301] = true, [302] = tru
 do('S.UI_Toggle(true); S.UI_Tab("catchup"); S.UI_Update()')
 
 # The quests of a zone's list, with their place in it
-def rows(): return {int(k): int(v) for k, v in do('local out, n = {}, 0; for _, group in ipairs(S.CatchupPlan(S.catchupWho, 500).groups) do for _, it in ipairs(group.items) do n = n + 1; out[it.qid] = n end end return out').items()}
+def rows(): return {int(k): int(v) for k, v in do('local out, n = {}, 0; for _, group in ipairs(S.CatchupPlan(S.CatchupWho(), 500).groups) do for _, it in ipairs(group.items) do n = n + 1; out[it.qid] = n end end return out').items()}
 
 # The shown pins: text, faded, lit, and the quests on them
 def pins():
@@ -50,7 +50,7 @@ return out''')
     return [{"text": str(p["text"]), "faded": float(p["alpha"]) < .9, "lit": bool(p["lit"]), "quests": sorted(int(q) for q in p["quests"].values()), "pin": p["pin"]} for p in r.values()]
 def pin(qid): return next((p for p in pins() if qid in p["quests"]), None)
 def showing(): return do('return S.UI_CurrentTab() == "map" and S.UI_Page("map"):IsVisible()')
-def click_map(): do('S.UI_ShowMap({ what = "list", who = S.catchupWho, zone = 500 })'); sim.pump(1)
+def click_map(): do('S.UI_ShowMap({ what = "list", who = S.CatchupWho(), zone = 500 })'); sim.pump(1)
 def side():
     r = do('''local out = {}
 local function walk(f) for _, c in ipairs(f._children) do if c._shown then if rawget(c, "row") and rawget(c, "badge") then out[#out + 1] = { n = c.badge:GetText(), kind = c.mark:GetText(), label = c.label:GetText(), sub = c.sub:GetText() } end; walk(c) end end end
@@ -129,7 +129,7 @@ tab = lambda key: (do('for _, b in ipairs(QuestiesBestiesFrame.Tabs) do if b:Get
 title = lambda: str(do('return S.UI_Page("map").title:GetText()'))
 tab("Sync"); tab("Map")
 check("away and back by the tabs: still zoomed in", showing() and "zoom" in str(do('return S.UI_Page("map").sub:GetText()')))
-do('S.UI_ShowMap({ what = "list", who = S.catchupWho, zone = 600 })'); sim.pump(1)
+do('S.UI_ShowMap({ what = "list", who = S.CatchupWho(), zone = 600 })'); sim.pump(1)
 check("another zone: the tab shows that one, not zoomed in", pin(310) is not None and "Riverpaw" in title() and "zoom" not in str(do('return S.UI_Page("map").sub:GetText()')), (pins(), title()))
 click_map(); do('S.UI_PathMap()'); check("a right-click on the minimap button closes it", not do('return QuestiesBestiesFrame:IsShown()'))
 do('S.UI_PathMap()'); sim.pump(1); check("and opens it", showing() and title().startswith("Catch up to"), title())
@@ -155,7 +155,7 @@ check("you stop the path: the Catch-up list instead", title().startswith("Catch 
 
 # All zones: the steps the path would take, numbered like the stops in the list
 do('S.UI_Tab("catchup"); S.UI_Update()'); sim.pump(3); do('local b = S.UI_Page("catchup").map; b._scripts.OnClick(b, "LeftButton")'); sim.pump(1)
-legs = do('local out = {}; for i, l in ipairs(S.CatchupPlan(S.catchupWho, S.ALL_ZONES).legs or {}) do for _, s in ipairs(l.steps) do out[#out + 1] = i end end return out')
+legs = do('local out = {}; for i, l in ipairs(S.CatchupPlan(S.CatchupWho(), S.ALL_ZONES).legs or {}) do for _, s in ipairs(l.steps) do out[#out + 1] = i end end return out')
 check("All zones: its stops are on the map", "All zones" in title() and len(pins()) > 0 and sorted({int(x["n"]) for x in side()}) == sorted({int(n) for n in legs.values()}), (title(), side()))
 do('HEADS = {}')
 heads = lambda: do('''local out = {}; local function walk(f) for _, c in ipairs(f._children) do if c._shown then if rawget(c, "chev") then out[#out + 1] = c.chev:GetText() .. c.name:GetText(); HEADS[c.name:GetText()] = c end; walk(c) end end end walk(S.UI_Page("map")); return table.concat(out, " ")''')

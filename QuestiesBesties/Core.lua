@@ -1127,8 +1127,23 @@ function S.SetNickname(name, nick)
     QuestiesBestiesDB.nicknames[name] = (nick ~= "" and nick:sub(1, 16)) or nil
 end
 
--- Eye on the Sync page: show this partner in tooltips and the quest log (default on).
+-- Eye on the Sync page: this partner counts for Catch-up and shows in tooltips and the quest log (default on).
 function S.PartnerShown(p) return p and p.show ~= false end
+
+-- The partners with the eye on whose quests we have (never yourself), sorted by name: { { name =, sn = their quests } }
+function S.ShownPartners()
+    local out, me = {}, UnitName("player")
+
+    for _, partner in ipairs(S.Partners()) do
+        local snap = S.snaps[partner.name]
+
+        if type(snap) == "table" and type(snap.log) == "table" and partner.name ~= me and not S.IsMe(partner.name) and S.PartnerShown(partner) then out[#out + 1] = { name = partner.name, sn = snap } end
+    end
+
+    table.sort(out, function(a, b) return a.name < b.name end)
+
+    return out
+end
 
 -- Class token for a partner (group, friends list or guild roster), for a colour before they've sent a profile.
 function S.PartnerClass(name)
@@ -4029,7 +4044,7 @@ function S.TestModeOn()
 
     real = { db = QuestiesBestiesDB, snaps = S.snaps, profiles = S.profiles, addonVers = S.addonVers, sync = S.sync,
              PartnerStatus = S.PartnerStatus, MyName = S.MyName, IsFlaggedDone = S.IsFlaggedDone, ReadCompleted = S.ReadCompleted, ReadLog = S.ReadLog, pending = S.pending, QuestPartnerStatus = S.QuestPartnerStatus,
-             legs = S.legs, catchupLabel = S.catchupLabel, catchupWho = S.catchupWho, manual = deepCopy(QuestiesBestiesDB.manual or {}) }
+             legs = S.legs, catchupLabel = S.catchupLabel, manual = deepCopy(QuestiesBestiesDB.manual or {}) }
     local db = deepCopy(QuestiesBestiesDB)
 
     db.partners, db.snaps, db.profiles, db.nicknames, db.favs = {}, {}, {}, {}, {}
@@ -4170,9 +4185,7 @@ function S.TestModeOn()
 
     S.Refresh()
 
-    -- Catch-up on Bran, and a path in Stranglethorn on the Path tab
-    S.catchupWho = "Brannoc Ashvale"
-
+    -- a path in Stranglethorn on the Path tab, to catch up to Bran
     S.StopFollowing()
 
     if S.HasQuestie and S.HasQuestie() then S.Safe("test mode path", S.CatchupStart, "Brannoc Ashvale", 33, true) end
@@ -4201,7 +4214,7 @@ function S.TestModeOff(quiet)
     -- your real path and check-offs back as they were
     S.Refresh()
 
-    S.catchupLabel, S.catchupWho = r.catchupLabel, r.catchupWho
+    S.catchupLabel = r.catchupLabel
 
     S.Safe("test mode off", S.SetLegs, r.legs or {})
 

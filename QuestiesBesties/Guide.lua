@@ -120,7 +120,7 @@ local STEPS =
         body = "Click |cffffd100+ Add|r and type a friend's character name, or pick someone it found in your party, guild or friends list (Battle.net too).\n\nThey get a prompt to accept. After that your quest logs sync by themselves whenever you're both online. Never online together? Right-click a partner for Offline sync." },
     { tab = "catchup", title = "Catch up",
         target = function(page) return page.plan end, pad = 3,
-        body = "Pick the friend. You get the quests they did that you haven't, zone by zone in the best order. Click a zone to see its quests.\n\n|cffffd100Start path|r turns that list into steps. For one zone, open the game's map: our tab on its edge has the quests there.",
+        body = "The quests your friends did that you haven't, zone by zone in the best order. Click a zone to see its quests.\n\n|cffffd100Start path|r turns that list into steps. For one zone, open the game's map: our tab on its edge has the quests there.",
         extra = function() if not S.HasAddon("Questie") then return "\n\n|cfff3c56bThis tab needs Questie, which isn't installed.|r" end end },
     { tab = "path", title = "Follow the path",
         target = function(page) return page.card end, pad = 3,
@@ -209,7 +209,7 @@ function S.TourRunning() return tour ~= nil end
 -- One-time tips: the first time a tab opens, if the tour didn't already cover it.
 local TIPS =
 {
-    catchup = { "Catch-up", "Pick a friend to see the quests they did that you haven't, zone by zone. Start path turns the list into steps you can follow. For one zone, open the game's map: our tab is on its edge. Tick more than one friend to catch up to all of them at once." },
+    catchup = { "Catch-up", "The quests your friends did that you haven't, zone by zone. Start path turns the list into steps you can follow. For one zone, open the game's map: our tab is on its edge. The eye on the Sync tab says which friends count." },
     path = { "Path", "Your next step is on the card, with the rest listed under it. Start one on the Catch-up tab. Auto arrow points at each step in turn." },
     sync = { "Sync", "Your partners. + Add invites a friend; they accept and your quest logs stay in step whenever you're both online. Right-click a partner for Compare, Offline sync and more." },
 }
@@ -416,8 +416,8 @@ local HELP =
         { h = "What syncs" },
         { p = "Your quest log, your finished quests (in the order you did them), and your level. The first sync sends everything; after that only changes go out. Auto sync runs at login, when a partner comes online or joins your group, and every 5 minutes. If something still looks wrong, right-click them > Sync now: you both send everything again. Sync all does that with everyone online." },
         { h = "The partner list" },
-        { l = { "Eye: show or hide that partner's status lines on tooltips and in the quest log.",
-                "Right-click: Sync now, Offline sync, Compare, Catch up, quest sharing, nickname, remove.",
+        { l = { "Eye: who you see. With it off, a partner doesn't count for Catch-up and isn't on tooltips or in the quest log. They still sync.",
+                "Right-click: Sync now, Offline sync, Compare, quest sharing, nickname, remove.",
                 "Online needs them on your friends list, in your guild or in your group. Otherwise it says Can't tell; sync still works." } },
         { h = "Version notices" },
         { l = { "|cfff3c56bOutdated|r: their copy is older than yours. Sync still works. Newer features may not until they update.",
@@ -452,10 +452,10 @@ local HELP =
         { h = "Chains" },
         { p = "\"Step 2 of 4\" means the quest is part of a chain. A + at the end of the line means a partner is ahead of you in it: click it to see the steps they did, or are on, that you haven't done." },
         { h = "Several partners" },
-        { p = "Tick more than one in Catch up to. The list then has every quest at least one of them did." },
+        { p = "Everyone with the eye on (Sync tab) counts: the list has every quest at least one of them did." },
         { h = "Path order" },
         { l = { "Shortest: the shortest walk from where you stand, picking up before doing before turning in.",
-                "Their order: the order your partner finished them in. For one partner at a time." } },
+                "Their order: the order your partner finished them in, when only one has the eye on." } },
         { p = "Click a quest for its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log, and Focus shows in Questie where to do it. Start path sends the list to the Path tab. Show on map puts the list's numbers on the Map tab." },
     } },
     { "path", "Path",

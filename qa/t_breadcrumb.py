@@ -36,7 +36,7 @@ local all = {}; for id in pairs(Q) do all[id] = true end
 QuestiesBestiesDB.partners = { { name = "%s", on = true, k1 = "aa", k2 = "bb" }, { name = "%s", on = true, k1 = "cc", k2 = "dd" } }
 S.snaps["%s"] = { log = {}, completed = all, rank = {}, seq = 3, at = time(), level = 40, source = "live", name = "%s" }
 S.snaps["%s"] = { log = { [40] = { title = "See the Warden", objs = {} } }, completed = {}, rank = {}, seq = 3, at = time(), level = 40, source = "live", name = "%s" }
-S.CatchupPick("%s")''' % (BRAN, YSO, BRAN, BRAN, YSO, YSO, BRAN)); catchlist.open_all(do, sim.pump)
+EYES(S, "%s")''' % (BRAN, YSO, BRAN, BRAN, YSO, YSO, BRAN)); catchlist.open_all(do, sim.pump)
 def rows(): return [clean(r["text"]) for r in catchlist.rows(do)]
 def row(name): return next((r for r in catchlist.rows(do) if name in str(r["text"])), None)
 
@@ -45,9 +45,9 @@ check("the quest it leads to isn't 'Not available to you'", not any("Not availab
 check("it hangs off the breadcrumb in your log, like the rest of the chain", len(r) == 3 and set(r[1:]) == { "On Its Own", "See the Warden" } and row("See the Warden")["step"] == "step 1 of 4", r)
 do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 40 then r.fold._scripts.OnClick(r.fold) end end'); sim.pump(1)
 check("the + shows the steps after it", [clean(x["text"]) for x in catchlist.rows(do) if x["chain"]] == ["2.  The Warden's Work", "3.  More Work", "4.  All Done"], rows())
-item = lambda key: do('for _, it in ipairs(S.CatchupPlan(S.catchupWho, 500).ordered) do if it.qid == 41 then return it.%s end end' % key)
+item = lambda key: do('for _, it in ipairs(S.CatchupPlan(S.CatchupWho(), 500).ordered) do if it.qid == 41 then return it.%s end end' % key)
 check("what it says it waits for", item("state") == "locked" and item("why") == "Requires: See the Warden (in your log)", (item("state"), item("why")))
-do('for _, it in ipairs(S.CatchupPlan(S.catchupWho, 500).ordered) do if it.qid == 41 then S.UI_QuestDetails(41, it) end end')
+do('for _, it in ipairs(S.CatchupPlan(S.CatchupWho(), 500).ordered) do if it.qid == 41 then S.UI_QuestDetails(41, it) end end')
 info = clean(do('return QuestiesBestiesDetails.info:GetText()'))
 check("the details say it once", info.count("See the Warden") == 1 and "Step 2 of 4 of its chain" in info, info)
 do('QuestiesBestiesDetails:Hide(); S.UI_QuestDetails(41)'); info = clean(do('return QuestiesBestiesDetails.info:GetText()'))

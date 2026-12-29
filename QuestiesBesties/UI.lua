@@ -913,6 +913,16 @@ local function SetStatus(tex, state)
 end
 
 -- The Sync tab: you, your partners, the last sync
+-- Turns a partner's eye on or off
+local function toggleEye(partner)
+    partner.show = not S.PartnerShown(partner)
+
+    if pages.catchup then pages.catchup.offset = 0; pages.catchup.unfolded = {} end
+    if S.UpdateQuestLogStatus then pcall(S.UpdateQuestLogStatus) end
+
+    S.UI_Update()
+end
+
 local function BuildSync(page)
     local y = -18     -- under the portrait
 
@@ -982,7 +992,7 @@ local function BuildSync(page)
     ph:SetJustifyH("LEFT"); ph:SetWordWrap(false); ph:SetTextColor(.54, .58, .66)
 
     -- icons instead of words, so it fits beside + Add
-    ph:SetText("|TInterface\\AddOns\\QuestiesBesties\\Media\\star:11:11:0:0:32:32:0:32:0:32:255:209:64|t favourite   |TInterface\\AddOns\\QuestiesBesties\\Media\\eye:11:11|t tooltips   right-click: more")
+    ph:SetText("|TInterface\\AddOns\\QuestiesBesties\\Media\\star:11:11:0:0:32:32:0:32:0:32:255:209:64|t favourite   |TInterface\\AddOns\\QuestiesBesties\\Media\\eye:11:11|t show   right-click: more")
 
     page.phint = ph
 
@@ -1027,21 +1037,13 @@ local function BuildSync(page)
         row.sel = row:CreateTexture(nil, "BACKGROUND"); row.sel:SetAllPoints(); row.sel:SetColorTexture(S.AR, S.AG, S.AB, .1); row.sel:Hide()
         row.line = row:CreateTexture(nil, "BACKGROUND", nil, 1); row.line:SetPoint("BOTTOMLEFT", 4, 0); row.line:SetPoint("BOTTOMRIGHT", -4, 0); row.line:SetHeight(1); row.line:SetColorTexture(1, 1, 1, .06)
 
-        -- eye: show in tooltips and the quest log (sync on/off lives in the right-click menu)
+        -- eye: who you see, in Catch-up, tooltips and the quest log (sync on/off lives in the right-click menu)
         row.eye = CreateFrame("Button", nil, row); row.eye:SetSize(18, 18); row.eye:SetPoint("LEFT", 6, 0)
         row.eye.tex = row.eye:CreateTexture(nil, "ARTWORK"); row.eye.tex:SetAllPoints()
 
-        row.eye:SetScript("OnClick", function()
-            if not row.p then return end
+        row.eye:SetScript("OnClick", function() if row.p then toggleEye(row.p) end end)
 
-            row.p.show = (row.p.show == false) and true or false
-
-            if S.UpdateQuestLogStatus then pcall(S.UpdateQuestLogStatus) end
-
-            S.UI_Update()
-        end)
-
-        row.eye:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine("Show in tooltips and the quest log", 1, 1, 1); GameTooltip:AddLine((row.p and S.PartnerShown(row.p)) and "On. Click to hide their status lines." or "Off. Click to show their status lines.", .7, .74, .84, true); GameTooltip:Show() end)
+        row.eye:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine("Show in Catch-up, tooltips and the quest log", 1, 1, 1); GameTooltip:AddLine((row.p and S.PartnerShown(row.p)) and "On. Click to leave them out." or "Off. Click to show them again.", .7, .74, .84, true); GameTooltip:Show() end)
         row.eye:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
         -- face, softly tinted with their colour, with a thin outline in it
@@ -1255,10 +1257,9 @@ function S.UI_PartnerMenu(name)
         { text = "Sync now", func = function() S.SyncNow(name) end },
         { text = "Offline sync...", func = function() S.UI_Offline(name) end },
         { text = "Compare", disabled = S.snaps[name] == nil, func = function() S.UI_Compare(name) end },
-        { text = "Catch up to them", disabled = S.snaps[name] == nil, func = function() S.CatchupPick(name); S.UI_Tab("catchup") end },
         { text = "Quest sharing...", disabled = not inGrp, func = function() if S.UI_ShareWindow then S.UI_ShareWindow(name) end end },
         { text = "Show detailed info", func = function() S.UI_PartnerInfo(name) end },
-        { text = "Show in tooltips and log", checked = partner and S.PartnerShown(partner), func = function() if partner then partner.show = (partner.show == false) and true or false; if S.UpdateQuestLogStatus then pcall(S.UpdateQuestLogStatus) end; S.UI_Update() end end },
+        { text = "Show in Catch-up, tooltips and log", checked = partner and S.PartnerShown(partner), func = function() if partner then toggleEye(partner) end end },
         { text = "Sync with " .. label, checked = partner and partner.on, func = function() if partner then partner.on = not partner.on; if partner.on and S.PartnerOnline(partner.name) then S.RequestPartner(partner.name); S.ScheduleBroadcast() end; S.UI_Update() end end },
         { text = (partner and S.IsFav(partner)) and "Remove from favourites" or "Add to favourites", disabled = not (partner and S.ValidGUID(partner.guid)) or (not S.IsFav(partner) and #S.Favs() >= S.MAX_FAVS), func = function() if partner then S.ToggleFav(partner) end end },
         { text = "Set nickname...", func = function() S.UI_SetNicknamePrompt(name) end },
@@ -2017,17 +2018,6 @@ local function partnerState(name, qid)
     return ok and "can" or "cannot", why, needs
 end
 
--- Text in a partner's class colour
-function S.InClassColor(name, text)
-    local partner = S.FindPartner(name)
-
-    if not (partner and partner.class) then return text end
-
-    local r, g, b = S.ClassRGB(partner.class)
-
-    return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + .5), math.floor(g * 255 + .5), math.floor(b * 255 + .5), text)
-end
-
 -- The levels of a zone's quests, "10-18", in the difficulty colour of the one nearest your level. nil without any.
 local function spanText(levels)
     local color = levels and S.QuestLevelColor(levels.near)
@@ -2070,7 +2060,7 @@ function S.UI_QuestTip(owner, anchor, item, step, to)
         if sp then GameTooltip:AddDoubleLine("The quest it requires starts at", S.SpotText(sp), .56, .6, .7, .9, .92, 1) end
     end
 
-    local chain = item.state and item.state ~= "other" and S.CatchupChain(S.catchupWho, item.qid, item.chain)
+    local chain = item.state and item.state ~= "other" and S.CatchupChain(S.CatchupWho(), item.qid, item.chain)
 
     if to then GameTooltip:AddLine(("Steps %d to %d of its chain"):format(step, to), .56, .6, .7)
     elseif chain then GameTooltip:AddLine(("Step %d of %d of its chain"):format(chain.at, #chain), .56, .6, .7) end
@@ -2078,59 +2068,18 @@ function S.UI_QuestTip(owner, anchor, item, step, to)
     GameTooltip:Show()
 end
 
--- Ticks a partner or takes the tick off; somebody stays ticked
-local function tickPartner(name)
-    local names, had = {}, false
+-- What to say when there's nobody to catch up to
+local function nobodyText()
+    for _, partner in ipairs(S.Partners()) do if S.snaps[partner.name] then return "No partner is shown. Click the eye next to someone on the Sync tab." end end
 
-    for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do if one == name then had = true else names[#names + 1] = one end end
-
-    if not had then names[#names + 1] = name end
-    if #names > 0 then S.CatchupPick(S.CatchupJoin(names)); pages.catchup.offset = 0; pages.catchup.unfolded = {} end
-
-    S.UI_Update()
-end
-
--- The menu: a box for every partner whose quests are here
-local function partnerItems()
-    local items, ticked = {}, {}
-
-    for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do ticked[one] = true end
-    for _, partner in ipairs(S.Partners()) do
-        local name = partner.name
-
-        if S.snaps[name] then items[#items + 1] = { text = S.InClassColor(name, S.PartnerLabel(name)), box = true, checked = ticked[name] == true, stay = partnerItems, func = function() tickPartner(name) end } end
-    end
-
-    if #items == 0 then items[1] = { text = "Nobody synced yet", disabled = true } end
-
-    return items
-end
-
--- The dropdown for who to catch up to
-function S.UI_PartnerPick(parent) return Dropdown(parent, 112, function() return S.catchupWho and S.CatchupLabel(S.catchupWho) or "pick someone" end, partnerItems) end
-
--- Who to catch up to when nobody is picked: the ones from last time, else the first partner
-local function whoToCatch()
-    S.catchupWho = S.CatchupJoin(S.CatchupMembers(S.catchupWho)) or S.CatchupJoin(S.CatchupMembers(QuestiesBestiesDB.catchupWho))
-
-    if not S.catchupWho then
-        for _, partner in ipairs(S.Partners()) do if S.snaps[partner.name] and not S.catchupWho then S.catchupWho = partner.name end end
-    end
-
-    return S.catchupWho
+    return "Sync with a partner first. Their quests show up here."
 end
 
 local function BuildCatchup(page)
     local y = 0
 
-    page.whoLabel = page:CreateFontString(nil, "OVERLAY", S.FONT); page.whoLabel:SetPoint("TOPLEFT", S.BESIDE_PORTRAIT, y - 5); page.whoLabel:SetText("Catch up to"); page.whoLabel:SetTextColor(S.LabelColor())
-
-    page.who = S.UI_PartnerPick(page)
-
-    page.who:SetPoint("LEFT", page.whoLabel, "RIGHT", 6, 0)
-
     -- how many quests there are to go
-    page.summary = page:CreateFontString(nil, "OVERLAY", S.FONT); page.summary:SetPoint("TOPLEFT", page.who, "TOPRIGHT", 12, -5); page.summary:SetPoint("RIGHT", -4, 0); page.summary:SetJustifyH("LEFT"); page.summary:SetTextColor(.7, .74, .84); page.summary:SetWordWrap(false)
+    page.summary = page:CreateFontString(nil, "OVERLAY", S.FONT); page.summary:SetPoint("TOPLEFT", S.BESIDE_PORTRAIT, -5); page.summary:SetPoint("RIGHT", -4, 0); page.summary:SetJustifyH("LEFT"); page.summary:SetTextColor(.7, .74, .84); page.summary:SetWordWrap(false)
 
     page:HookScript("OnShow", function() page.here = nil end)
 
@@ -2243,23 +2192,23 @@ local function BuildCatchup(page)
     -- buttons
     page.start = Button(page, "Start path", 86); page.start:SetPoint("BOTTOMLEFT", 0, 0)   -- same spot and spacing as the Path row
 
-    page.start:SetScript("OnClick", function() if S.catchupWho and S.CatchupStart(S.catchupWho, S.ALL_ZONES) then S.UI_Tab("path") end end)
+    page.start:SetScript("OnClick", function() if S.CatchupWho() and S.CatchupStart(S.CatchupWho(), S.ALL_ZONES) then S.UI_Tab("path") end end)
 
     page.map = Button(page, "Show on map", 92); page.map:SetPoint("LEFT", page.start, "RIGHT", 4, 0)
 
-    page.map:SetScript("OnClick", function() S.UI_ShowMap({ what = "list", who = S.catchupWho, zone = S.ALL_ZONES }) end)
+    page.map:SetScript("OnClick", function() S.UI_ShowMap({ what = "list", who = S.CatchupWho(), zone = S.ALL_ZONES }) end)
 
     page.stop = Button(page, "Stop", 48); page.stop:SetPoint("LEFT", page.map, "RIGHT", 4, 0)
 
     -- path order: the order your partner did them, or the shortest walk
-    page.order = Dropdown(page, 92, function() return S.CatchupOrder(S.catchupWho) == "theirs" and "Their order" or "Shortest" end, function()
-        local many = #S.CatchupMembers(S.catchupWho) > 1
+    page.order = Dropdown(page, 92, function() return S.CatchupOrder(S.CatchupWho()) == "theirs" and "Their order" or "Shortest" end, function()
+        local many = #S.CatchupMembers(S.CatchupWho()) > 1
 
         local function pick(v) QuestiesBestiesDB.opts.catchupOrder = v; page.order:Refresh(); if S.catchupLabel and QuestiesBestiesDB.catchup then local catchup = QuestiesBestiesDB.catchup; S.CatchupStart(catchup.who, catchup.zone) end; S.UI_Update() end
 
         return { { text = "Path order", isTitle = true },
-                 { text = many and "Their order (one partner at a time)" or "Their order (how " .. (S.catchupWho and S.PartnerLabel(S.catchupWho) or "they") .. " did it)", disabled = many, checked = S.CatchupOrder(S.catchupWho) == "theirs", func = function() pick("theirs") end },
-                 { text = "Shortest route", checked = S.CatchupOrder(S.catchupWho) ~= "theirs", func = function() pick("route") end } }
+                 { text = many and "Their order (one partner at a time)" or "Their order (how " .. (S.CatchupWho() and S.PartnerLabel(S.CatchupWho()) or "they") .. " did it)", disabled = many, checked = S.CatchupOrder(S.CatchupWho()) == "theirs", func = function() pick("theirs") end },
+                 { text = "Shortest route", checked = S.CatchupOrder(S.CatchupWho()) ~= "theirs", func = function() pick("route") end } }
     end)
 
     page.order:SetPoint("BOTTOMRIGHT", 0, 0); page.order:SetHeight(21)   -- same height as the buttons it shares the row with
@@ -2300,7 +2249,7 @@ end
 -- items: the quests in the list. Returns { names = the partners, heads = their names on the chips, widths =, at = where each starts
 -- on its line, both in that order, per = how many on a line, total = how wide a line is }
 local function chipColumns(parent, room, items)
-    local names = S.CatchupMembers(S.catchupWho)
+    local names = S.CatchupMembers(S.CatchupWho())
     local heads, needs = chipParts(parent, names)
     local columns = { names = names, heads = heads, widths = {}, at = {}, per = #names + 1, total = -CHIP_GAP }
     local widest = 0
@@ -2421,7 +2370,7 @@ local function whyCannot(name, qid)
         local text = why:gsub("^Requires: ", "")
 
         -- a chain of quests that all have the same name: say which step
-        local chain = S.QuestName(needs) == S.QuestName(qid) and S.CatchupChain(S.catchupWho, qid)
+        local chain = S.QuestName(needs) == S.QuestName(qid) and S.CatchupChain(S.CatchupWho(), qid)
 
         for i, step in ipairs(chain or {}) do if step.qid == needs then text = text .. ", step " .. i end end
 
@@ -2717,10 +2666,10 @@ end
 local function UpdateCatchup(page)
     fitWindow(); main.right:SetText("")
 
-    local who = whoToCatch()
-    local names = S.CatchupMembers(S.catchupWho)
+    local who = S.CatchupWho()
+    local names = S.CatchupMembers(who)
 
-    page.who:Refresh(); page.order:Refresh()
+    page.order:Refresh()
 
     for _, r in ipairs(page.planRows) do r:Hide() end
 
@@ -2736,7 +2685,7 @@ local function UpdateCatchup(page)
         return
     end
 
-    if not who then page.planEmpty:SetText("Sync with a partner first. Their quests show up here."); page.toSync:Show() return end
+    if not who then page.planEmpty:SetText(nobodyText()); page.toSync:Show() return end
     if #zones == 0 then page.planEmpty:SetText("You're caught up with " .. (#names > 1 and "your " or "") .. S.CatchupLabel(who) .. " everywhere.") return end
 
     local plan = S.CatchupPlan(who, S.ALL_ZONES)
@@ -2989,14 +2938,14 @@ end
 -- else (or with all) the zones that have something. { title =, places = see S.ViewerShowPlaces; one with open = a map leads to that
 -- zone, note =, start = the zone key Start path takes, chips = with everyone's chips, one = it isn't about all zones }
 function S.UI_GameMap(map, onPath, all)
-    local who = whoToCatch()
+    local who = S.CatchupWho()
 
     if onPath then return { title = S.catchupLabel, places = pathPlaces(), note = "Nothing left to do.", one = true } end
 
     local zones = who and S.CatchupZones(who)
 
     if not S.HasAddon("Questie") or who and not zones then return { places = {}, note = "Catch-up needs Questie." } end
-    if not who then return { places = {}, note = "Sync with a partner first. Their quests show up here." } end
+    if not who then return { places = {}, note = nobodyText() } end
 
     local here
 
@@ -3023,7 +2972,7 @@ end
 
 -- The Catch-up list's tag, also when that tab hasn't been open yet; nil without anything on it
 local function listTag()
-    local who = whoToCatch()
+    local who = S.CatchupWho()
     local zones = who and S.CatchupZones(who)
 
     return zones and #zones > 0 and { what = "list", who = who, zone = S.ALL_ZONES } or nil
@@ -3061,6 +3010,7 @@ local function clickMapTab()
 
     if current == "path" and S.catchupLabel then fillMap({ what = "path" })
     elseif current == "catchup" then fillMap(listTag())
+    elseif tag and tag.what == "list" and tag.who ~= S.CatchupWho() then fillMap(listTag())     -- somebody's eye went on or off
     elseif not tag or current == "map" and tag.what == "quest" then fillMap() end
 end
 
@@ -3425,7 +3375,7 @@ function S.UI_QuestDetails(qid, item)
     if facts.before and not (item and item.after == facts.before) then lines[#lines + 1] = "Requires: " .. facts.before end
 
     -- its place in its chain
-    local who = not item and QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who or S.catchupWho
+    local who = not item and QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who or S.CatchupWho()
     local chain = S.CatchupChain(who, qid, item and item.chain)
 
     if chain then lines[#lines + 1] = ("Step %d of %d of its chain"):format(chain.at, #chain) end

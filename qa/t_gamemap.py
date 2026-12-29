@@ -31,7 +31,7 @@ QuestiesBestiesDB.partners = { { name = "%s", on = true, k1 = "aa", k2 = "bb", c
 local all = {}; for id in pairs(Q) do all[id] = true end
 S.snaps["%s"] = { log = {}, completed = all, rank = {}, seq = 3, at = time(), level = 40, source = "live", name = "%s" }
 S.snaps["%s"] = { log = {}, completed = { [301] = true }, rank = {}, seq = 3, at = time(), level = 40, source = "live", name = "%s" }
-S.CatchupPick(S.CatchupJoin({ "%s", "%s" })); QuestiesBestiesFrame:Hide()
+EYES(S, S.CatchupJoin({ "%s", "%s" })); QuestiesBestiesFrame:Hide()
 TAB, PANEL = QuestiesBestiesMapTab, QuestiesBestiesMapPanel
 CALLED = {}
 for _, name in ipairs({ "Hide", "Show", "SetPoint", "ClearAllPoints", "SetParent", "SetSize", "SetScale", "SetScript", "HookScript", "SetFrameLevel" }) do
@@ -130,7 +130,7 @@ push("switch"); check("your path is still there", title().startswith("Catching u
 do('PANEL.switch._scripts.OnClick(PANEL.switch)'); sim.pump(1); check("This zone: the list again", "Riverglades" in title() and clean(do('return PANEL.switch:GetText()')) == "Your path", title())
 do('PANEL.switch._scripts.OnClick(PANEL.switch)'); sim.pump(1); do('PANEL.go._scripts.OnClick(PANEL.go)'); sim.pump(1)
 check("Stop path: it's stopped, and the list is back", do('return S.catchupLabel == nil') and "Riverglades" in title() and not do('return PANEL.switch:IsShown()'), title())
-do('PANEL.open._scripts.OnClick(PANEL.open)'); sim.pump(1); check("Open window: Catch-up on that zone", do('return QuestiesBestiesFrame:IsShown() and S.UI_CurrentTab() == "catchup" and #S.CatchupPlan(S.catchupWho, "all").legs > 1') and stops()["Riverglades"] and not stops()["Riverpaw Hollow"], stops())
+do('PANEL.open._scripts.OnClick(PANEL.open)'); sim.pump(1); check("Open window: Catch-up on that zone", do('return QuestiesBestiesFrame:IsShown() and S.UI_CurrentTab() == "catchup" and #S.CatchupPlan(S.CatchupWho(), "all").legs > 1') and stops()["Riverglades"] and not stops()["Riverpaw Hollow"], stops())
 do('S.UI_Page("catchup").unfolded = {}; S.UI_ShowCatchup(600)'); sim.pump(1); check("...for another zone: that one", stops()["Riverpaw Hollow"], stops()); do('QuestiesBestiesFrame:Hide()')
 
 # --- the quest log comes back

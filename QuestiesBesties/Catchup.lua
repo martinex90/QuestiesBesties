@@ -546,8 +546,14 @@ function S.CatchupState(name, qid)
     return "log", progress and progress:gsub("^(%d+) of (%d+) done$", "%1/%2") or nil
 end
 
--- Chooses who to catch up to on the Catch-up tab, and keeps it for the next time you log in
-function S.CatchupPick(who) S.catchupWho = who; QuestiesBestiesDB.catchupWho = who end
+-- Who to catch up to: the partners with the eye on (Sync tab) whose quests are here, together. Nil for nobody.
+function S.CatchupWho()
+    local names = {}
+
+    for i, one in ipairs(S.ShownPartners()) do names[i] = one.name end
+
+    return S.CatchupJoin(names)
+end
 
 -- Forgets the lists of groups of partners that aren't looked at or followed any more: there are many ways to tick them
 local function forgetGroups(but)
