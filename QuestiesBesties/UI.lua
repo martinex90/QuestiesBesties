@@ -2038,6 +2038,9 @@ local MARK_W = 32
 -- The room for the + or - at the end of a row
 local FOLD_W = 18
 
+-- Where a row's text starts: clear of the edge of the bar behind a row that opens
+local TEXT_X = 8
+
 -- Where the partners' chips under a quest start, and the space between two
 local CHIP_X, CHIP_GAP = 18, 3
 
@@ -2236,7 +2239,7 @@ local function BuildCatchup(page)
     page.hdrLine = page.hdr:CreateTexture(nil, "ARTWORK"); page.hdrLine:SetPoint("BOTTOMLEFT", 2, -1); page.hdrLine:SetPoint("BOTTOMRIGHT", -12, -1); page.hdrLine:SetHeight(1); page.hdrLine:SetColorTexture(S.AR, S.AG, S.AB, .35)
 
     -- plan list
-    local PH = 16
+    local PH = 18
 
     page.plan = CreateFrame("Frame", nil, page); page.plan:SetPoint("TOPLEFT", page.zoneBox, "BOTTOMLEFT", 0, -42); page.plan:SetPoint("BOTTOMRIGHT", 0, 30)
 
@@ -2262,6 +2265,11 @@ local function BuildCatchup(page)
         row = CreateFrame("Button", nil, page.plan); row:SetHeight(PH); row:SetPoint("TOPLEFT", 0, -(i - 1) * PH); row:SetPoint("RIGHT", -10, 0)
         row.hl = row:CreateTexture(nil, "HIGHLIGHT"); row.hl:SetAllPoints(); row.hl:SetColorTexture(S.AR, S.AG, S.AB, .1)
 
+        -- a row that opens has the framed bar behind it that the game's own lists have (see setFold)
+        row.bar = row:CreateTexture(nil, "BACKGROUND"); row.barGlow = row:CreateTexture(nil, "HIGHLIGHT"); row.barGlow:SetBlendMode("ADD"); row.barGlow:SetAlpha(.4)
+
+        for _, texture in ipairs({ row.bar, row.barGlow }) do texture:SetPoint("TOPLEFT", 0, -1); texture:SetPoint("BOTTOMRIGHT", 0, 1); texture:Hide() end
+
         -- three columns: quest (takes what it needs, capped), starts at (the rest), level (fixed)
         row.text = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.text:SetPoint("LEFT", 4, 0); row.text:SetJustifyH("LEFT"); row.text:SetWordWrap(false)
         row.lvl = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.lvl:SetPoint("RIGHT", -4 - FOLD_W, 0); row.lvl:SetWidth(34); row.lvl:SetJustifyH("RIGHT"); row.lvl:SetWordWrap(false)
@@ -2281,6 +2289,10 @@ local function BuildCatchup(page)
 
             S.UI_Update()
         end)
+
+        -- the bar stays lit while you're on its + or -
+        row.fold:SetScript("OnEnter", function() row:LockHighlight() end)
+        row.fold:SetScript("OnLeave", function() row:UnlockHighlight() end)
 
         -- a small "(hide)" right after the "Not available to you (N)" heading: turns on Options > Sync > hide unavailable quests
         row.hide = CreateFrame("Button", nil, row); row.hide:SetPoint("LEFT", row.text, "RIGHT", 4, 0); row.hide:SetHeight(PH)
@@ -2500,13 +2512,22 @@ local function fillChips(r, columns, qid, from)
     end
 end
 
--- Shows a row's + (closed) or - (open), or neither for nil
+-- Shows a row's + (closed) or - (open) and the bar behind it, or neither for nil
 local function setFold(r, open)
+    local atlas = C_Texture and C_Texture.GetAtlasInfo
+    local framed = open ~= nil and (atlas and atlas("common-button-list-collapseExpand")) ~= nil
+
     r.fold:SetShown(open ~= nil)
 
+    for _, texture in ipairs({ r.bar, r.barGlow }) do
+        if framed then texture:SetAtlas("common-button-list-collapseExpand") end
+
+        texture:SetShown(framed)
+    end
+
+    if framed then r.hl:SetAlpha(0) end
     if open == nil then return end
 
-    local atlas = C_Texture and C_Texture.GetAtlasInfo
     local plus, own = atlas and atlas("common-button-list-plus"), atlas and atlas("common-button-list-" .. (open and "minus" or "plus"))
 
     for _, texture in ipairs({ r.fold.icon, r.fold.glow }) do
@@ -2712,7 +2733,7 @@ local function UpdateCatchup(page)
         flat[#flat + 1] = { header = group }
 
         for _, item in ipairs(group.items) do
-            local row = { it = item, n = n + 1, x = 4 }
+            local row = { it = item, n = n + 1, x = TEXT_X }
 
             n = n + 1; put(row)
 
@@ -2759,8 +2780,8 @@ local function UpdateCatchup(page)
         r.chainStep, r.chipLine = row.step, row.chips
 
         r.hide:SetShown(row.header ~= nil and row.header.key == "other")
-        setFold(r, nil)
         r.hl:SetAlpha(row.header and 0 or 1)
+        setFold(r, nil)
 
         if row.chips then fitRow(page, r, nil, 4, ""); r.lvl:SetText("")
         elseif row.header then
@@ -2768,7 +2789,7 @@ local function UpdateCatchup(page)
         elseif row.leg then
             local leg = row.leg
 
-            fitRow(page, r, nil, 4, row.n .. ".  |cfff3c56b" .. leg.title .. "|r", nil, ("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"))
+            fitRow(page, r, nil, TEXT_X, row.n .. ".  |cfff3c56b" .. leg.title .. "|r", nil, ("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"))
             r.lvl:SetText(leg.low and (leg.low == leg.high and tostring(leg.low) or (leg.low .. "-" .. leg.high)) or ""); setFold(r, row.stop.open)
         elseif row.step then
             -- a step of an open chain: grey once you've done it, with its zone when that's another one

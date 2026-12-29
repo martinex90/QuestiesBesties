@@ -137,6 +137,16 @@ check("closed to begin with", row("Worn Shoes") is None)
 icons = lambda: { r["qid"]: r["fold"].rsplit("-", 1)[-1] for r in catchlist.rows(do) if r["qid"] and r["fold"] }
 check("it has the game's own +, a quest on its own has none", icons() == { 61: "plus", 73: "plus" }, icons())
 check("at the end of the row, after the level", do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 61 then return r.fold.icon:GetLeft() >= r.lvl:GetRight() and r.fold.icon:GetRight() <= r:GetRight() end end'))
+bars = lambda: do('''local out = {}
+for _, r in ipairs(S.UI_Page("catchup").planRows) do
+    if r:IsShown() then
+        local barred, opens = r.bar:IsShown() and r.barGlow:IsShown() and r.bar:GetAtlas() == "common-button-list-collapseExpand", r.fold:IsShown()
+        if barred ~= opens or barred and (r.hl:GetAlpha() ~= 0 or r.text:GetLeft() < r.bar:GetLeft() + 6 or r.fold.icon:GetTop() > r.bar:GetTop() or r.fold.icon:GetBottom() < r.bar:GetBottom()) then out[#out + 1] = r.text:GetText() or "?" end
+        out.n = (out.n or 0) + (barred and 1 or 0)
+    end
+end
+return out.n .. " " .. table.concat(out, ", ")''')
+check("the game's framed bar behind a row that opens, and only there, with the + inside it", bars() == "2 ", bars())
 check("a click on it", not fold(72) and fold(61) and icons()[61] == "minus", icons())
 r = rows(); at = next(i for i, t in enumerate(r) if "Back to Tal" in t[0]); steps = r[at + 1:at + 7]
 check("the + opens every other step in order: what it needs first, what comes after, what else that needs", [t[0] for t in steps] == ["1.  Worn Shoes", "3.  Baying Gnolls", "4.  Left Branch", "5.  Right Branch", "6.  Side Errand", "7.  Both Roads"], steps)
