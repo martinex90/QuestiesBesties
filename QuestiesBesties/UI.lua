@@ -4552,9 +4552,12 @@ local function BuildMinimap()
     mm:SetSize(31, 31); mm:SetFrameStrata("MEDIUM"); mm:SetFrameLevel(8)
     mm:RegisterForClicks("LeftButtonUp", "RightButtonUp"); mm:RegisterForDrag("LeftButton")
 
-    -- The medallion brings its own rim, so it's as big as the ring around other addons' icons, not as the whole button.
-    local icon = mm:CreateTexture(nil, "ARTWORK"); icon:SetSize(26, 26); icon:SetPoint("CENTER"); icon:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon")
-    local hl = mm:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(icon); hl:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon"); hl:SetBlendMode("ADD"); hl:SetAlpha(0.35)
+    -- The same ring and glow as every other addon's button (by file number, as LibDBIcon does). Our picture has a rim
+    -- of its own; at this size the ring covers it.
+    local icon = mm:CreateTexture(nil, "ARTWORK"); icon:SetSize(23, 23); icon:SetPoint("CENTER"); icon:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon")
+    local ring = mm:CreateTexture(nil, "OVERLAY"); ring:SetSize(50, 50); ring:SetPoint("TOPLEFT"); ring:SetTexture(136430)   -- Minimap\MiniMap-TrackingBorder
+
+    mm:SetHighlightTexture(136477)   -- Minimap\UI-Minimap-ZoomButton-Highlight
 
     -- Follows the minimap's edge: round, square (square map addons set GetMinimapShape) and the corner/side shapes.
     -- true = that quarter is round. Quarters: 1 bottom-right, 2 bottom-left, 3 top-right, 4 top-left.

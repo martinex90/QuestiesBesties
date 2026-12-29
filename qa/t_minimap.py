@@ -7,9 +7,11 @@ def check(name, cond, extra=""):
     if not cond: ok = False
 ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catchup = true, path = true, sync = true }, told = { Questie = true, TomTom = true } }'
 R = sim.Player("Kaelith Emberfall", [(188, "a")], [185], account=ACC)
-# as big as the others: their ring is 25.6 wide in a button of 31 (measured in a screenshot), and ours is all ring
-big = R.L.eval('function() local out = {} for _, r in ipairs(QuestiesBestiesMinimapButton._children) do out[#out + 1] = math.floor(r:GetWidth() + .5) .. "x" .. math.floor(r:GetHeight() + .5) end return table.concat(out, " ") end')()
-check("the picture is as big as the other buttons'", big == "26x26 26x26", big)
+# the game's own ring, as every other addon's button has it (LibDBIcon: file 136430, size 50, from the top left of a button of 31)
+look = R.L.eval('function() local out = {} for _, r in ipairs(QuestiesBestiesMinimapButton._children) do out[#out + 1] = tostring(r._texture or r._tex or "?"):gsub("^.*[^%w]", "") .. " " .. math.floor(r:GetWidth() + .5) end table.sort(out) return table.concat(out, ", ") end')()
+check("the game's ring, with our picture in it", "136430 50" in look and "icon 23" in look, look)
+# our picture has a rim of its own (tools/icons.py: 62 of 64 wide, 52 inside it): the ring, 25 wide with a hole of 17, has to cover all of it
+check("our own rim is behind the ring", 52 / 64 * 23 > 17.5 and 62 / 64 * 23 < 25)
 check("the part you click stays 31", R.L.eval('QuestiesBestiesMinimapButton:GetWidth()') == 31)
 def at(ang):
     R.L.eval('function(S, ang) QuestiesBestiesDB.minimapAngle = ang; S.MinimapPlace() end')(R.S, ang)

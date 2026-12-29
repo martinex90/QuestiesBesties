@@ -1,7 +1,7 @@
 """Draws the add-on's icons: python3 tools/icons.py writes QuestiesBesties/Media/*.tga and docs/logo.png (400x400).
 
-Everything is drawn from plain shapes at 1024x1024 and scaled down. The icon must stay round with clear corners: the
-minimap button is the icon itself. "--sheet file.png" draws the candidates side by side instead, large and at game size.
+Everything is drawn from plain shapes at 1024x1024 and scaled down. The icon must stay round with clear corners, and
+its rim as thin as it is: on the minimap the game's own ring goes over it. "--sheet file.png" draws the candidates side by side instead, large and at game size.
 """
 import math
 import os
