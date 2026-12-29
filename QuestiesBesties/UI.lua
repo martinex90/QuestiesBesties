@@ -2986,12 +2986,12 @@ local function listMapContent(tag)
 end
 
 -- What our tab on the game's map shows (Viewer.lua) while that map has this zone: your path, else what there is to catch up on there,
--- else the zones that have something. { title =, places = see S.ViewerShowPlaces; one with open = a map leads to that zone, note =,
--- start = the zone key Start path takes, chips = with everyone's chips }
-function S.UI_GameMap(map, onPath)
+-- else (or with all) the zones that have something. { title =, places = see S.ViewerShowPlaces; one with open = a map leads to that
+-- zone, note =, start = the zone key Start path takes, chips = with everyone's chips, one = it isn't about all zones }
+function S.UI_GameMap(map, onPath, all)
     local who = whoToCatch()
 
-    if onPath then return { title = S.catchupLabel, places = pathPlaces(), note = "Nothing left to do." } end
+    if onPath then return { title = S.catchupLabel, places = pathPlaces(), note = "Nothing left to do.", one = true } end
 
     local zones = who and S.CatchupZones(who)
 
@@ -3000,17 +3000,17 @@ function S.UI_GameMap(map, onPath)
 
     local here
 
-    for _, zone in ipairs(zones) do if zone.map == map and (not here or zone.count > here.count) then here = zone end end
+    for _, zone in ipairs(all and {} or zones) do if zone.map == map and (not here or zone.count > here.count) then here = zone end end
 
     if here then
-        return { title = zoneLabel(here) .. S.TEXT_HEX .. "  " .. here.count .. " to go|r", places = listPlaces(S.CatchupPlan(who, here.key)), note = "Nothing you can do here.", start = here.key, chips = true }
+        return { title = zoneLabel(here) .. S.TEXT_HEX .. "  " .. here.count .. " to go|r", places = listPlaces(S.CatchupPlan(who, here.key)), note = "Nothing you can do here.", start = here.key, one = true, chips = true }
     end
 
     local places = {}
 
     for _, zone in ipairs(zones) do places[#places + 1] = { under = "Zones", quest = zoneLabel(zone) .. S.TEXT_HEX .. "  " .. zone.count .. " to catch up|r", open = zone.map } end
 
-    return { title = #zones > 0 and "Nothing to catch up on here" or "", places = places, note = "You're caught up with " .. S.CatchupLabel(who) .. " everywhere.",
+    return { title = #zones == 0 and "" or all and "All zones" or "Nothing to catch up on here", places = places, note = "You're caught up with " .. S.CatchupLabel(who) .. " everywhere.",
         start = #zones > 1 and S.ALL_ZONES or zones[1] and zones[1].key or nil }
 end
 

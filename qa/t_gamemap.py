@@ -106,10 +106,27 @@ do('S.ReadCompleted = function() return { [6] = true, [301] = true } end; S.comp
 check("a quest you finish leaves it", not any(x["label"] == "Ready One" for x in side()) and pin(301) is None, side())
 do('INCOMBAT = true'); open_map(947); row("Riverpaw"); sim.pump(1); check("in a fight the map isn't turned", do('return WorldMapFrame:GetMapID()') == 947 and any("in a fight" in str(c) for c in P.chat())); do('INCOMBAT = false'); open_map(1500)
 
+# --- All zones: back to the list of zones
+push = lambda name: (do('PANEL.%s._scripts.OnClick(PANEL.%s)' % (name, name)), sim.pump(1))
+shown = lambda name: bool(do('return PANEL.%s:IsShown()' % name))
+zones = lambda: title() == "All zones" and len(side()) == 2 and all("to catch up" in x["label"] for x in side()) and not shown("all")
+check("a zone has the All zones button", shown("all") and "Riverglades" in title(), title())
+push("all"); check("a click: the list of zones, and the map stays", zones() and do('return WorldMapFrame:GetMapID()') == 1500, (title(), side()))
+do('S.GameMapStale()'); sim.pump(2); check("it stays when something changes", zones(), title())
+found = [str(x) for x in do('return (AUDIT(PANEL, "map panel"))').values()]; check("nothing overlaps", not found, found)
+row("Riverglades"); sim.pump(1); check("the zone the map already has: its quests again", "Riverglades" in title() and shown("all"), title())
+push("all"); row("Riverpaw"); sim.pump(1); check("another one: the map goes there", do('return WorldMapFrame:GetMapID()') == 1600 and "Riverpaw Hollow" in title(), title())
+push("all"); open_map(1500); check("turning the map yourself: the zone on it", "Riverglades" in title(), title())
+open_map(947); check("a map without any has no button, it is the list", not shown("all") and title() == "Nothing to catch up on here", title()); open_map(1500)
+
 # --- your path
 do('PANEL.go._scripts.OnClick(PANEL.go)'); sim.pump(2)
 check("Start path: your path, step by step, with a line", do('return S.catchupLabel ~= nil') and title().startswith("Catching up to") and len(side()) >= 5 and not any(x["chips"] for x in side()) and
       do('local n = 0; local function walk(f) for _, c in ipairs(f._children) do if c._shown then if c._kind == "Line" then n = n + 1 end; walk(c) end end end walk(WorldMapFrame:GetCanvas()); return n') > 0, (title(), side()))
+push("all"); check("All zones from your path", zones() and clean(do('return PANEL.switch:GetText()')) == "Your path", title())
+push("switch"); check("and back to your path", title().startswith("Catching up to"), title())
+push("all"); row("Riverglades"); sim.pump(1); check("a zone from there: that zone, not your path", "Riverglades" in title() and not title().startswith("Catching") and side()[0]["chips"], title())
+push("switch"); check("your path is still there", title().startswith("Catching up to"), title())
 do('PANEL.switch._scripts.OnClick(PANEL.switch)'); sim.pump(1); check("This zone: the list again", "Riverglades" in title() and clean(do('return PANEL.switch:GetText()')) == "Your path", title())
 do('PANEL.switch._scripts.OnClick(PANEL.switch)'); sim.pump(1); do('PANEL.go._scripts.OnClick(PANEL.go)'); sim.pump(1)
 check("Stop path: it's stopped, and the list is back", do('return S.catchupLabel == nil') and "Riverglades" in title() and not do('return PANEL.switch:IsShown()'), title())

@@ -929,6 +929,7 @@ end
 ---------------------------------------------------------------------------
 local world
 local LIST_TOP, LIST_FOOT = 54, 34        -- the room above and under the list
+local ALL_W = 76                          -- the All zones button
 
 -- Is our tab the one that's open on the game's map?
 function S.GameMapOpen() return world ~= nil and world.on == true and WorldMapFrame:IsShown() end
@@ -989,15 +990,19 @@ end
 local function fillWorld(map)
     world.map, world.stale, world.at = map, false, GetTime()     -- first, so a fault here isn't one on every update
 
-    local onPath = S.catchupLabel ~= nil and world.path ~= false
-    local content = S.UI_GameMap(map, onPath)
+    -- All zones holds until the map goes to another zone
+    if map ~= world.last then world.last, world.all = map, nil end
+
+    local onPath = S.catchupLabel ~= nil and world.path ~= false and not world.all
+    local content = S.UI_GameMap(map, onPath, world.all)
     local panel = world.panel
 
     world.start, world.chips = content.start, content.chips
 
     setPlaces(world, content.title, content.places, nil, content.note)
 
-    panel.title:SetText(content.title or "")
+    panel.title:SetText(content.title or ""); panel.title:SetPoint("RIGHT", content.one and -ALL_W - 14 or -10, 0)
+    panel.all:SetShown(content.one == true)
     panel.who:Refresh()
     panel.switch:SetShown(S.catchupLabel ~= nil); panel.switch:SetText(onPath and "This zone" or "Your path")
     panel.go:SetText(onPath and "Stop path" or "Start path"); panel.go:SetEnabled(onPath or content.start ~= nil)
@@ -1031,6 +1036,16 @@ local function goWorld(map)
     if S.InCombat() then msg("The map can't be turned to another zone in a fight.") else S.ShowZoneOnMap(map) end
 end
 
+-- A click on a zone in the list of zones: the map goes there, and the list is about it
+local function openZone(map)
+    goWorld(map)
+
+    if S.InCombat() then return end
+    if S.catchupLabel then world.path = false end
+
+    world.all, world.map = nil, nil
+end
+
 -- Builds our tab on the game's map. A client without that map or its tabs goes without.
 function S.GameMapBuild()
     if world or not (WorldMapFrame and QuestMapFrame and WorldMapFrame.GetCanvas) then return end
@@ -1045,7 +1060,7 @@ function S.GameMapBuild()
     world.button, world.quests = button, quests
     world.go, world.redraw, world.bare = goWorld, S.GameMapStale, true
 
-    function world.click(place, x, y, btn) if place.open then goWorld(place.open) elseif place.qid then clickPlace(place, x, y, btn) end end
+    function world.click(place, x, y, btn) if place.open then openZone(place.open) elseif place.qid then clickPlace(place, x, y, btn) end end
 
     -- the tabs: ours, and one for the quest log when nothing else has made one
     button.tooltipText = "QuestiesBesties"
@@ -1099,7 +1114,12 @@ function S.GameMapBuild()
     panel.switch = S.UI_Button(panel, "This zone", 76); panel.switch:SetPoint("TOPRIGHT", -8, -5)
     panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal"); panel.title:SetPoint("TOPLEFT", 10, -34); panel.title:SetPoint("RIGHT", -10, 0); panel.title:SetJustifyH("LEFT"); panel.title:SetWordWrap(false)
 
-    panel.switch:SetScript("OnClick", function() world.path = not world.onPath; world.map = nil end)
+    panel.switch:SetScript("OnClick", function() world.path = not world.onPath; world.all, world.map = nil, nil end)
+
+    -- back to the zones that have something, from one zone or your path
+    panel.all = S.UI_Button(panel, "All zones", ALL_W); panel.all:SetPoint("TOPRIGHT", -8, -29)
+
+    panel.all:SetScript("OnClick", function() world.all, world.map = true, nil end)
 
     panel.list = S.UI_Box(panel); panel.list:SetPoint("TOPLEFT", 6, -LIST_TOP); panel.list:SetPoint("BOTTOMRIGHT", -8, LIST_FOOT)
 
@@ -1110,7 +1130,7 @@ function S.GameMapBuild()
     panel.open = S.UI_Button(panel, "Open window", 100); panel.open:SetPoint("BOTTOMRIGHT", -8, 8)
 
     panel.go:SetScript("OnClick", function()
-        if world.onPath then S.StopFollowing() elseif world.start and S.CatchupStart(S.catchupWho, world.start) then world.path = nil end
+        if world.onPath then S.StopFollowing() elseif world.start and S.CatchupStart(S.catchupWho, world.start) then world.path, world.all = nil, nil end
 
         world.map = nil
 

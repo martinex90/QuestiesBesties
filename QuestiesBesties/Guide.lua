@@ -442,7 +442,7 @@ local HELP =
         { p = "Shows the quests a partner finished that you haven't, and builds a path through them. It reads Questie's quest database, so it needs Questie installed." },
         { h = "The list" },
         { p = "The path's stops, zone by zone: click one to see its quests. Under them is what has to wait: quests that need another one first, a higher level, or aren't available to you." },
-        { p = "For one zone, open the game's map: our tab on its edge shows the quests there, and can start a path for just that zone." },
+        { p = "For one zone, open the game's map: our tab on its edge shows the quests there, and can start a path for just that zone. All zones takes you back to the list of zones." },
         { p = "Next to each quest there's a chip for you and one for each partner, in the colour of how far they are:" },
         { l = { "|cff4db36bGreen|r with a tick: turned in.",
                 "|cff5c94f2Blue|r: in the log. 3/8 is how much is done, ? means ready to turn in.",
