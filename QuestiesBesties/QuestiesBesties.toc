@@ -5,6 +5,7 @@
 ## X-Website: https://github.com/martinex90/QuestiesBesties
 ## Version: 1.1.0
 ## X-Build: 10100000
+## X-Curse-Project-ID: 1917299
 ## X-Credits: Based on Sterling Quest Sync (Sterling). Works with Questie (the Questie team) and TomTom (Cladhaire). Bundles ChatThrottleLib (Mikk), LibDeflate (Haoqian He) and LibStub.
 ## IconTexture: Interface\AddOns\QuestiesBesties\Media\icon
 ## SavedVariables: QuestiesBestiesAccountDB
