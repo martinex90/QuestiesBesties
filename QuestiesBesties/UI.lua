@@ -1182,7 +1182,7 @@ function S.UI_PartnerTooltip(owner, partner, attention)
     if attention then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("Can't tell if " .. S.PartnerLabel(partner.name) .. " is online.", .95, .77, .42, true)
-        GameTooltip:AddLine("They're not on your friends list, in your guild or in your group, so the game won't say. Add them as a friend in game and the light turns green when they log in. Sync still works if they're online.", .7, .74, .84, true)
+        GameTooltip:AddLine("They're not on your in-game friends list, in your guild or in your group, so the game won't say. Add them as a friend in game and the light turns green when they log in. Sync still works if they're online.", .7, .74, .84, true)
     end
 
     GameTooltip:AddLine("Right-click for sync, compare, details and more.", .42, .46, .55)

@@ -926,6 +926,43 @@ local function partnersInGroup()
     return here
 end
 
+local bnetAt, bnetNames = -100, {}
+
+-- The characters your Battle.net friends are playing right now, as far as a whisper can reach them: this version of
+-- the game, your faction, and your realm unless names are one of a kind. Read again after 10 seconds at the earliest.
+local function battleNetFriends()
+    if GetTime() - bnetAt < 10 then return bnetNames end
+
+    bnetAt, bnetNames = GetTime(), {}
+
+    if type(C_BattleNet) ~= "table" or type(BNGetNumFriends) ~= "function" then return bnetNames end
+
+    pcall(function()
+        local faction = UnitFactionGroup("player")
+        local anyRealm = RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled()
+
+        for i = 1, (BNGetNumFriends() or 0) do
+            for j = 1, (C_BattleNet.GetFriendNumGameAccounts(i) or 0) do
+                local info = C_BattleNet.GetFriendGameAccountInfo(i, j)
+
+                if info and info.clientProgram == "WoW" and info.isOnline and info.wowProjectID == WOW_PROJECT_ID and info.factionName == faction
+                    and (anyRealm or info.realmID == GetRealmID()) and info.characterName and not S.IsMe(info.characterName) then
+                    bnetNames[#bnetNames + 1] = info.characterName
+                end
+            end
+        end
+    end)
+
+    return bnetNames
+end
+
+-- Is this the character a Battle.net friend is playing right now?
+local function battleNetOnline(name)
+    for _, who in ipairs(battleNetFriends()) do if sameName(who, name) then return true end end
+
+    return false
+end
+
 -- Returns online(bool), how("addon"/"group"/"friend"/"guild"/nil) for one partner name.
 function S.PartnerStatus(name)
     name = name or (S.Partners()[1] and S.Partners()[1].name)
@@ -951,6 +988,8 @@ function S.PartnerStatus(name)
             if sameName(gname, name) then return online and true or false, "guild" end
         end
     end
+
+    if battleNetOnline(name) then return true, "friend" end   -- not there: they may be on another character, so can't tell
 
     return false, nil
 end
@@ -2520,8 +2559,9 @@ local function myInfo()
     return table.concat({ tostring(S.ADDON_VER), classToken or "", tostring(UnitLevel("player") or 0) }, "\t")
 end
 
--- Is this person on your friends list and online?
+-- Is this person on your friends list (the game's or Battle.net's) and online?
 local function friendOnline(name)
+    if battleNetOnline(name) then return true end
     if type(C_FriendList) ~= "table" or not C_FriendList.GetNumFriends then return false end
 
     for i = 1, (C_FriendList.GetNumFriends() or 0) do
@@ -2614,16 +2654,26 @@ end
 
 function S.FoundNewCount() local n = 0; for _, f in ipairs(S.FoundList()) do if not f.partner then n = n + 1 end end; return n end
 
+local helloAt = {}   -- who got a whispered hello, and when
+
 -- Tells a channel or person that you have it
 function S.Hello(chan, target)
     if not S.Opt("discoverable", true) then return end
+    if target then helloAt[target] = GetTime() end
 
     send("HELLO\t" .. myInfo(), { chan = chan, target = target })
 end
 
 local lastLook = 0
 
--- Looks for others with it in your guild, group and friends list
+-- Is this the game saying that a hello of ours found nobody? Nobody typed that whisper, so nobody needs the answer.
+function S.HelloMissed(text)
+    for name, at in pairs(helloAt) do if GetTime() - at < 60 and text:find(name, 1, true) then return true end end
+
+    return false
+end
+
+-- Looks for others with it in your guild, group and friends lists
 function S.DiscoverNow(quiet)
     if GetTime() - lastLook < 30 then if not quiet then msg("Already looked in the last 30 seconds.") end return end
 
@@ -2632,15 +2682,27 @@ function S.DiscoverNow(quiet)
     if not S.Opt("discoverable", true) then if not quiet then msg("Finding others needs \"Let others see I have QuestiesBesties\" on (Options > Sync).") end return end
     if IsInGroup and IsInGroup() then S.Hello(IsInRaid() and "RAID" or "PARTY") end
     if IsInGuild and IsInGuild() then S.Hello("GUILD") end
-    if type(C_FriendList) == "table" and C_FriendList.GetNumFriends then
-        local n = 0
 
+    local n, told = 0, {}
+
+    -- a friend can be on both lists
+    local function whisper(name)
+        if n >= 50 or told[squash(name)] then return end
+
+        n = n + 1; told[squash(name)] = true
+
+        S.Hello("WHISPER", name)
+    end
+
+    if type(C_FriendList) == "table" and C_FriendList.GetNumFriends then
         for i = 1, (C_FriendList.GetNumFriends() or 0) do
             local ok, info = pcall(C_FriendList.GetFriendInfoByIndex, i)
 
-            if ok and info and info.connected and info.name and n < 50 then n = n + 1; S.Hello("WHISPER", info.name) end
+            if ok and info and info.connected and info.name then whisper(info.name) end
         end
     end
+
+    for _, name in ipairs(battleNetFriends()) do whisper(name) end
 end
 
 -- The "X is online" chat line for partners, at most once per 10 minutes each
@@ -3329,6 +3391,8 @@ if ChatFrame_AddMessageEventFilter then
         if not (QuestiesBestiesDB and text and text:find("currently playing", 1, true)) then return end
 
         for _, partner in ipairs(QuestiesBestiesDB.partners or {}) do if text:find(partner.name, 1, true) then return true end end
+
+        if S.HelloMissed(text) then return true end
     end)
 end
 

@@ -58,6 +58,7 @@ All Lua in `QuestiesBesties/` and `qa/` follows one style:
 - Old global APIs missing here: `GetMerchantItemInfo` (use `C_MerchantFrame.GetItemInfo`), `GetSpellBookItemName/Info` (use `C_SpellBook`), `GetItemInfoInstant` (use `C_Item.GetItemInfoInstant`), `GetFactionInfo` (use `C_Reputation`), `GetPetHappiness`, `GetPetFoodTypes`, `GetPetLoyalty`, `EquipItemByName`, `ContainerIDToInventoryID` (use `C_Container`).
 - **`EasyMenu` and `UIDropDownMenuTemplate` don't exist.** Right-click menus built on them silently do nothing. Sterling has its own menu (`S.ShowMenu(items, anchor)`, submenus via `menuList`, closes on outside click with `GLOBAL_MOUSE_DOWN`). Reuse it.
 - `UNIT_HAPPINESS` fires constantly for every unit (player, pet, targettarget), so it's useless as a pet happiness signal.
+- **Battle.net friends:** `C_BattleNet.GetFriendGameAccountInfo(i, j).characterName` is the full name and can be whispered as it is while `RegionalUniqueNamesEnabled()` (the game's own friends list does the same). An offline friend, or one on another character, can't be told apart: that's "can't tell".
 - `UnitName("player")` returns only the first word for names with spaces ("Kaelith" for "Kaelith Emberfall"). Other players' addon messages carry the full name, and the group echoes your own addon messages back to you.
 
 ## Lua and client gotchas (all hit for real)

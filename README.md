@@ -19,7 +19,7 @@ Or unzip the file from [Releases](https://github.com/martinex90/QuestiesBesties/
 
 ## First steps
 
-1. **Sync** tab > **+ Add**, and type a friend's character name. They get a prompt to accept.
+1. **Sync** tab > **+ Add**: pick someone from the list (it finds friends, Battle.net friends, guildmates and your group), or type a character name. They get a prompt to accept.
 2. **Catch-up** tab: pick the friend and a zone, then **Start path**.
 3. The **Path** tab takes you from there.
 

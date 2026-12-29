@@ -117,7 +117,7 @@ local STEPS =
 {
     { tab = "sync", title = "Add a friend",
         target = function(page) return page.add end, pad = 4,
-        body = "Click |cffffd100+ Add|r and type a friend's character name, or pick someone it found in your party, guild or friends list.\n\nThey get a prompt to accept. After that your quest logs sync by themselves whenever you're both online. Never online together? Right-click a partner for Offline sync." },
+        body = "Click |cffffd100+ Add|r and type a friend's character name, or pick someone it found in your party, guild or friends list (Battle.net too).\n\nThey get a prompt to accept. After that your quest logs sync by themselves whenever you're both online. Never online together? Right-click a partner for Offline sync." },
     { tab = "catchup", title = "Catch up",
         target = function(page) return page.zoneBox end, pad = 3,
         body = "Pick the friend and a zone. You get the quests they did there that you haven't, sorted into what you can pick up now, what's in your log and what's still locked.\n\n|cffffd100Start path|r turns that list into steps.",
@@ -410,7 +410,7 @@ local HELP =
     { "sync", "Partners and sync",
     {
         { h = "Adding a partner" },
-        { p = "Click + Add on the Sync tab and type a character name, or pick someone from the list of people found in your party, guild or friends. They get a prompt and both of you have to agree: nobody is ever added without clicking." },
+        { p = "Click + Add on the Sync tab and type a character name, or pick someone from the list of people found in your party, guild or friends, Battle.net friends included. They get a prompt and both of you have to agree: nobody is ever added without clicking." },
         { p = "You can have up to 10 partners. Each one is a full quest history kept in your saved data." },
         { h = "What syncs" },
         { p = "Your quest log, your finished quests (in the order you did them), and your level. The first sync sends everything; after that only changes go out. Auto sync runs at login, when a partner comes online or joins your group, and every 5 minutes. If something still looks wrong, right-click them > Sync now: you both send everything again. Sync all does that with everyone online." },
