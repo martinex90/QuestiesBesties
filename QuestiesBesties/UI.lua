@@ -2042,8 +2042,9 @@ end
 ---------------------------------------------------------------------------
 -- Catch-up tab: a partner, and the quests they did that you haven't, zone by zone in the order the path takes them
 ---------------------------------------------------------------------------
--- The tooltip of a quest on a list: where it starts and ends. How far somebody is, their chip says. step, to: for steps of a chain on one row.
-function S.UI_QuestTip(owner, anchor, item, step, to)
+-- The tooltip of a quest on a list: where it starts and ends. How far somebody is, their chip says. step, of: its number
+-- on that list, as a step of another quest's chain.
+function S.UI_QuestTip(owner, anchor, item, step, of)
     GameTooltip:SetOwner(owner, anchor)
     GameTooltip:AddLine(item.name, 1, 1, 1)
     GameTooltip:AddLine("Quest " .. item.qid .. (item.qlevel and item.qlevel > 0 and ("  ·  level " .. item.qlevel) or "") .. (item.level and item.level > 0 and ("  ·  needs " .. item.level) or ""), .56, .6, .7)
@@ -2063,10 +2064,9 @@ function S.UI_QuestTip(owner, anchor, item, step, to)
         if sp then GameTooltip:AddDoubleLine("The quest it requires starts at", S.SpotText(sp), .56, .6, .7, .9, .92, 1) end
     end
 
-    local chain = item.state and item.state ~= "other" and S.CatchupChain(S.CatchupWho(), item.qid, item.chain)
+    local chain = not step and item.state and item.state ~= "other" and S.CatchupChain(S.CatchupWho(), item.qid, item.chain)
 
-    if to then GameTooltip:AddLine(("Steps %d to %d of its chain"):format(step, to), .56, .6, .7)
-    elseif chain then GameTooltip:AddLine(("Step %d of %d of its chain"):format(chain.at, #chain), .56, .6, .7) end
+    if step or chain then GameTooltip:AddLine(("Step %d of %d of its chain"):format(step or chain.at, of or #chain), .56, .6, .7) end
 
     GameTooltip:Show()
 end
@@ -2135,7 +2135,7 @@ local function BuildCatchup(page)
         end
 
         -- its details, beside the main window
-        local function details() if row.it then S.UI_QuestDetails(row.it.qid, row.it) end end
+        local function details() if row.it then S.UI_QuestDetails(row.it.qid, row.it, row.chainStep, row.chainOf) end end
 
         addFold(row, PH, toggle)
 
@@ -2190,7 +2190,7 @@ local function BuildCatchup(page)
 
         -- a line with a + or - opens and closes wherever you click it; any other quest opens its details
         row:SetScript("OnClick", function() if row.leg or row.opens then toggle() else details() end end)
-        row:SetScript("OnEnter", function(self) if row.it then S.UI_QuestTip(self, "ANCHOR_RIGHT", row.it, row.chainStep, row.chainTo) end end)
+        row:SetScript("OnEnter", function(self) if row.it then S.UI_QuestTip(self, "ANCHOR_RIGHT", row.it, row.chainStep, row.chainOf) end end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
         page.planRows[i] = row
@@ -2584,29 +2584,22 @@ function S.UI_RowChips(r, columns, item, x, y)
 end
 
 -- The steps of a quest's chain where a partner is ahead: they did it, or have it in their log, and you haven't done it.
--- Returns { { it = the step, step = its number, to = the last one of a few that look the same }, ... }, or nil without any.
+-- Returns { { it = the step, step = its number, of = how many the chain has }, ... }, or nil without any.
 local function stepsAhead(names, chain)
     local ahead = {}
 
     for k, step in ipairs(chain or {}) do
-        local theirs, looks = false, { step.name, step.level, step.qlevel, (myState(step)) }
+        local theirs = false
 
         if k ~= chain.at and not S.IsFlaggedDone(step.qid) then
             for _, one in ipairs(names) do
-                local state, progress = partnerState(one, step.qid)
+                local state = partnerState(one, step.qid)
 
                 theirs = theirs or state ~= "can" and state ~= "cannot"
-                looks[#looks + 1] = state .. (state == "log" and progress or "")
             end
         end
 
-        -- a chain can have the same quest name again and again: one row, as long as everybody is equally far with them
-        local last = ahead[#ahead]
-
-        looks = table.concat(looks, "\n")
-
-        if theirs and last and last.looks == looks and (last.to or last.step) == k - 1 then last.to = k
-        elseif theirs then ahead[#ahead + 1] = { it = step, step = k, looks = looks } end
+        if theirs then ahead[#ahead + 1] = { it = step, step = k, of = #chain } end
     end
 
     return #ahead > 0 and ahead or nil
@@ -2654,7 +2647,8 @@ local function fitRow(page, r, columns, x, name, level, step, meta, column)
 
     local nameW, levelW, metaW, stepW = wide(r.text, 1), wide(r.lvl, 5), wide(r.meta, 9), 0
 
-    for _, text in ipairs(step and { step, (step:gsub("^step ", "")), "" } or {}) do
+    -- steps of an open chain can all have the same name, so those keep their number
+    for _, text in ipairs(step and { step, (step:gsub("^step ", "")), not r.chainStep and "" or nil } or {}) do
         r.step:SetText(text); stepW = wide(r.step, 8)
 
         if nameW + levelW + stepW + metaW <= free then break end
@@ -2809,7 +2803,7 @@ local function UpdateCatchup(page)
         local item = row.it
 
         r.it, r.leg = item, row.stop
-        r.chainStep, r.chainTo, r.chipLine = row.step, row.to, row.chips
+        r.chainStep, r.chainOf, r.chipLine = row.step, row.of, row.chips
         r.opens = item ~= nil and opens(row.under or row)
 
         r.info:SetShown(item ~= nil and not row.chips)
@@ -2831,7 +2825,7 @@ local function UpdateCatchup(page)
             setFold(r, row.stop.open)
         elseif row.step then
             -- a step of an open chain, with its zone when that's another one
-            fitRow(page, r, columns, row.x, S.TEXT_HEX .. row.step .. (row.to and "-" .. row.to or "") .. ".  " .. item.name .. "|r", levelText(item), nil, item.zone ~= row.from.zone and item.zone or nil)
+            fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r", levelText(item), ("step %d of %d"):format(row.step, row.of), item.zone ~= row.from.zone and item.zone or nil)
         else
             local chain = item.state ~= "other" and S.CatchupChain(who, item.qid, item.chain)
 
@@ -3390,7 +3384,8 @@ end
 local function refreshDetails() if details and details:IsShown() then fillPlaces(); layoutDetails() end end
 
 -- Shows a quest in the details window, or closes it when it already shows that quest. item: its Catch-up row, if any.
-function S.UI_QuestDetails(qid, item)
+-- step, of: its number there, as a step of another quest's chain.
+function S.UI_QuestDetails(qid, item, step, of)
     if not qid then return end
     if not details then buildDetails() end
     if details:IsShown() and details.qid == qid then details:Hide() return end
@@ -3408,9 +3403,9 @@ function S.UI_QuestDetails(qid, item)
 
     -- its place in its chain
     local who = not item and QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who or S.CatchupWho()
-    local chain = S.CatchupChain(who, qid, item and item.chain)
+    local chain = not step and S.CatchupChain(who, qid, item and item.chain)
 
-    if chain then lines[#lines + 1] = ("Step %d of %d of its chain"):format(chain.at, #chain) end
+    if step or chain then lines[#lines + 1] = ("Step %d of %d of its chain"):format(step or chain.at, of or #chain) end
 
     details.name:SetText(quest); details.info:SetText(table.concat(lines, "\n"))
 

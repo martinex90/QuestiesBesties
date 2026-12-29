@@ -164,7 +164,7 @@ return out.n .. " " .. table.concat(out, ", ")''')
 check("the game's framed bar behind a row that opens, and only there, with the + inside it", bars() == "6 ", bars())
 check("a click on it", not fold(72) and fold(61) and icons()[61] == "minus", icons())
 steps = [x for x in listed() if x["chain"]]; r = rows()
-check("the + shows the steps where a partner is ahead, in order, with their own numbers", [clean(x["text"]) for x in steps] == ["3.  Baying Gnolls", "4.  Left Branch", "5.  Right Branch"], steps)
+check("the + shows the steps where a partner is ahead, in order, with their own numbers", [(clean(x["text"]), x["step"]) for x in steps] == [("Baying Gnolls", "step 3 of 7"), ("Left Branch", "step 4 of 7"), ("Right Branch", "step 5 of 7")], steps)
 check("not the ones you've done, nor those nobody has started", not any(n in t[0] for n in ("Worn Shoes", "Side Errand", "Both Roads") for t in r), r)
 check("the quest's own step isn't there twice", sum("Back to Tal" in t[0] for t in r) == 1, r)
 check("how far everyone is with a step", [catchlist.marks(x) for x in steps] == [["-", "ok", "-"], ["-", "ok", "-"], ["-", "4/9", "-"]], steps)
@@ -182,7 +182,7 @@ def chips_say(step):
 check("hover its chips: each about one of you", chips_say(3) == [["You require level 45 to pick up this quest."], [BRAN + " has turned in and completed this quest."], [YSO + " requires level 45 to pick up this quest."]], chips_say(3))
 do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 5 then r:GetScript("OnClick")(r) end end')
 info = clean(do('return QuestiesBestiesDetails:IsShown() and QuestiesBestiesDetails.info:GetText()'))
-check("click a step: its details, with its place in the chain", "Step 4 of 6 of its chain" in info and "Leads to" not in info, info)
+check("click a step: its details, with the same place in the chain as its line", "Step 5 of 7 of its chain" in info and "Leads to" not in info, info)
 do('QuestiesBestiesDetails:Hide()')
 check("the - closes it again", fold(61) and not any(x["chain"] for x in listed()), rows())
 check("nothing opened by that", not do('return QuestiesBestiesDetails:IsShown()'))
@@ -219,15 +219,17 @@ on_row(63, CLICK, line=True); do('QuestiesBestiesDB.opts.size = nil; S.UI_Update
 # --- an earlier quest Questie doesn't have isn't a step
 check("a quest Questie doesn't know isn't a step", do('return S.CatchupChain(nil, 75) == nil'))
 
-# --- five quests with one name: the steps where everybody is equally far are one row, and "Requires" says which step
-wreck = lambda: [(clean(x["text"]), catchlist.marks(x)) for x in listed() if x["chain"]]
+# --- five quests with one name: each step has its own row and says which one it is, and so does "Requires"
+wreck = lambda: [(clean(x["text"]), x["step"], catchlist.marks(x)) for x in listed() if x["chain"]]
 do('S.UI_Page("catchup").openChains = { [110] = true }; S.UI_Update()')
-check("steps that look the same are one row", wreck() == [("2-4.  The Wreck", ["-", "ok", "-"])], wreck())
-tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 2 then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
-check("hovering it: which steps", "Steps 2 to 4 of its chain" in tip, tip)
+check("a row for every step, with its number", wreck() == [("The Wreck", "step %d of 5" % n, ["-", "ok", "-"]) for n in (2, 3, 4)], wreck())
+tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 3 then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
+check("hovering one: the same number", "Step 3 of 5 of its chain" in tip and "Quest 112" in tip[1], tip)
 check("its chips: which step each of you needs first", [c[1:] for c in chips_say(2)] == [["The Wreck, step 1"], [], ["The Wreck, step 1"]], chips_say(2))
 do('S.snaps["%s"].completed[110] = true; S.snaps["%s"].log[111] = { title = "The Wreck", complete = false, objs = {} }; S.snaps["%s"].seq = 30; S.UI_Update()' % (YSO, YSO, YSO))
-check("a partner who's on one of them: that one has its own row", [t for t, _ in wreck()] == ["2.  The Wreck", "3-4.  The Wreck"] and wreck()[0][1][2] == "log", wreck())
+check("how far a partner is with one of them", [m[2] for _, _, m in wreck()] == ["log", "-", "-"], wreck())
+do('QuestiesBestiesDB.opts.size = { 380, 700 }; S.UI_Update(); S.UI_Update()'); check("a narrow window: the number stays", [s.replace("step ", "") for _, s, _ in wreck()] == ["2 of 5", "3 of 5", "4 of 5"], wreck())
+do('QuestiesBestiesDB.opts.size = nil; S.UI_Update(); S.UI_Update()')
 
 # --- a circle in the data never hangs
 do('''QUESTIE_Q[80] = { name = "Round", zoneOrSort = 500, requiredLevel = 30, questLevel = 36, preQuestSingle = { 81 }, startedBy = { { 10 } }, finishedBy = { { 10 } } }
