@@ -1,80 +1,11 @@
 -- QuestiesBesties: partner quest status
 -- 1) Tooltips: under each quest title Questie adds to a mob/object/item tooltip (and its map pins),
 --    one line per status: "Done: Brannoc, Tovak" / "In log: Grukk 3/8". Nothing if no partner started it.
--- 2) Quest log and the NPC quest window: under the quest title, the chips of the Catch-up tab for you and each partner (or an older look).
+-- 2) Quest log and the NPC quest window: under the quest title, the chips of the Catch-up tab for you and each partner.
 local ADDON, S = ...
 
 local C_DONE, C_READY, C_LOG, C_NONE, C_NAME = "|cff7ee2a2", "|cffb5f0cf", "|cfff3c56b", "|cff8a93a8", "|cffd6dbe8"
 
--- darker set for the "Dark ink" quest log style (no outline, on parchment)
--- tooltip bar: the game's tooltip frame with the warm colours of the quest window's Rewards banner
--- all four picked for similar brightness (none pops) and about 5:1 contrast on the bar
--- Tooltip bar looks (Options > Quest status > Bar colours). Picked in game, since screenshots (HDR) look brighter.
--- bg/edge nil = no box. dark = text is dark ink with no shadow.
-S.TIP_LOOKS =
-{
-    { "warm",  "Warm brown (light text)",      bg = { .28, .2, .12, .75 }, edge = { .8, .68, .44, .85 }, text = { done = "b3e6b6", ready = "cdf0cf", log = "f7e0a6", none = "e6dcc6" } },
-    { "tan",   "Reward box (tan, dark text)",  bg = { .84, .73, .51, .95 }, edge = { .54, .42, .2, 1 }, dark = true, text = { done = "1f5a2c", ready = "2a6b3a", log = "6a4500", none = "5a4a30" } },
-    { "shade", "Faint shade (dark text)",      bg = { .47, .35, .16, .16 }, edge = { .47, .35, .16, .45 }, dark = true, text = { done = "1f5a2c", ready = "2a6b3a", log = "6a4500", none = "5a4a30" } },
-    { "wood",  "Dark wood (gold text)",        bg = { .29, .21, .13, .95 }, edge = { .54, .42, .2, 1 }, text = { done = "a8d99b", ready = "c4e8b8", log = "ffd100", none = "d9c7a0" } },
-    { "glass", "Soft tooltip (grey glass)",    bg = { .1, .09, .07, .62 }, edge = { .66, .55, .33, 1 }, text = { done = "a9e0ad", ready = "c8eccb", log = "f4dc9a", none = "e2d9c6" } },
-    { "rule",  "Clear with a gold side line", box = false, rule = true, ruleColor = { .8, .52, .1, 1 }, dark = true, text = { done = "17502a", ready = "205f33", log = "5e3d00", none = "3f3018" } },
-}
-
--- box = false: no frame, the text sits right on the page. rule: a coloured line down the left edge.
-local function copyLook(l)
-    local c = { box = l.box ~= false, rule = l.rule and true or false, dark = l.dark and true or false, text = {} }
-
-    c.bg = { unpack(l.bg or { .28, .2, .12, .75 }) }
-    c.edge = { unpack(l.edge or { .8, .68, .44, .85 }) }
-    c.ruleColor = { unpack(l.ruleColor or { .8, .52, .1, 1 }) }
-
-    for k, v in pairs(l.text or {}) do c.text[k] = v end
-
-    c.base = l.base or l[1]
-
-    return c
-end
-
-S.CopyLook = copyLook
-
--- One of the quest log status looks by key
-local function presetLook(key)
-    for _, l in ipairs(S.TIP_LOOKS) do if l[1] == key then return l end end
-
-    return nil
-end
-
--- The look the quest log status uses (a preset or your custom one)
-local function tipLook()
-    local key = S.Opt("tipLook", "warm")
-
-    if key == "custom" then
-        local c = QuestiesBestiesDB and QuestiesBestiesDB.opts and QuestiesBestiesDB.opts.tipCustom
-
-        if type(c) == "table" and type(c.text) == "table" then return c end
-
-        key = "warm"
-    end
-
-    return presetLook(key) or S.TIP_LOOKS[1]
-end
-
-S.TipLook = tipLook
-
--- The custom look, made from whatever is showing now the first time it is edited.
-function S.TipCustom()
-    local o = QuestiesBestiesDB.opts
-
-    if S.Opt("tipLook", "warm") ~= "custom" or type(o.tipCustom) ~= "table" then
-        o.tipCustom = copyLook(tipLook()); o.tipLook = "custom"
-    end
-
-    return o.tipCustom
-end
-
-local TIP = setmetatable({}, { __index = function(_, st) local t = tipLook().text[st]; return t and ("|cff" .. t) or nil end })
-local INK = { done = "|cff11542a", ready = "|cff1b6136", log = "|cff6a4400", none = "|cff5a4a2e" }
 local MARK = "|cff7ee2a3"
 local SPACER = "Interface\\Minimap\\UI-bonusobjectiveblob-inside.blp"   -- Questie's blank indent texture   -- unique tag so a tooltip line is never decorated twice
 
@@ -236,17 +167,15 @@ local function lookup(text)
 end
 
 ---------------------------------------------------------------------------
--- Status lines: one per state. Shared by tooltips and the quest log.
+-- Status lines for tooltips: one per state
 ---------------------------------------------------------------------------
-local ORDER = { "done", "ready", "log", "none" }
-local LABEL = { done = "Done", ready = "Ready", log = "In log", none = "Not started" }
+local ORDER = { "done", "ready", "log" }
+local LABEL = { done = "Done", ready = "Ready", log = "In log" }
 local COLOR = { done = C_DONE, ready = C_READY, log = C_LOG, none = C_NONE }
 
--- lines(list, opts): opts.none includes Not started; opts.compact drops the labels; opts.ink uses the dark colours.
-local function lines(list, o)
-    o = o or {}
-
-    local g = { done = {}, ready = {}, log = {}, none = {} }
+-- The lines for a list from S.QuestPartnerStatus; compact drops the labels
+local function lines(list, compact)
+    local g = { done = {}, ready = {}, log = {} }
 
     for _, s in ipairs(list) do
         local grp = g[s.state]
@@ -257,27 +186,23 @@ local function lines(list, o)
     local out = {}
 
     for _, st in ipairs(ORDER) do
-        if #g[st] > 0 and (st ~= "none" or o.none) then
-            local c = (o.tip and TIP[st]) or (o.ink and INK[st]) or COLOR[st]
-
+        if #g[st] > 0 then
             -- colour-blind mode always keeps the label: "names only" tells the states apart by colour alone
-            out[#out + 1] = c .. ((o.compact and not S.ColorBlind()) and "" or (LABEL[st] .. ": ")) .. table.concat(g[st], ", ") .. "|r"
+            out[#out + 1] = COLOR[st] .. ((compact and not S.ColorBlind()) and "" or (LABEL[st] .. ": ")) .. table.concat(g[st], ", ") .. "|r"
         end
     end
 
     return out
 end
 
-S.StatusLines = lines
-
-local function tipLines(qid) return lines(S.QuestPartnerStatus(qid), { compact = S.Opt("tipStyle", "labels") == "compact" }) end
+local function tipLines(qid) return lines(S.QuestPartnerStatus(qid), S.Opt("tipStyle", "labels") == "compact") end
 
 -- Sample lines for the Options page, using the current settings.
 function S.StatusPreview()
     local p = S.Opt("statusProgress", true)
     local l = lines({ { name = "Bran", state = "done" }, { name = "Tovak", state = "done" },
                       { name = "Grukk", state = "log", extra = p and "3/8" or nil }, { name = "Zal", state = "ready" } },
-                    { compact = S.Opt("tipStyle", "labels") == "compact" })
+                    S.Opt("tipStyle", "labels") == "compact")
     return table.concat(l, "\n")
 end
 
@@ -517,26 +442,6 @@ end
 ---------------------------------------------------------------------------
 local blocks = {}; S.QuestLogBlocks = blocks   -- the details panel moves between windows; one status block per parent, only one shown
 
--- section: its own "Party progress:" heading below the objectives (like "Required items:")
--- plain: ink lines right under the title, one per partner (like objective text)
--- chips: the Catch-up tab's, for you and each partner
-S.LOG_STYLES = { { "chips", "Chips" }, { "frame", "Tooltip bar" }, { "section", "Party progress section" }, { "plain", "Plain lines under the title" }, { "bar", "Dark bar" }, { "thick", "Thick outline" }, { "thin", "Thin outline" }, { "ink", "Dark ink" } }
-
-function S.LogStyleName(key) for _, s in ipairs(S.LOG_STYLES) do if s[1] == key then return s[2] end end return S.LOG_STYLES[1][2] end
-
--- The chosen look; chips when there's none, or one that's gone
-local function logStyle()
-    local style = S.Opt("logStyle", "chips")
-
-    for _, one in ipairs(S.LOG_STYLES) do if one[1] == style then return style end end
-
-    return "chips"
-end
-
-S.LogStyle = logStyle
-
-local function parchment(style) return style == "section" or style == "plain" end
-
 -- The quest shown in the NPC quest window or the quest log, if any
 local function selectedQuest()
     -- the NPC quest window (accept / progress / turn in) shows one quest; GetQuestID names it
@@ -558,30 +463,6 @@ local function selectedQuest()
     end
 
     return nil
-end
-
--- One line per partner, quest-text style: "Bran: Not started"
-local function perPartner(list)
-    local out = {}
-
-    for _, st in ipairs(list) do
-        local t
-
-        if st.state == "done" then t = INK.done .. st.name .. ": Done|r"
-        elseif st.state == "ready" then t = INK.ready .. st.name .. ": Ready to turn in|r"
-        elseif st.state == "log" then t = INK.log .. st.name .. ": In log" .. (st.extra and (", " .. st.extra) or "") .. "|r"
-        elseif S.Opt("logNone", true) then t = "|cff7a1414" .. st.name .. ": Not started|r" end
-        if t then out[#out + 1] = t end
-    end
-
-    return out
-end
-
--- The status text for one quest, in the chosen style
-local function listText(list, style)
-    if parchment(style) then return table.concat(perPartner(list), "\n") end
-
-    return table.concat(lines(list, { none = S.Opt("logNone", true), ink = style == "ink", tip = style == "frame" }), "\n")
 end
 
 -- Is one objective line finished? "1/1 Hand of Dagun", "Hand of Dagun: 1/1" or "... (Complete)"
@@ -644,178 +525,7 @@ local function titleHeader()
     return nil
 end
 
--- Where the "Party progress" section goes: after the objective lines, else after the objective text.
-local function objectivesAnchor()
-    for _, n in ipairs({ "QuestInfoObjectivesFrame", "QuestInfoObjectivesText", "QuestProgressText" }) do
-        local h = _G[n]
-
-        if type(h) == "table" and h.IsVisible and h:IsVisible() and (h:GetHeight() or 0) > 1 then return h end
-    end
-
-    return nil
-end
-
--- Sets a font, falling back when the first one doesn't exist
-local function setFont(label, objName, fallback)
-    if not pcall(label.SetFontObject, label, objName) then pcall(label.SetFontObject, label, fallback) end
-end
-
--- Applies the chosen look (box, side line, text colour) to the status block
-local function applyStyle(block, style)
-    local label = block.fs
-
-    style = style or logStyle()
-
-    block.head:Hide()
-
-    if parchment(style) then
-        -- the quest window's own fonts: QuestTitleFont for the heading, QuestFont for the lines
-        setFont(label, S.Opt("logFont", "normal") == "normal" and "QuestFont" or "QuestFontNormalSmall", "GameFontHighlight")
-
-        if not (label.GetFont and select(2, pcall(label.GetFont, label))) then setFont(label, "QuestFont", "GameFontHighlight") end
-
-        pcall(label.SetShadowOffset, label, 0, 0)
-
-        if block.SetBackdrop then block:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) end
-
-        block:SetBackdropColor(0, 0, 0, 0); block:SetBackdropBorderColor(0, 0, 0, 0)
-        label:ClearAllPoints()
-
-        if style == "section" then
-            setFont(block.head, "QuestTitleFont", "GameFontNormalLarge")
-            block.head:SetTextColor(.18, .11, .03); pcall(block.head.SetShadowOffset, block.head, 0, 0)
-            block.head:SetText("Party progress:"); block.head:ClearAllPoints(); block.head:SetPoint("TOPLEFT", 0, 0); block.head:Show()
-            label:SetPoint("TOPLEFT", block.head, "BOTTOMLEFT", 0, -4)
-        else
-            label:SetPoint("TOPLEFT", 0, 0)
-        end
-
-        block.pad, block.padX = 0, 0
-
-        return
-    end
-
-    if style == "frame" then
-        local look = tipLook()
-
-        block.rule = block.rule or block:CreateTexture(nil, "ARTWORK")
-
-        block.rule:Hide()
-
-        local box = look.box ~= false and look.bg ~= nil
-
-        if box then
-            -- the tooltip frame: tooltip background and edge, coloured per look
-            if block.SetBackdrop then block:SetBackdrop(S.BG_TIP or { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }) end
-
-            block:SetBackdropColor(unpack(look.bg)); block:SetBackdropBorderColor(unpack(look.edge or { 0, 0, 0, 0 }))
-        else
-            -- clear: nothing behind the text
-            if block.SetBackdrop then block:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) end
-
-            block:SetBackdropColor(0, 0, 0, 0); block:SetBackdropBorderColor(0, 0, 0, 0)
-        end
-
-        if look.rule then
-            local color = look.ruleColor or { .8, .52, .1, 1 }
-            local inset = box and 5 or 0
-
-            block.rule:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
-            block.rule:SetWidth(3)
-            block.rule:ClearAllPoints()
-            block.rule:SetPoint("TOPLEFT", inset, -inset)
-            block.rule:SetPoint("BOTTOMLEFT", inset, inset)
-            block.rule:Show()
-        end
-
-        if look.dark then
-            setFont(label, S.Opt("logFont", "normal") == "normal" and "QuestFont" or "QuestFontNormalSmall", "GameFontHighlight")
-            pcall(label.SetShadowOffset, label, 0, 0)
-        else
-            pcall(label.SetFontObject, label, S.Opt("logFont", "normal") == "normal" and GameFontHighlight or GameFontHighlightSmall)
-            pcall(label.SetShadowOffset, label, 1, -1); pcall(label.SetShadowColor, label, 0, 0, 0, 1)
-        end
-
-        label:ClearAllPoints()
-
-        if box then
-            label:SetPoint("TOPLEFT", look.rule and 14 or 8, -6); block.pad, block.padX = 12, look.rule and 22 or 16
-        else
-            label:SetPoint("TOPLEFT", look.rule and 10 or 0, -3); block.pad, block.padX = 6, look.rule and 12 or 2
-        end
-
-        return
-    end
-
-    if rawget(block, "rule") then block.rule:Hide() end
-    if block.SetBackdrop then block:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) end
-
-    local base = S.Opt("logFont", "normal") == "normal" and GameFontHighlight or GameFontHighlightSmall
-    local flag = (style == "thick" and "THICKOUTLINE") or (style == "thin" and "OUTLINE") or ""
-
-    pcall(label.SetFontObject, label, base)
-
-    local ok, file, size = pcall(label.GetFont, label)
-
-    if ok and file then pcall(label.SetFont, label, file, size, flag) end
-    if style == "thin" or style == "thick" then pcall(label.SetShadowOffset, label, 0, 0) else pcall(label.SetShadowOffset, label, 1, -1); pcall(label.SetShadowColor, label, 0, 0, 0, style == "ink" and 0 or .8) end
-    if style == "bar" then
-        block:SetBackdropColor(.08, .1, .18, .82); block:SetBackdropBorderColor(.2, .24, .36, .9)
-        label:ClearAllPoints(); label:SetPoint("TOPLEFT", 6, -4)
-
-        block.pad, block.padX = 8, 12
-    else
-        block:SetBackdropColor(0, 0, 0, 0); block:SetBackdropBorderColor(0, 0, 0, 0)
-        label:ClearAllPoints(); label:SetPoint("TOPLEFT", 0, 0)
-
-        block.pad, block.padX = 0, 0
-    end
-end
-
--- Fills a block in with a list from S.QuestPartnerStatus and sizes it: only as wide as it needs, wrapping what would run past maxW.
--- Returns false when there's nothing to show.
-local function fillBlock(block, list, qid, maxW)
-    local style = logStyle()
-
-    applyStyle(block, style)
-
-    for _, chip in ipairs(block.chips or {}) do chip:Hide() end
-
-    if style == "chips" then
-        local show = {}
-
-        for _, st in ipairs(list) do if st.state ~= "none" or S.Opt("logNone", true) then show[#show + 1] = st end end
-
-        block.fs:SetText("")
-
-        if #show == 0 then return false end
-
-        local high, wide = S.UI_LogChips(block, show, qid, maxW)
-
-        block:SetSize(wide, high)
-
-        return true
-    end
-
-    local txt = listText(list, style)
-
-    block.fs:SetWidth(0); block.fs:SetText(txt)
-
-    local need = (block.fs:GetStringWidth() or 100) + block.padX
-
-    if style == "section" then need = math.max(need, (block.head:GetStringWidth() or 0)) end
-    if need > maxW then block.fs:SetWidth(maxW - block.padX); need = maxW end
-
-    local h = (block.fs:GetStringHeight() or 10) + block.pad
-
-    if style == "section" then h = h + (block.head:GetStringHeight() or 16) + 4 end
-
-    block:SetSize(math.max(1, need), math.max(1, h))
-
-    return txt ~= ""
-end
-
--- Put back anything we moved last time, so switching styles never leaves a frame anchored to our block.
+-- Put back anything we moved last time, so nothing stays anchored to a block that's gone.
 -- Only if it is still hanging off our block: if the game re-laid the panel out since, its anchors are fresh.
 local function stillOnBlock(r, block)
     local ok, n = pcall(r.GetNumPoints, r)
@@ -831,44 +541,14 @@ end
 local function restoreMoved(block)
     for _, m in ipairs(block.moved or {}) do
         if stillOnBlock(m.r, block) then
-            if m.points then
-                pcall(m.r.ClearAllPoints, m.r)
-
-                for _, pt in ipairs(m.points) do pcall(m.r.SetPoint, m.r, unpack(pt)) end
-            else pcall(m.r.SetPoint, m.r, m.p, m.rel, m.rp, m.x, m.y) end
+            pcall(m.r.SetPoint, m.r, m.p, m.rel, m.rp, m.x, m.y)
         end
     end
 
     block.moved = {}
 end
 
--- A sample block for the Options preview, drawn exactly like the quest log one.
-local SAMPLE = { { who = "Bran", name = "Bran", class = "WARRIOR", state = "done" }, { who = "Tovak", name = "Tovak", class = "HUNTER", state = "ready" },
-                 { who = "Grukk", name = "Grukk", class = "MAGE", state = "log", extra = "2/5" }, { who = "Zal", name = "Zal", class = "PRIEST", state = "none" } }
--- The live preview in Options, drawn by the same code as the real block
-function S.StatusSample(parent)
-    local frame = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-
-    frame.fs = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); frame.fs:SetJustifyH("LEFT"); frame.fs:SetSpacing(2)
-    frame.head = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); frame.head:SetJustifyH("LEFT")
-
-    -- Redraws the preview at a width
-    function frame.Render(maxW)
-        local list = {}
-
-        for i, x in ipairs(SAMPLE) do
-            list[i] = { who = x.who, name = x.name, class = x.class, state = x.state, extra = (x.extra and S.Opt("statusProgress", true)) and x.extra or nil }
-        end
-
-        fillBlock(frame, list, nil, maxW or 260)
-
-        return frame:GetHeight()
-    end
-
-    return frame
-end
-
--- Shows or updates the partner status block in the quest log
+-- Shows or updates the chips under a quest's title in the quest log and the NPC quest window
 function S.UpdateQuestLogStatus()
     local header = titleHeader()
 
@@ -882,15 +562,8 @@ function S.UpdateQuestLogStatus()
     local block = blocks[parent]
 
     if not block then
-        block = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        block = CreateFrame("Frame", nil, parent)
 
-        if block.SetBackdrop then block:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) end
-
-        block.fs = block:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-
-        block.fs:SetJustifyH("LEFT"); block.fs:SetSpacing(2)
-
-        block.head = block:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); block.head:SetJustifyH("LEFT")
         block.moved = {}
         blocks[parent] = block
 
@@ -900,57 +573,34 @@ function S.UpdateQuestLogStatus()
         block:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
 
-    for p, block in pairs(blocks) do if p ~= parent then restoreMoved(block); block.fs:SetText(""); block:Hide() end end
+    for p, other in pairs(blocks) do if p ~= parent then restoreMoved(other); other:Hide() end end
 
     restoreMoved(block)
 
     local qid = S.Opt("logStatus", true) and selectedQuest() or nil
-    local style = logStyle()
+    local list = {}
+
+    for _, st in ipairs(qid and S.QuestPartnerStatus(qid) or {}) do if st.state ~= "none" or S.Opt("logNone", true) then list[#list + 1] = st end end
 
     block.qid = qid
 
-    local filled = fillBlock(block, qid and S.QuestPartnerStatus(qid) or {}, qid, math.max(200, header:GetWidth() or 260))
+    block:SetShown(#list > 0)
 
-    -- where it goes: the section takes the Description heading's place and pushes it down;
-    -- without a Description heading it goes under the objectives; plain lines go under the title
-    local anchor = header
-    local desc = _G.QuestInfoDescriptionHeader
-    local takeDesc = style == "section" and filled and type(desc) == "table" and desc.IsVisible and desc:IsVisible() and desc:GetNumPoints() > 0
+    if #list == 0 then return end
 
-    if style == "section" and not takeDesc then anchor = objectivesAnchor() or header end
+    local high, wide = S.UI_LogChips(block, list, qid, math.max(200, header:GetWidth() or 260))
 
-    local gap = (style == "section") and 10 or 4
+    block:SetSize(wide, high)
+    block:ClearAllPoints(); block:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -6)
 
-    block:ClearAllPoints()
-
-    if takeDesc then
-        local pts = {}
-
-        for i = 1, desc:GetNumPoints() do pts[i] = { desc:GetPoint(i) } end
-
-        local p1 = pts[1]
-
-        block:SetPoint("TOPLEFT", p1[2], p1[3] == "BOTTOMLEFT" and "BOTTOMLEFT" or p1[3], p1[4] or 0, p1[5] or -gap)
-
-        block.moved[#block.moved + 1] = { r = desc, points = pts }
-
-        desc:ClearAllPoints(); desc:SetPoint("TOPLEFT", block, "BOTTOMLEFT", 0, -10)
-    else
-        block:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -gap)
-    end
-
-    block:SetShown(filled)
-
-    if takeDesc or not filled then return end
-
-    -- whatever sat right under our anchor now sits under our block (remembered, so it can be put back)
+    -- whatever sat right under the title now sits under the chips (remembered, so it can be put back)
     local function fix(row)
-        if row == block or row == block.fs or row == block.head or not row.GetNumPoints then return end
+        if row == block or not row.GetNumPoints then return end
 
         for i = 1, row:GetNumPoints() do
             local p, rel, rp, x, y = row:GetPoint(i)
 
-            if rel == anchor and p == "TOPLEFT" and rp == "BOTTOMLEFT" then
+            if rel == header and p == "TOPLEFT" and rp == "BOTTOMLEFT" then
                 block.moved[#block.moved + 1] = { r = row, p = p, rel = rel, rp = rp, x = x, y = y }
 
                 row:SetPoint(p, block, rp, x, (y or 0) - 4)

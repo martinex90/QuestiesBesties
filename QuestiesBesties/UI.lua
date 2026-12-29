@@ -1874,223 +1874,11 @@ local function BuildOptions(outer)
         function(v) QuestiesBestiesDB.opts.tipStyle = v; refresh() end)
     Row("In the quest log and the NPC quest window", "logStatus", true, refresh)
     Row("Include partners who haven't started it", "logNone", true, refresh, "Quest log only.")
-    Choice("Quest log style", S.LOG_STYLES, S.LogStyle, function(v) QuestiesBestiesDB.opts.logStyle = v; refresh() end)
-    Note("Chips: for you and each partner, like on the Catch-up tab. Tooltip bar: the game's tooltip frame under the title, warm colours. Party progress section: its own heading under the objectives, like Required items. Plain lines: one line per partner under the title. The rest are the older looks. Changes show right away on an open quest.")
-    Choice("Quest log text size", { { "small", "Small" }, { "normal", "Normal" } }, function() return S.Opt("logFont", "normal") end, function(v) QuestiesBestiesDB.opts.logFont = v; refresh() end)
     Row("Show progress like 3/8", "statusProgress", true, refresh)
     Row("Only people in my group right now", "statusGroupOnly", false, refresh, "Off: everyone with the eye on.")
 
     preview = page:CreateFontString(nil, "OVERLAY", S.FONT); preview:SetPoint("TOPLEFT", 4, y); preview:SetWidth(OPT_W - 14); preview:SetJustifyH("LEFT"); preview:SetTextColor(.6, .64, .74)
     y = y - 58
-
-    -- Appearance: presets, colour swatches and a live preview of the quest log block
-    Section("Quest log appearance")
-    Note("For the Tooltip bar style. Pick a preset, or click any colour to make your own: the first change copies the preset into Custom.")
-
-    local presetDD
-    local swatches, checks = {}, {}
-
-    local function isCustom() return S.Opt("tipLook", "warm") == "custom" end
-
-    local list = {}
-
-    for _, x in ipairs(S.TIP_LOOKS) do list[#list + 1] = { x[1], x[2] } end
-
-    list[#list + 1] = { "custom", "Custom (your colours)" }
-    presetDD = Choice("Preset", list, function() return S.Opt("tipLook", "warm") end, function(v)
-        if v == "custom" then S.TipCustom() end
-
-        QuestiesBestiesDB.opts.tipLook = v; refresh()
-    end)
-
-    -- the preview: a strip of quest page with a title and the block under it
-    local preview = CreateFrame("Frame", nil, page, BackdropTemplateMixin and "BackdropTemplate" or nil)
-
-    preview:SetPoint("TOPLEFT", 4, y - 2); preview:SetSize(OPT_W - 14, 150)
-
-    local paper = preview:CreateTexture(nil, "BACKGROUND"); paper:SetAllPoints()
-
-    if not (paper.SetAtlas and pcall(paper.SetAtlas, paper, "QuestBG-Parchment") and paper:GetAtlas()) then
-        paper:SetTexture("Interface\\QuestFrame\\QuestBG"); paper:SetTexCoord(0, .6, 0, .3)
-    end
-
-    local tint = preview:CreateTexture(nil, "BORDER"); tint:SetAllPoints(); tint:SetColorTexture(.87, .78, .58, 0)
-
-    if not paper:GetTexture() and not (paper.GetAtlas and paper:GetAtlas()) then tint:SetColorTexture(.87, .78, .58, 1) end
-
-    local edge = CreateFrame("Frame", nil, preview, BackdropTemplateMixin and "BackdropTemplate" or nil); edge:SetAllPoints()
-
-    if edge.SetBackdrop then edge:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 }); edge:SetBackdropBorderColor(.5, .4, .25, .9) end
-
-    local ptitle = preview:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-
-    pcall(ptitle.SetFontObject, ptitle, "QuestTitleFont"); ptitle:SetTextColor(.18, .11, .03); pcall(ptitle.SetShadowOffset, ptitle, 0, 0)
-    ptitle:SetPoint("TOPLEFT", 12, -10); ptitle:SetText("Hate the Hatefury")
-
-    local sample = S.StatusSample(preview); sample:SetPoint("TOPLEFT", ptitle, "BOTTOMLEFT", 0, -4)
-    local pdesc = preview:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-
-    pcall(pdesc.SetFontObject, pdesc, "QuestFont"); pdesc:SetTextColor(.18, .11, .03); pcall(pdesc.SetShadowOffset, pdesc, 0, 0)
-    pdesc:SetPoint("TOPLEFT", sample, "BOTTOMLEFT", 0, -6); pdesc:SetWidth(OPT_W - 44); pdesc:SetJustifyH("LEFT")
-    pdesc:SetText("Defeat a variety of Hatefury satyrs in Desolace.")
-
-    y = y - 160
-
-    -- colour helpers: text colours are kept as hex, the rest as r,g,b,a
-    local function hex2rgb(h) h = h or "ffffff"; return (tonumber(h:sub(1, 2), 16) or 255) / 255, (tonumber(h:sub(3, 4), 16) or 255) / 255, (tonumber(h:sub(5, 6), 16) or 255) / 255 end
-    local function rgb2hex(r, g, b) return ("%02x%02x%02x"):format(math.floor(r * 255 + .5), math.floor(g * 255 + .5), math.floor(b * 255 + .5)) end
-
-    -- One colour of the quest log status look
-    local function getColor(key)
-        local look = S.TipLook()
-
-        if key == "bg" or key == "edge" or key == "ruleColor" then
-            local c = look[key] or { .5, .5, .5, 1 }
-
-            return c[1], c[2], c[3], c[4] or 1
-        end
-
-        local r, g, b = hex2rgb(look.text and look.text[key]); return r, g, b, 1
-    end
-
-    -- Sets one colour (the first change copies the preset into your custom look)
-    local function setColor(key, r, g, b, a)
-        local c = S.TipCustom()
-
-        if key == "bg" or key == "edge" or key == "ruleColor" then c[key] = { r, g, b, a or 1 }
-        else c.text[key] = rgb2hex(r, g, b) end
-    end
-
-    -- Opens the colour picker for one colour
-    local function pick(key, hasAlpha)
-        local r, g, b, a = getColor(key)
-        local CPF = _G.ColorPickerFrame
-
-        if type(CPF) ~= "table" then return end
-
-        -- Called by the colour picker as you drag
-        local function now()
-            local nr, ng, nb = CPF:GetColorRGB()
-            local na = a
-
-            if hasAlpha then
-                if CPF.GetColorAlpha then na = CPF:GetColorAlpha()
-                elseif _G.OpacitySliderFrame then na = 1 - OpacitySliderFrame:GetValue() end
-            end
-
-            return nr, ng, nb, na
-        end
-
-        local function changed() setColor(key, now()); refresh() end
-        local function cancel() setColor(key, r, g, b, a); refresh() end
-
-        if CPF.SetupColorPickerAndShow then
-            CPF:SetupColorPickerAndShow({ r = r, g = g, b = b, opacity = a, hasOpacity = hasAlpha, swatchFunc = changed, opacityFunc = changed, cancelFunc = cancel })
-        else
-            CPF.hasOpacity = hasAlpha; CPF.opacity = 1 - (a or 1); CPF.previousValues = { r, g, b, a }
-            CPF.func, CPF.opacityFunc, CPF.cancelFunc = changed, changed, cancel
-
-            CPF:SetColorRGB(r, g, b); CPF:Hide(); ShowUIPanel(CPF)
-        end
-    end
-
-    -- A colour swatch button
-    local function Swatch(label, key, hasAlpha, col)
-        local x = 4 + (col - 1) * 150
-        local button = CreateFrame("Button", nil, page, BackdropTemplateMixin and "BackdropTemplate" or nil)
-
-        button:SetPoint("TOPLEFT", x, y); button:SetSize(18, 18)
-
-        if button.SetBackdrop then button:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }); button:SetBackdropColor(0, 0, 0, 1); button:SetBackdropBorderColor(.8, .7, .5, 1) end
-
-        button.fill = button:CreateTexture(nil, "ARTWORK"); button.fill:SetPoint("TOPLEFT", 2, -2); button.fill:SetPoint("BOTTOMRIGHT", -2, 2)
-        button.label = button:CreateFontString(nil, "OVERLAY", S.FONT); button.label:SetPoint("LEFT", button, "RIGHT", 6, 0); button.label:SetText(label); button.label:SetTextColor(.84, .86, .92)
-
-        button:SetScript("OnClick", function() pick(key, hasAlpha) end)
-        button:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(label); GameTooltip:AddLine("Click to pick a colour.", 1, 1, 1, true); GameTooltip:Show() end)
-        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-        button.key = key
-        swatches[#swatches + 1] = button
-    end
-
-    Swatch("Background", "bg", true, 1); Swatch("Edge", "edge", true, 2); y = y - 24
-    Swatch("Side line", "ruleColor", true, 1); Swatch("Done", "done", false, 2); y = y - 24
-    Swatch("Ready to turn in", "ready", false, 1); Swatch("In log", "log", false, 2); y = y - 24
-    Swatch("Not started", "none", false, 1); y = y - 28
-
-    -- A checkbox for one part of the status look (box, side line, dark text)
-    local function LookCheck(label, field, col, tip)
-        local checkbox = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-
-        checkbox:SetPoint("TOPLEFT", (col - 1) * 150, y); checkbox:SetSize(24, 24)
-
-        checkbox.text = checkbox:CreateFontString(nil, "OVERLAY", S.FONT); checkbox.text:SetPoint("LEFT", checkbox, "RIGHT", 2, 0); checkbox.text:SetText(label); checkbox.text:SetTextColor(.84, .86, .92)
-
-        checkbox:SetScript("OnClick", function(self)
-            local c = S.TipCustom()
-
-            if field == "box" then c.box = self:GetChecked() and true or false else c[field] = self:GetChecked() and true or false end
-
-            refresh()
-        end)
-
-        if tip then
-            checkbox:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(label); GameTooltip:AddLine(tip, 1, 1, 1, true); GameTooltip:Show() end)
-            checkbox:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        end
-
-        checkbox.field = field
-        checks[#checks + 1] = checkbox
-    end
-
-    LookCheck("Box behind the text", "box", 1, "Off: clear, the text sits right on the page.")
-    LookCheck("Side line", "rule", 2, "A coloured line down the left edge that marks the space.")
-
-    y = y - 24
-
-    LookCheck("Dark text (no shadow)", "dark", 1, "Ink like the quest text. Off: light text with a shadow, for dark boxes.")
-
-    y = y - 28
-
-    local reset = Button(page, "Reset to preset", 120); reset:SetPoint("TOPLEFT", 4, y)
-
-    reset:SetScript("OnClick", function()
-        -- only Custom has anything to reset; a preset stays the preset it is
-        if S.Opt("tipLook", "warm") == "custom" then
-            local c = QuestiesBestiesDB.opts.tipCustom
-
-            QuestiesBestiesDB.opts.tipLook = (c and c.base and c.base ~= "custom") and c.base or "warm"
-            QuestiesBestiesDB.opts.tipCustom = nil
-        end
-
-        refresh()
-    end)
-
-    y = y - 30
-
-    -- keep the swatches, checks and preview in step with the current look
-    local baseRefresh = refresh
-
-    -- Updates the swatches and checks to the current look
-    refresh = function()
-        baseRefresh()
-
-        local look = S.TipLook()
-
-        for _, swatch in ipairs(swatches) do local r, g, bb, a = getColor(swatch.key); swatch.fill:SetColorTexture(r, g, bb, a) end
-        for _, check in ipairs(checks) do
-            local v = look[check.field]
-
-            if check.field == "box" then v = look.box ~= false and look.bg ~= nil end
-
-            check:SetChecked(v and true or false)
-        end
-
-        if presetDD and presetDD.Refresh then presetDD:Refresh() end
-
-        sample.Render(OPT_W - 44)
-    end
 
     refresh()
 
@@ -2167,8 +1955,18 @@ local function addFold(row, height, onClick)
     row.fold:SetScript("OnLeave", function() row:UnlockHighlight() end)
 end
 
--- Where a line of chips under a quest starts, the space between two, and the least a quest's name keeps with chips on its line
-local CHIP_X, CHIP_GAP, NAME_ROOM = 18, 3, 200
+-- Where a line of chips under a quest starts, the space between two, from one line to the next (the pictures on them stick out), and
+-- the least a quest's name keeps with chips on its line
+local CHIP_X, CHIP_GAP, CHIP_LINE, NAME_ROOM = 18, 6, 21, 200
+
+-- The pictures on a chip, by how far somebody is: the marks the game puts over a quest giver and on its map (an atlas, or the smaller
+-- one from its quest windows), and the tick of its ready check
+local MARK_ICON =
+{
+    can = { atlas = "QuestNormal", file = "Interface\\GossipFrame\\AvailableQuestIcon" },
+    ready = { atlas = "QuestTurnin", file = "Interface\\GossipFrame\\ActiveQuestIcon" },
+    done = { file = "Interface\\RaidFrame\\ReadyCheck-Ready" }
+}
 
 -- How far somebody is with a quest, in colours: what their chip is filled with, and its edge
 local STATE_COLOR =
@@ -2182,11 +1980,8 @@ local STATE_COLOR =
 STATE_COLOR.ready = STATE_COLOR.log
 
 -- What the marks mean
-local LEGEND = { { "|TInterface\\Buttons\\UI-CheckBox-Check:14|t", "turned in", "done" }, { "3/8", "in the log, 3 of 8 done", "log" }, { "?", "in the log, ready to turn in", "ready" },
-    { "!", "can be picked up", "can" }, { "-", "can't be picked up yet", "cannot" } }
-
--- The mark for a state (a tick for "done" is a picture)
-local function markText(state, progress) return state == "ready" and "?" or state == "log" and (progress or "log") or state == "can" and "!" or state == "done" and "" or "-" end
+local LEGEND = { { "|T" .. MARK_ICON.done.file .. ":16|t", "turned in", "done" }, { "3/8", "in the log, 3 of 8 done", "log" }, { "|T" .. MARK_ICON.ready.file .. ":16|t", "in the log, ready to turn in", "ready" },
+    { "|T" .. MARK_ICON.can.file .. ":16|t", "can be picked up", "can" }, { "-", "can't be picked up yet", "cannot" } }
 
 -- How far a partner is: S.CatchupState, with "can" or "cannot" pick it up instead of "none". Second: their progress, or why they can't.
 local function partnerState(name, qid)
@@ -2368,7 +2163,7 @@ local function BuildCatchup(page)
     page.legend:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- plan list
-    local PH = ROW
+    local PH = 22     -- the pictures on two chips under each other just stay apart
 
     page.plan = CreateFrame("Frame", nil, page); page.plan:SetPoint("TOPLEFT", page.zoneBox, "BOTTOMLEFT", 0, -26); page.plan:SetPoint("BOTTOMRIGHT", 0, 30)
 
@@ -2567,24 +2362,24 @@ local function chipSizes(page)
     return columns
 end
 
--- A tick or a short text for a state, as a pair of regions. Colour: { r, g, b }.
-local function setMark(mark, state, progress, color)
-    mark.text:SetText(markText(state, progress)); mark.text:SetTextColor(color[1], color[2], color[3])
-    mark.tick:SetShown(state == "done"); mark.tick:SetVertexColor(color[1], color[2], color[3])
+-- Shows how far somebody is at a chip's right end: a picture that's bigger than the chip, or how much they have in their colour
+local function setMark(chip, state, progress, color)
+    local icon = MARK_ICON[state]
+
+    chip.icon:SetShown(icon ~= nil)
+    chip.mark:SetText(icon and "" or state == "log" and (progress or "log") or "-"); chip.mark:SetTextColor(color[1], color[2], color[3])
+
+    if not icon then return end
+
+    if icon.atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(icon.atlas) then chip.icon:SetAtlas(icon.atlas)
+    else chip.icon:SetTexture(icon.file); chip.icon:SetTexCoord(0, 1, 0, 1) end
 end
 
--- Makes those regions
-local function newMark(parent)
-    local mark = { text = parent:CreateFontString(nil, "OVERLAY", S.FONT), tick = parent:CreateTexture(nil, "OVERLAY") }
+-- A partner's class colour, or yours without a name. A dark one (Shaman) lighter, so it reads on a chip.
+local function chipColor(name)
+    local class
 
-    mark.text:SetWordWrap(false); mark.tick:SetSize(14, 14); mark.tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check"); mark.tick:SetDesaturated(true)
-
-    return mark
-end
-
--- A partner's class colour, or yours without a name; or this class's. A dark one (Shaman) lighter, so it reads on a chip.
-local function chipColor(name, class)
-    if name then local partner = S.FindPartner(name); class = class or partner and partner.class else class = select(2, UnitClass("player")) end
+    if name then local partner = S.FindPartner(name); class = partner and partner.class else class = select(2, UnitClass("player")) end
     if not class then return { .84, .86, .92 } end
 
     local r, g, b = S.ClassRGB(class)
@@ -2610,7 +2405,8 @@ local function newChip(parent)
     S.SkinBox(chip, true); chip:SetHeight(16)
 
     chip.name = chip:CreateFontString(nil, "OVERLAY", S.FONT); chip.name:SetPoint("LEFT", 4, 0); chip.name:SetJustifyH("LEFT"); chip.name:SetWordWrap(false)
-    chip.mark = newMark(chip); chip.mark.text:SetPoint("RIGHT", -4, 0); chip.mark.text:SetJustifyH("RIGHT"); chip.mark.tick:SetPoint("RIGHT", -2, 0)
+    chip.mark = chip:CreateFontString(nil, "OVERLAY", S.FONT); chip.mark:SetPoint("RIGHT", -4, 0); chip.mark:SetJustifyH("RIGHT"); chip.mark:SetWordWrap(false)
+    chip.icon = chip:CreateTexture(nil, "OVERLAY"); chip.icon:SetSize(22, 22); chip.icon:SetPoint("CENTER", chip, "RIGHT", -4, 0)
 
     return chip
 end
@@ -2621,10 +2417,10 @@ local function paintChip(chip, head, color, state, progress, width)
 
     chip:SetWidth(width)
     chip:SetBackdropColor(look.fill[1], look.fill[2], look.fill[3], 1); chip:SetBackdropBorderColor(look.edge[1], look.edge[2], look.edge[3], 1)
-    setMark(chip.mark, state, state == "log" and progress or nil, color)
+    setMark(chip, state, progress, color)
 
     chip.name:SetText(head); chip.name:SetTextColor(color[1], color[2], color[3])
-    chip.name:SetWidth(width - 8 - (state == "done" and 12 or math.ceil(chip.mark.text:GetStringWidth()) + 2))
+    chip.name:SetWidth(width - 8 - (MARK_ICON[state] and 8 or math.ceil(chip.mark:GetStringWidth()) + 2))
 
     chip.state = state; chip:Show()
 end
@@ -2651,7 +2447,7 @@ local function layChips(parent, chips, names, x, y, room, paint)
     for i = 1, #names + 1 do
         local name, width = names[i - 1], i == 1 and you or least + 12
 
-        if at > 0 and at + width > room then at = 0; high = high + 17 end
+        if at > 0 and at + width > room then at = 0; high = high + CHIP_LINE end
 
         local chip = chips[i] or newChip(parent)
 
@@ -2667,8 +2463,8 @@ local function layChips(parent, chips, names, x, y, room, paint)
     return high, most
 end
 
--- The chips under a quest's title in the quest log and the NPC quest window, and in the sample in Options (Status.lua): for you and
--- these partners (S.QuestPartnerStatus; without a quest they are as the list says). Returns how high and how wide they are together.
+-- The chips under a quest's title in the quest log and the NPC quest window (Status.lua), for you and these partners (a list from
+-- S.QuestPartnerStatus). Returns how high and how wide they are together.
 function S.UI_LogChips(frame, list, qid, room)
     local names, by = {}, {}
 
@@ -2677,16 +2473,15 @@ function S.UI_LogChips(frame, list, qid, room)
     frame.chips = frame.chips or {}
 
     return layChips(frame, frame.chips, names, 0, 0, room, function(chip, name, head, width)
-        local one, state, progress = by[name], nil, nil
+        local state, progress
 
-        if not qid then state, progress = one and (one.state == "none" and "can" or one.state) or "log", one and one.extra or not one and "3/5" or nil
-        elseif name then state, progress = partnerState(name, qid)
+        if name then state, progress = partnerState(name, qid)
         else state, progress = myState({ qid = qid, canTake = true }) end     -- it's in your log, or somebody offers it to you
 
         -- whether they can pick it up is something only Questie knows
-        if qid and one and one.state == "none" and not S.HasQuestie() then state = "cannot" end
+        if name and by[name].state == "none" and not S.HasQuestie() then state = "cannot" end
 
-        paintChip(chip, head, chipColor(name, one and one.class), state, S.Opt("statusProgress", true) and progress or nil, width)
+        paintChip(chip, head, chipColor(name), state, S.Opt("statusProgress", true) and progress or nil, width)
     end)
 end
 
@@ -2733,12 +2528,12 @@ function S.UI_RowChips(r, columns, item, x, y)
 
         r.chips[n] = r.chips[n] or newChip(r)
 
-        r.chips[n]:ClearAllPoints(); r.chips[n]:SetPoint("TOPLEFT", x + (n - 1) % columns.per * (columns.wide + CHIP_GAP), -y - math.floor((n - 1) / columns.per) * 18)
+        r.chips[n]:ClearAllPoints(); r.chips[n]:SetPoint("TOPLEFT", x + (n - 1) % columns.per * (columns.wide + CHIP_GAP), -y - math.floor((n - 1) / columns.per) * CHIP_LINE)
 
         setChip(r.chips[n], name, name and columns.heads[n - 1] or "You", item, columns.wide)
     end
 
-    return math.ceil(count / columns.per) * 18 + (count > 0 and 2 or 0)
+    return math.ceil(count / columns.per) * CHIP_LINE + (count > 0 and 1 or 0)
 end
 
 -- The steps of a quest's chain where a partner is ahead: they did it, or have it in their log, and you haven't done it.

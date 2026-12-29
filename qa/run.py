@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 QA = os.path.dirname(os.path.abspath(__file__))
 OLD = os.path.join(QA, "old-scenarios")
-OLD_FILES = "smoke order cupath cu disco stranger stranger2 rebuild appear place npc sect me me2".split()
+OLD_FILES = "smoke order cupath cu disco stranger stranger2 rebuild place npc me me2".split()
 SLOW = ("t_catchupall", "t_multi", "t_catchuppath", "layout", "t_smoke", "old/smoke", "t_style", "t_sync")   # started first
 
 

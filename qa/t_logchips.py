@@ -28,14 +28,14 @@ def make(questie):
 P, do = make(True)
 def block(do=do):
     r = do('''for _, b in pairs(S.QuestLogBlocks) do if b:IsShown() then local out = {}
-        for i, c in ipairs(b.chips or {}) do if c:IsShown() then local r = GEOM.rect(c); out[#out + 1] = { name = c.name:GetText(), state = c.state, mark = c.mark.text:IsShown() and c.mark.text:GetText() or "", top = r[4], left = r[1], right = r[3] } end end
-        local r = GEOM.rect(b); return { chips = out, text = b.fs:GetText() or "", left = r[1], right = r[3], bottom = r[2], top = r[4], wide = r[3] - r[1] } end end''')
+        for i, c in ipairs(b.chips or {}) do if c:IsShown() then local r = GEOM.rect(c); out[#out + 1] = { name = c.name:GetText(), state = c.state, mark = c.mark:GetText() or "", top = r[4], left = r[1], right = r[3] } end end
+        local r = GEOM.rect(b); return { chips = out, left = r[1], right = r[3], bottom = r[2], top = r[4], wide = r[3] - r[1] } end end''')
     if not r: return None
-    return dict(chips=[dict(c.items()) for c in r["chips"].values()], text=r["text"], left=r["left"], right=r["right"], bottom=r["bottom"], top=r["top"])
+    return dict(chips=[dict(c.items()) for c in r["chips"].values()], left=r["left"], right=r["right"], bottom=r["bottom"], top=r["top"])
 said = lambda do=do: [(c["name"], c["state"]) for c in block(do)["chips"]]
 
 b = block()
-check("chips for you and each partner, no words", b and said() == [("You", "log"), ("Brannoc", "done"), ("Mirelle", "cannot"), ("Tovak", "log")] and b["text"] == "", b)
+check("chips for you and each partner, no words", b and said() == [("You", "log"), ("Brannoc", "done"), ("Mirelle", "cannot"), ("Tovak", "log")], b)
 check("with a partner's progress", b["chips"][3]["mark"] == "3/8", b)
 check("inside the page, on more lines when they don't fit on one", b["right"] - b["left"] <= 285 and all(c["right"] <= b["right"] + .1 for c in b["chips"]) and b["bottom"] <= min(c["top"] for c in b["chips"]) - 15.9, b)
 text_top = lambda: do('return GEOM.rect(TEXT)[4]')
@@ -55,12 +55,8 @@ do('QUEST = 307; S.UpdateQuestLogStatus()'); check("a quest an NPC offers: you c
 do('QUEST = 305; QuestiesBestiesDB.opts.logNone = false; S.UpdateQuestLogStatus()'); check("without the ones who haven't started it", said() == [("You", "log"), ("Brannoc", "done"), ("Tovak", "log")], said())
 do('QUEST = 307; S.UpdateQuestLogStatus()'); check("nobody left: nothing, and the text is back up", block() is None and abs(text_top() - do('return GEOM.rect(QuestInfoTitleHeader)[2]') + 5) < .1, block())
 do('QUEST = 305; QuestiesBestiesDB.opts.logNone = nil; S.FindPartner("Tovak Stoneroot").show = false; S.UpdateQuestLogStatus()'); check("the eye off: not there", [n for n, _ in said()] == ["You", "Brannoc", "Mirelle"], said())
-do('S.FindPartner("Tovak Stoneroot").show = nil; QuestiesBestiesDB.opts.logStyle = "frame"; S.UpdateQuestLogStatus()'); b = block(); check("an older look: words, no chips", b["chips"] == [] and "Done: Brannoc" in re.sub(r"\|c\w{8}|\|r", "", b["text"]), b)
-do('QuestiesBestiesDB.opts.logStyle = "tooltip"; S.UpdateQuestLogStatus()'); check("the look that was the standard one before: chips", len(block()["chips"]) == 4 and block()["text"] == "", block())
+do('S.FindPartner("Tovak Stoneroot").show = nil; QuestiesBestiesDB.opts.logStyle = "section"; S.UpdateQuestLogStatus()'); check("somebody who had an older look: chips", len(block()["chips"]) == 4, block())
 do('QuestiesBestiesDB.opts.logStatus = false; S.UpdateQuestLogStatus()'); check("turned off: nothing", block() is None); do('QuestiesBestiesDB.opts.logStatus = nil')
-sample = do('local f = S.StatusSample(UIParent); f:SetPoint("CENTER"); f.Render(300); local t = {}; for _, c in ipairs(f.chips) do t[#t + 1] = c.name:GetText() .. ":" .. c.state end; return table.concat(t, " ")')
-check("the sample in Options shows them", sample == "You:log Bran:done Tovak:ready Grukk:log Zal:can", sample)
-
 # --- without Questie nobody knows who can pick it up
 P2, do2 = make(False)
 check("without Questie: a dash for who hasn't started it", said(do2) == [("You", "log"), ("Brannoc", "done"), ("Mirelle", "cannot"), ("Tovak", "log")], said(do2))

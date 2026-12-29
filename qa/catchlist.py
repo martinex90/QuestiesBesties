@@ -2,7 +2,7 @@
 # through all of it, and puts the chips under a quest with the quest.
 READ = '''
 local page, out = S.UI_Page("catchup"), {}
-local function mark(m) return m and (m.tick:IsShown() and "ok" or m.text:GetText()) or "" end
+local function mark(c) return ({ done = "ok", ready = "?", can = "!" })[c.icon:IsShown() and c.state] or c.mark:GetText() or "" end
 local last
 page.offset = 0
 repeat
@@ -13,7 +13,7 @@ repeat
             local row = { text = r.text:GetText() or "", step = r.step:GetText() or "", meta = r.meta:GetText() or "", quest = r.it and r.it.name, qid = r.it and r.it.qid,
                           line = r.chipLine ~= nil, chain = r.chainStep, left = r.text:GetLeft(), fold = r.fold:IsShown() and r.fold.icon:GetAtlas() or nil, chips = {} }
             for _, c in ipairs(r.chips) do
-                if c:IsShown() then row.chips[#row.chips + 1] = { you = c.you, name = c.name:GetText(), mark = mark(c.mark), state = c.state, left = c:GetLeft(), right = c:GetRight(), over = c:GetRight() - r:GetRight(), color = c.name._tc, fill = c._bg } end
+                if c:IsShown() then row.chips[#row.chips + 1] = { you = c.you, name = c.name:GetText(), mark = mark(c), state = c.state, left = c:GetLeft(), right = c:GetRight(), over = c:GetRight() - r:GetRight(), color = c.name._tc, fill = c._bg } end
             end
             out[last + i] = row
         end

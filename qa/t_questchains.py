@@ -181,7 +181,7 @@ check("the - closes it again", fold(61) and row("Baying Gnolls") is None, rows()
 check("nothing opened by that", not do('return QuestiesBestiesDetails:IsShown()'))
 
 # --- a long name comes before the step, and a wider window has room for all of it
-do('S.UI_Page("catchup").zone = 600; S.UI_Update()'); long = row("Assessing")
+do('QuestiesBestiesDB.opts.size = { 640, 510 }; S.UI_Page("catchup").zone = 600; S.UI_Update(); S.UI_Update()'); long = row("Assessing")
 check("a long name isn't cut off for the step", long[1] == "", rows())
 do('QuestiesBestiesDB.opts.size = { 760, 510 }; S.UI_Update(); S.UI_Update()'); check("a wider window: 'step 1 of 2'", row("Assessing")[1] == "step 1 of 2", (do('return QuestiesBestiesFrame:GetWidth()'), rows()))
 do('QuestiesBestiesDB.opts.size = nil; S.UI_Update(); S.UI_Update()')
