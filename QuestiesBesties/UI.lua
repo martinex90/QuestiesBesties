@@ -1867,15 +1867,15 @@ local function BuildOptions(outer)
         if preview and S.StatusPreview then preview:SetText("Tooltip preview:\n" .. S.StatusPreview()) end
     end
 
-    Note("One line per status (Done, Ready, In log, Not started). Only partners with the eye on in the Sync tab are shown.")
+    Note("In tooltips one line per status: Done, Ready, In log. Only partners with the eye on in the Sync tab are shown.")
     Row("On quest givers and map pins", "tipStatus", true, refresh, "Hover a quest giver or turn-in NPC: their quests a partner has started or finished. On world map and minimap pins: under the quest's progress. Nothing is added for quests no one has started.")
     Row("Also on mobs and objects you need for quests", "tipMobs", false, refresh, "Off keeps mob tooltips clean. On adds the status under Questie's progress lines there too.")
     Choice("Tooltip style", { { "labels", "Labels (Done: Bran)" }, { "compact", "Colored names only" } }, function() return S.Opt("tipStyle", "labels") end,
         function(v) QuestiesBestiesDB.opts.tipStyle = v; refresh() end)
     Row("In the quest log and the NPC quest window", "logStatus", true, refresh)
-    Row("Include partners who haven't started it", "logNone", true, refresh, "Quest log only. Shows them as Not started.")
-    Choice("Quest log style", S.LOG_STYLES, function() return S.Opt("logStyle", "tooltip") end, function(v) QuestiesBestiesDB.opts.logStyle = v; refresh() end)
-    Note("Tooltip bar: the game's tooltip frame under the title, warm colours. Party progress section: its own heading under the objectives, like Required items. Plain lines: one line per partner under the title. The rest are the older looks. Changes show right away on an open quest.")
+    Row("Include partners who haven't started it", "logNone", true, refresh, "Quest log only.")
+    Choice("Quest log style", S.LOG_STYLES, S.LogStyle, function(v) QuestiesBestiesDB.opts.logStyle = v; refresh() end)
+    Note("Chips: for you and each partner, like on the Catch-up tab. Tooltip bar: the game's tooltip frame under the title, warm colours. Party progress section: its own heading under the objectives, like Required items. Plain lines: one line per partner under the title. The rest are the older looks. Changes show right away on an open quest.")
     Choice("Quest log text size", { { "small", "Small" }, { "normal", "Normal" } }, function() return S.Opt("logFont", "normal") end, function(v) QuestiesBestiesDB.opts.logFont = v; refresh() end)
     Row("Show progress like 3/8", "statusProgress", true, refresh)
     Row("Only people in my group right now", "statusGroupOnly", false, refresh, "Off: everyone with the eye on.")
@@ -2582,11 +2582,9 @@ local function newMark(parent)
     return mark
 end
 
--- A partner's class colour, or yours without a name. A dark one (Shaman) lighter, so it reads on a chip.
-local function chipColor(name)
-    local class
-
-    if name then local partner = S.FindPartner(name); class = partner and partner.class else class = select(2, UnitClass("player")) end
+-- A partner's class colour, or yours without a name; or this class's. A dark one (Shaman) lighter, so it reads on a chip.
+local function chipColor(name, class)
+    if name then local partner = S.FindPartner(name); class = class or partner and partner.class else class = select(2, UnitClass("player")) end
     if not class then return { .84, .86, .92 } end
 
     local r, g, b = S.ClassRGB(class)
@@ -2617,13 +2615,9 @@ local function newChip(parent)
     return chip
 end
 
--- Fills a chip in and shows it: how far a partner is with a quest, or you without a name. head: the name on it.
-local function setChip(chip, name, head, item, width)
-    local state, progress
-
-    if name then state, progress = partnerState(name, item.qid) else state, progress = myState(item) end
-
-    local color, look = chipColor(name), STATE_COLOR[state]
+-- Fills a chip in and shows it: the name on it and its colour, and how far they are
+local function paintChip(chip, head, color, state, progress, width)
+    local look = STATE_COLOR[state]
 
     chip:SetWidth(width)
     chip:SetBackdropColor(look.fill[1], look.fill[2], look.fill[3], 1); chip:SetBackdropBorderColor(look.edge[1], look.edge[2], look.edge[3], 1)
@@ -2632,7 +2626,68 @@ local function setChip(chip, name, head, item, width)
     chip.name:SetText(head); chip.name:SetTextColor(color[1], color[2], color[3])
     chip.name:SetWidth(width - 8 - (state == "done" and 12 or math.ceil(chip.mark.text:GetStringWidth()) + 2))
 
-    chip.you, chip.state = name == nil, state; chip:Show()
+    chip.state = state; chip:Show()
+end
+
+-- The same for a partner and a quest, or for you without a name. head: the name on it.
+local function setChip(chip, name, head, item, width)
+    local state, progress
+
+    if name then state, progress = partnerState(name, item.qid) else state, progress = myState(item) end
+
+    paintChip(chip, head, chipColor(name), state, progress, width)
+
+    chip.you = name == nil
+end
+
+-- Puts chips on a frame from x, y, yours and then the partners', as many on a line as fit in the room. chips: the ones the frame has.
+-- paint(chip, name, head, width) fills one in. Returns how high and how wide they are together.
+local function layChips(parent, chips, names, x, y, room, paint)
+    local heads, you, least = chipParts(parent, names)
+    local at, high, most = 0, 16, 0
+
+    for _, chip in ipairs(chips) do chip:Hide() end
+
+    for i = 1, #names + 1 do
+        local name, width = names[i - 1], i == 1 and you or least + 12
+
+        if at > 0 and at + width > room then at = 0; high = high + 17 end
+
+        local chip = chips[i] or newChip(parent)
+
+        chips[i] = chip
+
+        chip:ClearAllPoints(); chip:SetPoint("TOPLEFT", x + at, y - high + 16)
+
+        paint(chip, name, name and heads[i - 1] or "You", width)
+
+        at = at + width + CHIP_GAP; most = math.max(most, at - CHIP_GAP)
+    end
+
+    return high, most
+end
+
+-- The chips under a quest's title in the quest log and the NPC quest window, and in the sample in Options (Status.lua): for you and
+-- these partners (S.QuestPartnerStatus; without a quest they are as the list says). Returns how high and how wide they are together.
+function S.UI_LogChips(frame, list, qid, room)
+    local names, by = {}, {}
+
+    for i, one in ipairs(list) do names[i] = one.who; by[one.who] = one end
+
+    frame.chips = frame.chips or {}
+
+    return layChips(frame, frame.chips, names, 0, 0, room, function(chip, name, head, width)
+        local one, state, progress = by[name], nil, nil
+
+        if not qid then state, progress = one and (one.state == "none" and "can" or one.state) or "log", one and one.extra or not one and "3/5" or nil
+        elseif name then state, progress = partnerState(name, qid)
+        else state, progress = myState({ qid = qid, canTake = true }) end     -- it's in your log, or somebody offers it to you
+
+        -- whether they can pick it up is something only Questie knows
+        if qid and one and one.state == "none" and not S.HasQuestie() then state = "cannot" end
+
+        paintChip(chip, head, chipColor(name, one and one.class), state, S.Opt("statusProgress", true) and progress or nil, width)
+    end)
 end
 
 -- Puts the chips for a quest in a row, from number `from` on: 1 is yours, then the partners. Without a quest they go away.
@@ -3363,35 +3418,16 @@ end
 
 -- Fills in the chips for the quest in the details window, as many on a line as fit; how high they are together
 local function fillDetailChips(y)
-    local names = S.CatchupMembers(details.who)
-    local heads, you, least = chipParts(details, names)
     local facts = S.QuestFacts(details.qid)
-    local x, high = 0, 14
 
-    for _, chip in ipairs(details.chips) do chip:Hide() end
-
-    for i = 1, #names + 1 do
-        local name, width = names[i - 1], i == 1 and you or least + 12
-
-        if x > 0 and x + width > DETAILS_W - 24 then x = 0; high = high + 17 end
-
-        local chip = details.chips[i] or newChip(details)
-
-        details.chips[i] = chip
-
-        chip:ClearAllPoints(); chip:SetPoint("TOPLEFT", 12 + x, y - high + 14)
-
-        setChip(chip, name, name and heads[i - 1] or "You", { qid = details.qid, canTake = facts.canTake }, width)
+    return layChips(details, details.chips, S.CatchupMembers(details.who), 12, y, DETAILS_W - 24, function(chip, name, head, width)
+        setChip(chip, name, head, { qid = details.qid, canTake = facts.canTake }, width)
 
         -- hovering a partner's says it in words, with why they can't pick it up
         chip:EnableMouse(name ~= nil)
         chip:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(partnerLine(name, details.qid), .7, .74, .84); GameTooltip:Show() end)
         chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-        x = x + width + CHIP_GAP
-    end
-
-    return high
+    end) - 2
 end
 
 -- Puts the parts of the details window under each other, each as high as what's in it, and gives the window its height. The

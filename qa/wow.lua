@@ -207,6 +207,14 @@ function methods.SetParent(self, p)
 end
 
 function methods.GetParent(self) return self._parent end
+function methods.GetRegions(self)    -- the text and pictures
+    local out = {}
+
+    for _, c in ipairs(self._children) do if not c._scripts then out[#out + 1] = c end end
+
+    return unpack(out)
+end
+
 function methods.GetChildren(self)   -- frames only, no text or pictures
     local out = {}
 

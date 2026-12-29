@@ -146,7 +146,7 @@ Syncs quest logs between any number of partners, compares them, plans what to ca
   - **Catch-up tab:**
     - "Catch up to" partner dropdown and a zone search (selection persists).
     - A quest's row, from the left: its name, its level like in the zone list, "(35)", the step of its chain, why you can't take it; on the right a chip for you and each partner. A quest in a chain says "step 2 of 4" and opens with its +. Locked quests show "Prerequisite: X (zone)".
-  - **Quest log status (Status.lua):** `logStyle` default "tooltip" (Tooltip bar). Also "section" (Party progress heading that takes `QuestInfoDescriptionHeader`'s place), plain, and the older bar / thick / thin / ink (kept on purpose). NPC quest window supported.
+  - **Quest log status (Status.lua):** `logStyle` default "chips": the Catch-up tab's chips for you and each partner with the eye on, drawn by the same code as those in the quest details window (`layChips`, through `S.UI_LogChips`). Without Questie a partner who hasn't started it has a dash: nobody knows if they can. `fillBlock` fills and sizes the block, also the sample in Options. `qa/t_logchips.py`. Also "frame" (Tooltip bar; it was the standard one, saved as "tooltip", which now gives chips), "section" (Party progress heading that takes `QuestInfoDescriptionHeader`'s place), plain, and the older bar / thick / thin / ink (kept on purpose). NPC quest window supported.
   - **NPC tooltips:** quest givers and turn-ins use Questie's NPC questStarts / questEnds. Map pins put status under Questie's progress lines. Mobs only with `tipMobs`.
   - **Path tab:** Clear asks first (`S.UI_Confirm`). Every tab update is wrapped in `S.Safe`.
 - **5.83:**

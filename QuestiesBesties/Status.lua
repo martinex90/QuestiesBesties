@@ -1,7 +1,7 @@
 -- QuestiesBesties: partner quest status
 -- 1) Tooltips: under each quest title Questie adds to a mob/object/item tooltip (and its map pins),
 --    one line per status: "Done: Brannoc, Tovak" / "In log: Grukk 3/8". Nothing if no partner started it.
--- 2) Quest log and the NPC quest window: under the quest title, one line per status, including "Not started".
+-- 2) Quest log and the NPC quest window: under the quest title, the chips of the Catch-up tab for you and each partner (or an older look).
 local ADDON, S = ...
 
 local C_DONE, C_READY, C_LOG, C_NONE, C_NAME = "|cff7ee2a2", "|cffb5f0cf", "|cfff3c56b", "|cff8a93a8", "|cffd6dbe8"
@@ -154,7 +154,7 @@ function S.QuestPartnerStatus(qid)
 
         local objs = (st == "log" or st == "ready") and snap.log[qid].objs or nil
 
-        list[#list + 1] = { name = display(p.name), state = st, extra = extra, objs = objs }
+        list[#list + 1] = { who = p.name, name = display(p.name), state = st, extra = extra, objs = objs }
     end
 
     return list
@@ -519,10 +519,22 @@ local blocks = {}; S.QuestLogBlocks = blocks   -- the details panel moves betwee
 
 -- section: its own "Party progress:" heading below the objectives (like "Required items:")
 -- plain: ink lines right under the title, one per partner (like objective text)
-S.LOG_STYLES = { { "tooltip", "Tooltip bar" }, { "section", "Party progress section" }, { "plain", "Plain lines under the title" }, { "bar", "Dark bar" }, { "thick", "Thick outline" }, { "thin", "Thin outline" }, { "ink", "Dark ink" } }
+-- chips: the Catch-up tab's, for you and each partner
+S.LOG_STYLES = { { "chips", "Chips" }, { "frame", "Tooltip bar" }, { "section", "Party progress section" }, { "plain", "Plain lines under the title" }, { "bar", "Dark bar" }, { "thick", "Thick outline" }, { "thin", "Thin outline" }, { "ink", "Dark ink" } }
 
 function S.LogStyleName(key) for _, s in ipairs(S.LOG_STYLES) do if s[1] == key then return s[2] end end return S.LOG_STYLES[1][2] end
-local function logStyle() return S.Opt("logStyle", "tooltip") end
+
+-- The chosen look; chips when there's none, or one that's gone
+local function logStyle()
+    local style = S.Opt("logStyle", "chips")
+
+    for _, one in ipairs(S.LOG_STYLES) do if one[1] == style then return style end end
+
+    return "chips"
+end
+
+S.LogStyle = logStyle
+
 local function parchment(style) return style == "section" or style == "plain" end
 
 -- The quest shown in the NPC quest window or the quest log, if any
@@ -569,10 +581,8 @@ end
 local function listText(list, style)
     if parchment(style) then return table.concat(perPartner(list), "\n") end
 
-    return table.concat(lines(list, { none = S.Opt("logNone", true), ink = style == "ink", tip = style == "tooltip" }), "\n")
+    return table.concat(lines(list, { none = S.Opt("logNone", true), ink = style == "ink", tip = style == "frame" }), "\n")
 end
-
-local function logText(qid) return listText(S.QuestPartnerStatus(qid), logStyle()) end
 
 -- Is one objective line finished? "1/1 Hand of Dagun", "Hand of Dagun: 1/1" or "... (Complete)"
 local function objectiveDone(text)
@@ -599,6 +609,12 @@ function S.QuestStatusTooltip(owner, qid)
     for _, st in ipairs(list) do
         local color = COLOR[st.state] or C_NONE
         local right = TIP_STATE[st.state] or st.extra or "In log"
+
+        if st.state == "none" and S.HasQuestie() then
+            local can, why = S.CatchupCan(st.who, qid)
+
+            right = can and "Can pick it up" or "Can't pick it up" .. (why and ": " .. why or "")
+        end
 
         GameTooltip:AddDoubleLine(C_NAME .. st.name .. "|r", color .. right .. "|r")
 
@@ -679,7 +695,7 @@ local function applyStyle(block, style)
         return
     end
 
-    if style == "tooltip" then
+    if style == "frame" then
         local look = tipLook()
 
         block.rule = block.rule or block:CreateTexture(nil, "ARTWORK")
@@ -756,6 +772,49 @@ local function applyStyle(block, style)
     end
 end
 
+-- Fills a block in with a list from S.QuestPartnerStatus and sizes it: only as wide as it needs, wrapping what would run past maxW.
+-- Returns false when there's nothing to show.
+local function fillBlock(block, list, qid, maxW)
+    local style = logStyle()
+
+    applyStyle(block, style)
+
+    for _, chip in ipairs(block.chips or {}) do chip:Hide() end
+
+    if style == "chips" then
+        local show = {}
+
+        for _, st in ipairs(list) do if st.state ~= "none" or S.Opt("logNone", true) then show[#show + 1] = st end end
+
+        block.fs:SetText("")
+
+        if #show == 0 then return false end
+
+        local high, wide = S.UI_LogChips(block, show, qid, maxW)
+
+        block:SetSize(wide, high)
+
+        return true
+    end
+
+    local txt = listText(list, style)
+
+    block.fs:SetWidth(0); block.fs:SetText(txt)
+
+    local need = (block.fs:GetStringWidth() or 100) + block.padX
+
+    if style == "section" then need = math.max(need, (block.head:GetStringWidth() or 0)) end
+    if need > maxW then block.fs:SetWidth(maxW - block.padX); need = maxW end
+
+    local h = (block.fs:GetStringHeight() or 10) + block.pad
+
+    if style == "section" then h = h + (block.head:GetStringHeight() or 16) + 4 end
+
+    block:SetSize(math.max(1, need), math.max(1, h))
+
+    return txt ~= ""
+end
+
 -- Put back anything we moved last time, so switching styles never leaves a frame anchored to our block.
 -- Only if it is still hanging off our block: if the game re-laid the panel out since, its anchors are fresh.
 local function stillOnBlock(r, block)
@@ -784,8 +843,8 @@ local function restoreMoved(block)
 end
 
 -- A sample block for the Options preview, drawn exactly like the quest log one.
-local SAMPLE = { { name = "Bran", state = "done" }, { name = "Tovak", state = "ready" },
-                 { name = "Grukk", state = "log", extra = "2/5" }, { name = "Zal", state = "none" } }
+local SAMPLE = { { who = "Bran", name = "Bran", class = "WARRIOR", state = "done" }, { who = "Tovak", name = "Tovak", class = "HUNTER", state = "ready" },
+                 { who = "Grukk", name = "Grukk", class = "MAGE", state = "log", extra = "2/5" }, { who = "Zal", name = "Zal", class = "PRIEST", state = "none" } }
 -- The live preview in Options, drawn by the same code as the real block
 function S.StatusSample(parent)
     local frame = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -795,37 +854,15 @@ function S.StatusSample(parent)
 
     -- Redraws the preview at a width
     function frame.Render(maxW)
-        local style = logStyle()
-
-        applyStyle(frame, style)
-
         local list = {}
 
-        for _, x in ipairs(SAMPLE) do
-            list[#list + 1] = { name = x.name, state = x.state, extra = (x.extra and S.Opt("statusProgress", true)) and x.extra or nil }
+        for i, x in ipairs(SAMPLE) do
+            list[i] = { who = x.who, name = x.name, class = x.class, state = x.state, extra = (x.extra and S.Opt("statusProgress", true)) and x.extra or nil }
         end
 
-        local txt = listText(list, style)
+        fillBlock(frame, list, nil, maxW or 260)
 
-        frame.fs:SetWidth(0); frame.fs:SetText(txt)
-
-        local need = (frame.fs:GetStringWidth() or 100) + frame.padX
-
-        if style == "section" then need = math.max(need, (frame.head:GetStringWidth() or 0)) end
-
-        maxW = maxW or 260
-
-        if need > maxW then frame.fs:SetWidth(maxW - frame.padX); need = maxW end
-
-        frame:SetWidth(math.max(1, need))
-
-        local h = (frame.fs:GetStringHeight() or 10) + frame.pad
-
-        if style == "section" then h = h + (frame.head:GetStringHeight() or 16) + 4 end
-
-        frame:SetHeight(math.max(1, h))
-
-        return h
+        return frame:GetHeight()
     end
 
     return frame
@@ -868,19 +905,17 @@ function S.UpdateQuestLogStatus()
     restoreMoved(block)
 
     local qid = S.Opt("logStatus", true) and selectedQuest() or nil
-    local txt = qid and logText(qid) or ""
+    local style = logStyle()
 
     block.qid = qid
 
-    local style = logStyle()
-
-    applyStyle(block)
+    local filled = fillBlock(block, qid and S.QuestPartnerStatus(qid) or {}, qid, math.max(200, header:GetWidth() or 260))
 
     -- where it goes: the section takes the Description heading's place and pushes it down;
     -- without a Description heading it goes under the objectives; plain lines go under the title
     local anchor = header
     local desc = _G.QuestInfoDescriptionHeader
-    local takeDesc = style == "section" and txt ~= "" and type(desc) == "table" and desc.IsVisible and desc:IsVisible() and desc:GetNumPoints() > 0
+    local takeDesc = style == "section" and filled and type(desc) == "table" and desc.IsVisible and desc:IsVisible() and desc:GetNumPoints() > 0
 
     if style == "section" and not takeDesc then anchor = objectivesAnchor() or header end
 
@@ -904,26 +939,9 @@ function S.UpdateQuestLogStatus()
         block:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -gap)
     end
 
-    -- only as wide as the text needs; wrap only if it would run past the title's width
-    local maxW = math.max(200, header:GetWidth() or 260)
+    block:SetShown(filled)
 
-    block.fs:SetWidth(0); block.fs:SetText(txt)
-
-    local need = (block.fs:GetStringWidth() or 100) + block.padX
-
-    if style == "section" then need = math.max(need, (block.head:GetStringWidth() or 0)) end
-    if need > maxW then block.fs:SetWidth(maxW - block.padX); need = maxW end
-
-    block:SetWidth(math.max(1, need))
-
-    local h = (block.fs:GetStringHeight() or 10) + block.pad
-
-    if style == "section" then h = h + (block.head:GetStringHeight() or 16) + 4 end
-
-    block:SetHeight(math.max(1, h))
-    block:SetShown(txt ~= "")
-
-    if txt == "" or takeDesc then return end
+    if takeDesc or not filled then return end
 
     -- whatever sat right under our anchor now sits under our block (remembered, so it can be put back)
     local function fix(row)

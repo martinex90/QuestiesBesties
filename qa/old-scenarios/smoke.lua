@@ -71,7 +71,7 @@ print("wheeled", wh, "lists,", wbad, "failed")
 print("final update:", pcall(S.UI_Update))
 
 -- quest log status for each style
-for _, st in ipairs({ "tooltip", "section", "plain", "bar", "thick", "thin", "ink" }) do QuestiesBestiesDB.opts.logStyle = st; local ok, e = pcall(S.UpdateQuestLogStatus); if not ok then print("LOGSTYLE FAIL " .. st .. ": " .. e) end end
+for _, st in ipairs({ "chips", "frame", "section", "plain", "bar", "thick", "thin", "ink" }) do QuestiesBestiesDB.opts.logStyle = st; local ok, e = pcall(S.UpdateQuestLogStatus); if not ok then print("LOGSTYLE FAIL " .. st .. ": " .. e) end end
 
 print("log styles ok")
 
@@ -81,6 +81,6 @@ for _, c in ipairs({ "", "options", "compare", "sync", "status", "help", "partne
 print("slash ok")
 print("profile window:", pcall(S.UI_Profile), pcall(S.UI_Update))
 
-for _, l in ipairs(S.TIP_LOOKS) do QuestiesBestiesDB.opts.logStyle = "tooltip"; QuestiesBestiesDB.opts.tipLook = l[1]; local ok, e = pcall(S.UpdateQuestLogStatus); if not ok then print("LOOK FAIL", l[1], e) end end
+for _, l in ipairs(S.TIP_LOOKS) do QuestiesBestiesDB.opts.logStyle = "frame"; QuestiesBestiesDB.opts.tipLook = l[1]; local ok, e = pcall(S.UpdateQuestLogStatus); if not ok then print("LOOK FAIL", l[1], e) end end
 
 print("bar looks ok")

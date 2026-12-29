@@ -479,9 +479,8 @@ local HELP =
     { "status", "Quest status",
     {
         { p = "Where your partners stand on a quest, shown where you're already looking." },
-        { l = { "Tooltips: hover a quest giver, a turn-in or a map pin.",
-                "Quest log and the NPC quest window: a block under the quest title.",
-                "Four states: Done, Ready (to turn in), In log, Not started." } },
+        { l = { "Tooltips: hover a quest giver, a turn-in or a map pin. They say Done, Ready (to turn in) or In log.",
+                "Quest log and the NPC quest window: under the quest's title, the same chips as on the Catch-up tab. Hover them for everyone's objectives." } },
         { p = "Only partners with the eye on are shown. Options > Quest status picks the style, the colours and what gets a line." },
         { h = "Colour-blind mode" },
         { p = "Options > General > Accessibility. Adds a symbol or a word wherever red and green carry meaning, and keeps the labels on every status line." },

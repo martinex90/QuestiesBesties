@@ -35,6 +35,6 @@ local c = QuestiesBestiesDB.opts.tipCustom
 
 print("custom bg:", c and c.bg[1], c and c.bg[4], "done:", c and c.text.done, "base:", c and c.base, "box:", c and c.box, "rule:", c and c.rule)
 
-QuestiesBestiesDB.opts.logStyle = "tooltip"
+QuestiesBestiesDB.opts.logStyle = "frame"
 
 print("update:", pcall(S.UpdateQuestLogStatus))
