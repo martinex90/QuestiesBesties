@@ -75,7 +75,7 @@ check("a quest you can't take has no pin", pin(307) is None)
 s = side()
 check("the list beside it lists the rest with their numbers", sorted(int(x["n"]) for x in s) == sorted(v for k, v in n.items() if k != 307), s)
 check("the list beside it: a quest an item starts says so", any(x["label"] == "From an Item" and x["sub"].startswith("starts from an item") for x in s), s)
-check("the list beside it: why a quest is faded", any(x["label"] == "Too High" and "needs lvl 55" in x["sub"] for x in s), s)
+check("the list beside it: why a quest is faded", any(x["label"] == "Too High" and "Requires: level 55" in x["sub"] for x in s), s)
 check("a quest given in another zone isn't on this map, but in the list beside it", pin(303) is None and any(x["label"] == "Ready Elsewhere" for x in s), s)
 
 check("the list beside it: hand in for a quest in your log", any(x["label"] == "In My Log" and x["kind"] == "?" for x in s), s)

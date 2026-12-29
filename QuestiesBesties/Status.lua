@@ -4,7 +4,7 @@
 -- 2) Quest log and the NPC quest window: under the quest title, the chips of the Catch-up tab for you and each partner.
 local ADDON, S = ...
 
-local C_DONE, C_READY, C_LOG, C_NONE, C_NAME = "|cff7ee2a2", "|cffb5f0cf", "|cfff3c56b", "|cff8a93a8", "|cffd6dbe8"
+local C_DONE, C_READY, C_LOG, C_NONE = "|cff7ee2a2", "|cffb5f0cf", "|cfff3c56b", "|cff8a93a8"
 
 local MARK = "|cff7ee2a3"
 local SPACER = "Interface\\Minimap\\UI-bonusobjectiveblob-inside.blp"   -- Questie's blank indent texture   -- unique tag so a tooltip line is never decorated twice
@@ -476,9 +476,7 @@ end
 
 S.ObjectiveDone = objectiveDone
 
-local TIP_STATE = { done = "Done", ready = "Ready to turn in", none = "Not started" }
-
--- Hovering the status block: every partner, with each objective line for quests they're working on
+-- Hovering the status block: you and every partner, with each objective line for quests they're working on
 function S.QuestStatusTooltip(owner, qid)
     local list = qid and S.QuestPartnerStatus(qid) or {}
 
@@ -486,18 +484,10 @@ function S.QuestStatusTooltip(owner, qid)
 
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:AddLine("Party progress", 1, .82, 0)
+    S.UI_StatusLine(nil, qid)
 
     for _, st in ipairs(list) do
-        local color = COLOR[st.state] or C_NONE
-        local right = TIP_STATE[st.state] or st.extra or "In log"
-
-        if st.state == "none" and S.HasQuestie() then
-            local can, why = S.CatchupCan(st.who, qid)
-
-            right = can and "Can pick it up" or "Can't pick it up" .. (why and ": " .. why or "")
-        end
-
-        GameTooltip:AddDoubleLine(C_NAME .. st.name .. "|r", color .. right .. "|r")
+        S.UI_StatusLine(st.who, qid)
 
         if st.state == "log" then
             for _, objective in ipairs(st.objs or {}) do

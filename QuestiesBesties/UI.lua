@@ -1981,7 +1981,7 @@ STATE_COLOR.ready = STATE_COLOR.log
 
 -- What the marks mean
 local LEGEND = { { "|T" .. MARK_ICON.done.file .. ":16|t", "turned in", "done" }, { "3/8", "in the log, 3 of 8 done", "log" }, { "|T" .. MARK_ICON.ready.file .. ":16|t", "in the log, ready to turn in", "ready" },
-    { "|T" .. MARK_ICON.can.file .. ":16|t", "can be picked up", "can" }, { "-", "can't be picked up yet", "cannot" } }
+    { "|T" .. MARK_ICON.can.file .. ":16|t", "available for pickup", "can" }, { "-", "not available yet", "cannot" } }
 
 -- How far a partner is: S.CatchupState, with "can" or "cannot" pick it up instead of "none". Second: their progress, or why they can't.
 local function partnerState(name, qid)
@@ -1989,9 +1989,9 @@ local function partnerState(name, qid)
 
     if state ~= "none" then return state, progress end
 
-    local ok, why = S.CatchupCan(name, qid)
+    local ok, why, needs = S.CatchupCan(name, qid)
 
-    return ok and "can" or "cannot", why
+    return ok and "can" or "cannot", why, needs
 end
 
 -- Text in a partner's class colour
@@ -2003,14 +2003,6 @@ function S.InClassColor(name, text)
     local r, g, b = S.ClassRGB(partner.class)
 
     return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + .5), math.floor(g * 255 + .5), math.floor(b * 255 + .5), text)
-end
-
--- How far a partner is with a quest, in words: "Bran: in their log, 3/8"
-local function partnerLine(name, qid)
-    local TEXT = { done = "turned in", ready = "ready to turn in", log = "in their log", can = "can pick it up", cannot = "can't pick it up" }
-    local state, more = partnerState(name, qid)
-
-    return S.InClassColor(name, S.PartnerLabel(name)) .. ": " .. TEXT[state] .. (more and (state == "cannot" and ": " or ", ") .. more or "")
 end
 
 -- The levels of a zone's quests, "10-18", in the difficulty colour of the one nearest your level. nil without any.
@@ -2252,18 +2244,20 @@ local function BuildCatchup(page)
 
             if turnin then GameTooltip:AddDoubleLine("Ends at", S.SpotText(turnin), .56, .6, .7, .9, .92, 1) end
             if item.zone and page.zone == S.ALL_ZONES then GameTooltip:AddDoubleLine("Listed under", item.zone, .56, .6, .7, .9, .92, 1) end
-            if item.why then GameTooltip:AddLine(item.why, .95, .77, .42, true) end
             if item.state == "locked" and item.afterId then
                 local sp = S.PrereqSpot and S.PrereqSpot(item.afterId)
 
-                if sp then GameTooltip:AddDoubleLine("Prerequisite starts at", S.SpotText(sp), .56, .6, .7, .9, .92, 1) end
+                if sp then GameTooltip:AddDoubleLine("The quest it requires starts at", S.SpotText(sp), .56, .6, .7, .9, .92, 1) end
             end
 
             local chain = item.state and item.state ~= "other" and S.CatchupChain(S.catchupWho, item.qid, item.chain)
 
-            if chain then GameTooltip:AddLine(("Step %d of %d of its chain"):format(chain.at, #chain), .56, .6, .7) end
+            if row.chainTo then GameTooltip:AddLine(("Steps %d to %d of its chain"):format(row.chainStep, row.chainTo), .56, .6, .7)
+            elseif chain then GameTooltip:AddLine(("Step %d of %d of its chain"):format(chain.at, #chain), .56, .6, .7) end
 
-            for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do GameTooltip:AddLine(partnerLine(one, item.qid), .7, .74, .84) end
+            S.UI_StatusLine(nil, item.qid)
+
+            for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do S.UI_StatusLine(one, item.qid) end
 
             GameTooltip:Show()
         end)
@@ -2396,6 +2390,42 @@ local function myState(item)
     if state ~= "none" then return state, progress end
 
     return (item.canTake or item.state == "ready") and "can" or "cannot"
+end
+
+-- The same in words, with their colours
+local STATE_TEXT = { done = { "Turned in", .4, .8, .5 }, ready = { "Ready to turn in", .47, .68, 1 }, log = { "In the log", .47, .68, 1 }, can = { "Available for pickup", .93, .74, .22 },
+    cannot = { "Not available", .7, .73, .8 } }
+
+-- Adds a line to the tooltip: who, in their class colour, and how far they are with a quest ("In the log, 3/8") or why they can't
+-- take it ("Requires: Some Quest"). For you without a name.
+function S.UI_StatusLine(name, qid)
+    local state, more, needs
+
+    if name then state, more, needs = partnerState(name, qid)
+    else
+        state, more = S.CatchupState(nil, qid)
+
+        if state == "none" then more, needs = S.CatchupWhy(qid); state = more and "cannot" or "can" end
+    end
+
+    local text = STATE_TEXT[state]
+    local words = text[1]
+
+    -- only Questie knows who can take it
+    if (state == "can" or state == "cannot") and not S.HasQuestie() then words, more = "Not started", nil end
+
+    if more and state == "cannot" then
+        words = more:find("^Requires") and more or words .. ": " .. more
+
+        -- a chain of quests that all have the same name: say which step
+        local chain = needs and S.QuestName(needs) == S.QuestName(qid) and S.CatchupChain(S.catchupWho, qid)
+
+        for i, step in ipairs(chain or {}) do if step.qid == needs then words = words .. ", step " .. i end end
+    elseif more then words = words .. ", " .. more end
+
+    local color = chipColor(name)
+
+    GameTooltip:AddDoubleLine(name and S.PartnerLabel(name) or "You", words, color[1], color[2], color[3], text[2], text[3], text[4])
 end
 
 -- Makes a chip
@@ -2537,15 +2567,29 @@ function S.UI_RowChips(r, columns, item, x, y)
 end
 
 -- The steps of a quest's chain where a partner is ahead: they did it, or have it in their log, and you haven't done it.
--- Returns { { it = the step, step = its number }, ... }, or nil without any.
+-- Returns { { it = the step, step = its number, to = the last one of a few that look the same }, ... }, or nil without any.
 local function stepsAhead(names, chain)
     local ahead = {}
 
     for k, step in ipairs(chain or {}) do
-        local theirs = false
+        local theirs, looks = false, { step.name, step.level, step.qlevel, (myState(step)) }
 
-        if k ~= chain.at and not S.IsFlaggedDone(step.qid) then for _, one in ipairs(names) do theirs = theirs or S.CatchupState(one, step.qid) ~= "none" end end
-        if theirs then ahead[#ahead + 1] = { it = step, step = k } end
+        if k ~= chain.at and not S.IsFlaggedDone(step.qid) then
+            for _, one in ipairs(names) do
+                local state, progress = partnerState(one, step.qid)
+
+                theirs = theirs or state ~= "can" and state ~= "cannot"
+                looks[#looks + 1] = state .. (state == "log" and progress or "")
+            end
+        end
+
+        -- a chain can have the same quest name again and again: one row, as long as everybody is equally far with them
+        local last = ahead[#ahead]
+
+        looks = table.concat(looks, "\n")
+
+        if theirs and last and last.looks == looks and (last.to or last.step) == k - 1 then last.to = k
+        elseif theirs then ahead[#ahead + 1] = { it = step, step = k, looks = looks } end
     end
 
     return #ahead > 0 and ahead or nil
@@ -2818,7 +2862,7 @@ local function UpdateCatchup(page)
         local item = row.it
 
         r.it, r.leg = item, row.stop
-        r.chainStep, r.chipLine = row.step, row.chips
+        r.chainStep, r.chainTo, r.chipLine = row.step, row.to, row.chips
 
         r.hide:SetShown(row.header ~= nil and row.header.key == "other")
         r.hl:SetAlpha(row.header and 0 or 1)
@@ -2834,7 +2878,7 @@ local function UpdateCatchup(page)
             setFold(r, row.stop.open)
         elseif row.step then
             -- a step of an open chain, with its zone when that's another one
-            fitRow(page, r, columns, row.x, S.TEXT_HEX .. row.step .. ".  " .. item.name .. "|r", levelText(item), nil, item.zone and item.zone ~= plan.zone.name and item.zone or nil)
+            fitRow(page, r, columns, row.x, S.TEXT_HEX .. row.step .. (row.to and "-" .. row.to or "") .. ".  " .. item.name .. "|r", levelText(item), nil, item.zone and item.zone ~= plan.zone.name and item.zone or nil)
         elseif row.atStop then
             fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r", levelText(item))
         else
@@ -3218,9 +3262,9 @@ local function fillDetailChips(y)
     return layChips(details, details.chips, S.CatchupMembers(details.who), 12, y, DETAILS_W - 24, function(chip, name, head, width)
         setChip(chip, name, head, { qid = details.qid, canTake = facts.canTake }, width)
 
-        -- hovering a partner's says it in words, with why they can't pick it up
-        chip:EnableMouse(name ~= nil)
-        chip:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(partnerLine(name, details.qid), .7, .74, .84); GameTooltip:Show() end)
+        -- hovering one says it in words, with why they can't pick it up
+        chip:EnableMouse(true)
+        chip:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); S.UI_StatusLine(name, details.qid); GameTooltip:Show() end)
         chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end) - 2
 end
@@ -3338,8 +3382,8 @@ function S.UI_QuestDetails(qid, item)
     local levelText = qlevel > 0 and ("  ·  level " .. (color or "") .. qlevel .. (color and "|r" or "")) or ""
     local lines = { "Quest " .. qid .. levelText .. (need > 0 and ("  ·  needs " .. need) or "") }
 
-    if item and item.state ~= "ready" and item.why and item.why ~= "" then lines[#lines + 1] = "|cfff3c56b" .. item.why .. "|r" end
-    if facts.before and not (item and item.after == facts.before) then lines[#lines + 1] = "Needs first: " .. facts.before end
+    if item and item.state ~= "ready" and item.state ~= "inlog" and item.why and item.why ~= "" then lines[#lines + 1] = "|cfff3c56b" .. item.why .. "|r" end
+    if facts.before and not (item and item.after == facts.before) then lines[#lines + 1] = "Requires: " .. facts.before end
 
     -- its place in its chain
     local who = not item and QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who or S.catchupWho

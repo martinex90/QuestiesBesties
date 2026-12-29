@@ -44,7 +44,7 @@ found = [str(x) for x in do('return (AUDIT(PANEL, "quest page"))').values()]
 check("nothing overlaps", not found, found)
 def hover():
     return do('GameTooltip._lines = {}; for _, b in pairs(S.QuestLogBlocks) do if b:IsShown() then b:GetScript("OnEnter")(b) end end; local t = {}; for _, l in ipairs(GameTooltip._lines or {}) do t[#t + 1] = tostring(l) end; return table.concat(t, " | ")')
-check("hovering them says it in words, with the objectives and why not", "Wolves: 3/8" in hover() and "Can't pick it up: " in hover() and "30" in hover(), hover())
+check("hovering them says it in words, with the objectives and why not", "Wolves: 3/8" in hover() and "You  " in hover() and "Requires: level 30" in hover() and "30" in hover(), hover())
 check("a chip in the quest details window looks the same", do('S.UI_QuestDetails(305); local d = QuestiesBestiesDetails; local a, b; for _, x in pairs(S.QuestLogBlocks) do a = x.chips end; b = d.chips; return a[1].name:GetText() == b[1].name:GetText() and a[1]:GetHeight() == b[1]:GetHeight() and a[1]:GetWidth() == b[1]:GetWidth()'))
 do('QuestiesBestiesDetails:Hide()')
 

@@ -41,6 +41,7 @@ quest(71, "Two Things")
 quest(72, "On Its Own")
 quest(73, "High Road", { requiredLevel = 50, questLevel = 52 })
 quest(74, "Higher Road", { requiredLevel = 52, questLevel = 54, preQuestSingle = { 73 } })
+for id = 110, 114 do quest(id, "The Wreck", { preQuestSingle = id > 110 and { id - 1 } or nil, zoneOrSort = 700 }) end
 local DB = QuestieLoader:ImportModule("QuestieDB")
 local function why(id)
     local q = Q[id]
@@ -60,7 +61,7 @@ local function snap(name, done, log)
     local all = {}; for _, id in ipairs(done) do all[id] = true end
     S.snaps[name] = { log = log, completed = all, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = name }
 end
-snap("%s", { 60, 61, 62, 63, 70, 71, 72, 73, 74, 94 }, { [65] = { title = "Right Branch", complete = false, objs = { "4/9 Gnolls" } } })
+snap("%s", { 60, 61, 62, 63, 70, 71, 72, 73, 74, 94, 110, 111, 112, 113 }, { [65] = { title = "Right Branch", complete = false, objs = { "4/9 Gnolls" } } })
 snap("%s", { 60, 70 }, { [61] = { title = "Back to Tal", complete = true, objs = {} }, [71] = { title = "Two Things", complete = false, objs = {} } })
 S.catchupWho = S.CatchupJoin({ "%s", "%s" })
 S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; p.manual = true; S.UI_Update()
@@ -82,7 +83,7 @@ check("the groups say what they mean", heads == ["You can pick these up (2)", "I
 check("you can pick it up: a !, and how far each partner is", row("Back to Tal")[3] == ["!", "ok", "?"] and row("On Its Own")[3] == ["!", "ok", "!"], r)
 check("in your log: what you've done of it", row("Boar Trouble")[3] == ["3/8", "ok", "ok"], row("Boar Trouble"))
 check("more than one objective: how many are finished; nothing to count: 'log'", row("Two Things")[3] == ["1/3", "ok", "log"], row("Two Things"))
-check("your level is too low: it says which you need", row("High Road")[2] == "needs lvl 50" and row("High Road")[3] == ["-", "ok", "-"], row("High Road"))
+check("your level is too low: it says which you need", row("High Road")[2] == "Requires: level 50" and row("High Road")[3] == ["-", "ok", "-"], row("High Road"))
 check("what follows on it hangs off it instead of being listed too", row("Higher Road") is None, r)
 names = do('local out = {}; for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it then out[#out + 1] = r.text:GetText():match("^|c(%x%x%x%x%x%x%x%x)") end end return out')
 check("every quest's name has the same colour", len(set(names.values())) == 1, list(names.values()))
@@ -101,7 +102,7 @@ do('QuestiesBestiesDB.opts.size = { 380, 510 }; S.UI_Update(); S.UI_Update()'); 
 check("a narrow window: they get a line of their own", r["lines"] == 1 and r["you"]["left"] < r["chips"][0]["left"] and all(c["over"] <= 0 for c in r["chips"]), r)
 do('QuestiesBestiesDB.opts.size = nil; S.UI_Update(); S.UI_Update()')
 can = lambda who, qid: tuple(do('return { S.CatchupCan("%s", %d) }' % (who, qid)).values())
-check("they can't: it says why", can(YSO, 73) == (False, "needs lvl 50") and can(YSO, 64) == (False, "Warrior only") and can(YSO, 66)[1] == "after Right Branch", [can(YSO, q) for q in (73, 64, 66)])
+check("they can't: it says why", can(YSO, 73) == (False, "Requires: level 50") and can(YSO, 64) == (False, "Warrior only") and can(YSO, 66)[1] == "Requires: Right Branch", [can(YSO, q) for q in (73, 64, 66)])
 do('QUESTIE_Q[72].requiredRaces = 4; S.FindPartner("%s").race = "Dwarf"' % YSO); dwarf = can(YSO, 72)[0]
 do('S.FindPartner("%s").race = "Gnome"' % YSO); gnome = can(YSO, 72)[0]
 elf = []
@@ -111,7 +112,7 @@ do('S.FindPartner("%s").race = nil' % YSO); check("another race can't; one we do
 do('QUESTIE_Q[72].requiredRaces = nil')
 do('QUESTIE_Q[96] = { name = "Swapped", zoneOrSort = 500, requiredLevel = 30, exclusiveTo = { 70 } }; QUESTIE_Q[97] = { name = "After Swapped", zoneOrSort = 500, requiredLevel = 30, preQuestGroup = { 96 } }')
 check("an earlier quest they did the other version of counts as done", can(YSO, 97) == (True,) and can(YSO, 96)[0] is False, (can(YSO, 97), can(YSO, 96)))
-do('QUESTIE_Q[97].preQuestGroup = { -96 }; S.snaps["%s"].seq = 20' % YSO); check("unless it has to be that very one", can(YSO, 97) == (False, "after Swapped"), can(YSO, 97))
+do('QUESTIE_Q[97].preQuestGroup = { -96 }; S.snaps["%s"].seq = 20' % YSO); check("unless it has to be that very one", can(YSO, 97) == (False, "Requires: Swapped", 96), can(YSO, 97))
 do("""local Q = QUESTIE_Q
 Q[96] = { name = "Go See Them", zoneOrSort = 500, requiredLevel = 30, breadcrumbForQuestId = 60 }
 Q[97] = { name = "One Before", zoneOrSort = 500, requiredLevel = 30, nextQuestInChain = 61 }
@@ -172,7 +173,7 @@ tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) d
 check("hover the quest: its place in the chain", "Step 2 of 7 of its chain" in tip, tip)
 do('QuestiesBestiesDB.opts.size = { 520, 700 }; S.UI_Update(); S.UI_Update()')
 tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 3 then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
-check("hover a step: where it starts, and how far everyone is", any(t.startswith("Starts at  Far Guy") for t in tip) and "Brannoc: turned in" in tip and "Ysolde: can't pick it up: needs lvl 45" in tip, tip)
+check("hover a step: where it starts, and how far everyone is", any(t.startswith("Starts at  Far Guy") for t in tip) and "You  Requires: level 45" in tip and "Brannoc  Turned in" in tip and "Ysolde  Requires: level 45" in tip, tip)
 do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 5 then r:GetScript("OnClick")(r) end end')
 info = clean(do('return QuestiesBestiesDetails:IsShown() and QuestiesBestiesDetails.info:GetText()'))
 check("click a step: its details, with its place in the chain", "Step 4 of 6 of its chain" in info and "Leads to" not in info, info)
@@ -188,7 +189,7 @@ do('QuestiesBestiesDB.opts.size = nil; S.UI_Update(); S.UI_Update()')
 
 # --- it keeps up
 do('S.ReadCompleted = function() return { [60] = true, [61] = true } end; S.snaps["%s"].seq = 4; S.snaps["%s"].completed[61] = true; S.UI_Page("catchup").zone = 600; S.UI_Update()' % (YSO, YSO)); sim.pump(1)
-check("after handing it in, the next step is yours", row("Baying Gnolls")[2] == "needs lvl 45" and row("Baying Gnolls")[3] == ["-", "ok", "-"], rows())
+check("after handing it in, the next step is yours", row("Baying Gnolls")[2] == "Requires: level 45" and row("Baying Gnolls")[3] == ["-", "ok", "-"], rows())
 check("no errors", P.errors() == 0 and not any("snag" in str(t) for t in P.chat()), P.chat())
 
 # --- a step that another one needs as well keeps what it leads to
@@ -196,6 +197,15 @@ check("a step that's there early because another needs it too: what follows on i
 
 # --- an earlier quest Questie doesn't have isn't a step
 check("a quest Questie doesn't know isn't a step", do('return S.CatchupChain(nil, 75) == nil'))
+
+# --- five quests with one name: the steps where everybody is equally far are one row, and "Requires" says which step
+wreck = lambda: [(clean(x["text"]), catchlist.marks(x)) for x in catchlist.rows(do) if x["chain"]]
+do('S.UI_Page("catchup").zone = 700; S.UI_Page("catchup").openChains = { [110] = true }; S.UI_Update()')
+check("steps that look the same are one row", wreck() == [("2-4.  The Wreck", ["-", "ok", "-"])], wreck())
+tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 2 then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
+check("hovering it: which steps, and what each of you needs", "Steps 2 to 4 of its chain" in tip and "You  Requires: The Wreck, step 1" in tip and "Brannoc  Turned in" in tip and "Ysolde  Requires: The Wreck, step 1" in tip, tip)
+do('S.snaps["%s"].completed[110] = true; S.snaps["%s"].log[111] = { title = "The Wreck", complete = false, objs = {} }; S.snaps["%s"].seq = 30; S.UI_Update()' % (YSO, YSO, YSO))
+check("a partner who's on one of them: that one has its own row", [t for t, _ in wreck()] == ["2.  The Wreck", "3-4.  The Wreck"] and wreck()[0][1][2] == "log", wreck())
 
 # --- a circle in the data never hangs
 do('''QUESTIE_Q[80] = { name = "Round", zoneOrSort = 500, requiredLevel = 30, questLevel = 36, preQuestSingle = { 81 }, startedBy = { { 10 } }, finishedBy = { { 10 } } }

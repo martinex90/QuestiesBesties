@@ -1174,6 +1174,40 @@ function S.CatchupChain(partner, qid, follow)
     return chain or nil
 end
 
+-- Fills in where you are with a quest on a list: item.state, item.why in words, and for a locked one what it waits for
+local function fillState(item, zone, reach)
+    local qid = item.qid
+
+    if S.log[qid] then item.state = "inlog"; item.why = S.log[qid].complete and "ready to turn in" or "in your log" return end
+
+    -- a quest you can never take says so even when it's above your level
+    local never = outOfReach(qid, 0, reach)
+
+    if never then item.state = "other"; item.why = never return end
+    if item.level > (UnitLevel("player") or 0) then item.state = "level"; item.why = "Requires: level " .. item.level return end
+    if doable(qid) then item.state = "ready" return end
+
+    local missing = firstMissing(qid)
+
+    if not missing then item.state = "other"; item.why = S.PlainReason((whyNot(qid))) return end
+
+    item.state = "locked"; item.after = name(missing); item.afterId = missing
+    item.afterZone = zoneName(missing)
+    item.afterInLog = S.log[missing] ~= nil
+    item.why = "Requires: " .. item.after .. (item.afterInLog and " (in your log)" or item.afterZone and item.afterZone ~= zone and " (" .. item.afterZone .. ")" or "")
+end
+
+-- Why you can't take a quest, and the quest it waits for if it's that; nil when you can, have it or did it
+function S.CatchupWhy(qid)
+    if not S.HasQuestie() or S.IsFlaggedDone(qid) then return nil end
+
+    local item = { qid = qid, level = Q(qid, "requiredLevel") or 0 }
+
+    fillState(item, zoneName(qid), {})
+
+    if item.state ~= "inlog" then return item.why, item.afterId end
+end
+
 -- The catch-up plan for one zone: the partner's quests you haven't done, sorted into groups
 -- light = without the counts of finished quests, which only the zone's own page shows
 function S.CatchupPlan(partner, zoneKey, light)
@@ -1194,7 +1228,6 @@ function S.CatchupPlan(partner, zoneKey, light)
     if not zone then return nil end
 
     local snap = snapOf(partner)
-    local myLevel = UnitLevel("player") or 0
     local zoneKeyName = zone.name
     local items = {}
     local reach = {}
@@ -1207,29 +1240,7 @@ function S.CatchupPlan(partner, zoneKey, light)
         item.giver = spot(Q(qid, "startedBy")); item.turnin = spot(Q(qid, "finishedBy"))
         item.theirs = snap.completed[qid] and "done" or (snap.log[qid] and "log") or nil
 
-        -- a quest you can never take says so even when it's above your level
-        local never = not S.log[qid] and outOfReach(qid, 0, reach)
-
-        if S.log[qid] then item.state = "inlog"; item.why = S.log[qid].complete and "ready to turn in" or "in your log"
-        elseif never then item.state = "other"; item.why = never
-        elseif item.level > myLevel then item.state = "level"; item.why = "needs lvl " .. item.level
-        else
-            local ok = doable(qid)
-
-            if ok then item.state = "ready"
-            else
-                local text, st = whyNot(qid)
-                local missing = firstMissing(qid)
-
-                if missing then
-                    item.state = "locked"; item.after = name(missing); item.afterId = missing
-
-                    item.afterZone = zoneName(missing)
-                    item.afterInLog = S.log[missing] ~= nil
-                    item.why = "Prerequisite: " .. item.after .. (item.afterInLog and " (in your log)" or (item.afterZone and item.afterZone ~= zoneKeyName and (" (" .. item.afterZone .. ")") or ""))
-                else item.state = "other"; item.why = S.PlainReason(text) end
-            end
-        end
+        fillState(item, zoneKeyName, reach)
 
         items[#items + 1] = item
     end
@@ -2786,7 +2797,7 @@ local function theirDoable(qid, snap, classToken, raceToken)
 
     local lvl = Q(qid, "requiredLevel")
 
-    if lvl and snap.level and snap.level > 0 and snap.level < lvl then return false, "needs lvl " .. lvl end
+    if lvl and snap.level and snap.level > 0 and snap.level < lvl then return false, "Requires: level " .. lvl end
 
     local pre = Q(qid, "preQuestSingle")
 
@@ -2795,7 +2806,7 @@ local function theirDoable(qid, snap, classToken, raceToken)
 
         for _, preQid in ipairs(pre) do if snap.completed[preQid] then any = true end end
 
-        if not any then return false, "after " .. name(pre[1]) end
+        if not any then return false, "Requires: " .. name(pre[1]), pre[1] end
     end
 
     -- counts only when there's no list of "one of these"; a negative number: that very quest, not one that replaced it
@@ -2805,13 +2816,13 @@ local function theirDoable(qid, snap, classToken, raceToken)
         for _, entry in ipairs(grp) do
             local preQid = math.abs(entry)
 
-            if not snap.completed[preQid] and not (entry > 0 and replacedByDone(preQid, snap.completed)) then return false, "after " .. name(preQid) end
+            if not snap.completed[preQid] and not (entry > 0 and replacedByDone(preQid, snap.completed)) then return false, "Requires: " .. name(preQid), preQid end
         end
     end
 
     local crumb = breadcrumbIn(qid, snap.log)
 
-    if crumb then return false, "after " .. name(crumb) end
+    if crumb then return false, "Requires: " .. name(crumb), crumb end
 
     local ex = Q(qid, "exclusiveTo")
 
@@ -2820,10 +2831,10 @@ local function theirDoable(qid, snap, classToken, raceToken)
     return true
 end
 
--- What S.CatchupCan found out: { [name] = { stamp =, [qid] = { ok, why } } }
+-- What S.CatchupCan found out: { [name] = { stamp =, [qid] = { ok, why, the quest it waits for } } }
 local canTake = {}
 
--- Could this partner pick a quest up now, as far as we know? Second: why not. By their level, class, race and finished quests,
+-- Could this partner pick a quest up now, as far as we know? Second: why not, and the quest it waits for if it's that. By their level, class, race and finished quests,
 -- and whether the quest is there for anybody (a holiday). Their professions and reputation aren't synced.
 function S.CatchupCan(who, qid)
     local snap, partner = S.snaps[who], S.FindPartner(who)
@@ -2837,14 +2848,14 @@ function S.CatchupCan(who, qid)
     if not known or known.stamp ~= stamp then known = { stamp = stamp }; canTake[who] = known end
 
     if not known[qid] then
-        local ok, why = theirDoable(qid, { level = snap.level, completed = snap.completed or {}, log = snap.log or {} }, class, race)
+        local ok, why, needs = theirDoable(qid, { level = snap.level, completed = snap.completed or {}, log = snap.log or {} }, class, race)
 
         if ok and doable(qid) == false and briefReason((whyNot(qid))) == "event inactive" then ok, why = false, PLAIN["event inactive"] end
 
-        known[qid] = { ok, why }
+        known[qid] = { ok, why, needs }
     end
 
-    return known[qid][1], known[qid][2]
+    return unpack(known[qid], 1, 3)
 end
 
 -- Quests either of you could share with the other while grouped. Your two hide options for Catch-up count here too:
@@ -2886,7 +2897,7 @@ function S.ShareCandidates(partner)
 
                     ok = false; why = outOfReach(qid, 0, reach) or S.PlainReason(text)
 
-                    local lvl = Q(qid, "requiredLevel"); if lvl and (UnitLevel("player") or 0) < lvl then why = "needs lvl " .. lvl end
+                    local lvl = Q(qid, "requiredLevel"); if lvl and (UnitLevel("player") or 0) < lvl then why = "Requires: level " .. lvl end
                 end
             end
 

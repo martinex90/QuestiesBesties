@@ -46,12 +46,12 @@ check("it hangs off the breadcrumb in your log, like the rest of the chain", [t 
 do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 40 then r.fold._scripts.OnClick(r.fold) end end'); sim.pump(1)
 check("the + shows the steps after it", [clean(x["text"]) for x in catchlist.rows(do) if x["chain"]] == ["2.  The Warden's Work", "3.  More Work", "4.  All Done"], rows())
 item = lambda key: do('for _, it in ipairs(S.CatchupPlan(S.catchupWho, 500).ordered) do if it.qid == 41 then return it.%s end end' % key)
-check("what it says it waits for", item("state") == "locked" and item("why") == "Prerequisite: See the Warden (in your log)", (item("state"), item("why")))
+check("what it says it waits for", item("state") == "locked" and item("why") == "Requires: See the Warden (in your log)", (item("state"), item("why")))
 do('for _, it in ipairs(S.CatchupPlan(S.catchupWho, 500).ordered) do if it.qid == 41 then S.UI_QuestDetails(41, it) end end')
 info = clean(do('return QuestiesBestiesDetails.info:GetText()'))
 check("the details say it once", info.count("See the Warden") == 1 and "Step 2 of 4 of its chain" in info, info)
 do('QuestiesBestiesDetails:Hide(); S.UI_QuestDetails(41)'); info = clean(do('return QuestiesBestiesDetails.info:GetText()'))
-check("opened from somewhere else too", "Needs first: See the Warden" in info, info)
+check("opened from somewhere else too", "Requires: See the Warden" in info, info)
 do('QuestiesBestiesDetails:Hide()')
 
 do('S.CatchupStart("%s", 500, true)' % BRAN); sim.pump(1)
@@ -59,7 +59,7 @@ steps = [str(x) for x in do('local out = {}; for i, s in ipairs(S.steps) do out[
 at = lambda qid, kinds: min(i for i, s in enumerate(steps) if s in ["%s:%d" % (k, qid) for k in kinds])
 check("the path hands it in, and only then picks up the next one", at(40, ("turnin", "deliver")) < at(41, ("pickup", "deliver")) < at(42, ("pickup", "deliver")), steps)
 can = lambda qid: tuple(do('return { S.CatchupCan("%s", %d) }' % (YSO, qid)).values())
-check("a partner with the breadcrumb in their log can't pick it up yet either", can(41) == (False, "after See the Warden"), can(41))
+check("a partner with the breadcrumb in their log can't pick it up yet either", can(41) == (False, "Requires: See the Warden", 40), can(41))
 do('S.StopFollowing()')
 
 # --- handed in: the next one is yours, and it still counts as a step
