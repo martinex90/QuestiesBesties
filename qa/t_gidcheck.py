@@ -17,19 +17,19 @@ g = lambda: R.L.eval('function(S) return S.FindPartner("Brannoc Ashvale").guid e
 check("unknown to the game: not stored", g() is None, g())
 check("kept aside to try again", R.L.eval('function(S) return S.pendingGID["Brannoc Ashvale"] end')(R.S) == LG)
 sim.UNCACHED.discard(LG)                 # now the client knows them
-L.lua('SEND("SterlingQuest", "AVER\\t0.3.02", "WHISPER", "Kaelith Emberfall")'); sim.pump(2)
+L.lua('SEND("QuestiesBesties", "AVER\\t0.3.02", "WHISPER", "Kaelith Emberfall")'); sim.pump(2)
 check("next message: confirmed and stored", g() == LG, g())
 check("nothing left pending", R.L.eval('function(S) return S.pendingGID["Brannoc Ashvale"] end')(R.S) is None)
 # someone claiming another character's id
 X = sim.Player("Tovak Stoneroot", [(1, "a")], [], account=ACC)
 R.S.AddPartner("Tovak Stoneroot", True)
-X.lua('SEND("SterlingQuest", "GID\\t%s", "WHISPER", "Kaelith Emberfall")' % LG); sim.pump(2)
+X.lua('SEND("QuestiesBesties", "GID\\t%s", "WHISPER", "Kaelith Emberfall")' % LG); sim.pump(2)
 check("someone else's id is refused", R.L.eval('function(S) return S.FindPartner("Tovak Stoneroot").guid end')(R.S) is None)
 check("and Bran keeps his", g() == LG)
 check("refused id isn't retried", R.L.eval('function(S) return S.pendingGID["Tovak Stoneroot"] end')(R.S) is None)
 # their own id works
 XG = X.ev('MYGUID')
-X.lua('SEND("SterlingQuest", "GID\\t%s", "WHISPER", "Kaelith Emberfall")' % XG); sim.pump(2)
+X.lua('SEND("QuestiesBesties", "GID\\t%s", "WHISPER", "Kaelith Emberfall")' % XG); sim.pump(2)
 check("their own id is stored", R.L.eval('function(S) return S.FindPartner("Tovak Stoneroot").guid end')(R.S) == XG)
 check("no Lua errors", R.errors() + L.errors() + X.errors() == 0, (R.errors(), L.errors(), X.errors()))
 print("ALL OK" if ok else "SOME FAILED")

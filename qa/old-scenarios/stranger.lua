@@ -5,7 +5,7 @@ DEFAULT_CHAT_FRAME = { AddMessage = function(_, t) chat[#chat + 1] = t end }
 
 for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "ADDON_LOADED", "QuestiesBesties") end end
 
-local function msgIn(text, sender) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "CHAT_MSG_ADDON", "SterlingQuest", text, "PARTY", sender) end end end
+local function msgIn(text, sender) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "CHAT_MSG_ADDON", "QuestiesBesties", text, "PARTY", sender) end end end
 
 QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true } }
 QuestiesBestiesDB.opts.groupSync = false; msgIn("REQ\t6", "Randompug-Forever"); msgIn("REQ\t6", "Randompug-Forever")

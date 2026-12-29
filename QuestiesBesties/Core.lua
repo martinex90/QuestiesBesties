@@ -3,8 +3,8 @@
 local ADDON, S = ...
 
 QuestiesBesties = S
-S.PREFIX = "SterlingQuest"   -- the same as Sterling Quest Sync's, so the two sync with each other
-S.VERSION = 6          -- sync protocol; both sides must match or nothing is exchanged
+S.PREFIX = "QuestiesBesties"   -- on every sync message; the game allows 16 characters
+S.VERSION = 1          -- sync protocol; both sides must match or nothing is exchanged
 
 local function msg(text) DEFAULT_CHAT_FRAME:AddMessage("|cff8ab8ffQuestiesBesties:|r " .. tostring(text)) end
 
@@ -54,15 +54,8 @@ local function dbg(area, text) say(area, 3, text) end
 S.Debug = dbg
 
 -- One readable line for a sync message: chunk parts as "SNAP 3/20 (#id)", others by their first words.
--- A partner's Sterling can hand us a pairing code for its Companion app: never shown, debugging included.
-local function hideCode(text) if text:find("^PCODE\t") or text:find("^PCOK\t") then return text:match("^%u+") .. " (code hidden)" end return text end
-
-S.HideCode = hideCode
-
--- One line describing a message for the Sync traffic list (pairing codes hidden)
+-- One line describing a message for the Sync traffic list
 local function describe(text)
-    text = hideCode(text)
-
     local kind, id, i, n, chunk = text:match("^(%u+)\t(%d+)\t(%d+)\t(%d+)\t(.*)$")
 
     if kind then return kind .. " part " .. i .. "/" .. n .. " (#" .. id .. ", " .. #chunk .. " bytes)", tonumber(i), tonumber(n) end
@@ -585,7 +578,7 @@ function S.MakeSnapshot(seq)
 
     orderDone(done)
 
-    return table.concat({ "STR3", clean(S.MyName()), clean(GetRealmName()), UnitLevel("player") or 0,
+    return table.concat({ "QBQ1", clean(S.MyName()), clean(GetRealmName()), UnitLevel("player") or 0,
                           table.concat(parts, ";"), table.concat(done, ","), time(), "=", seq or 0 }, "^")
 end
 
@@ -605,7 +598,7 @@ function S.SnapshotToString(snap)
 
     table.sort(done, function(a, b) local ra, rb = rk[a] or 0, rk[b] or 0; if ra ~= rb then return ra < rb end; return a < b end)
 
-    return table.concat({ "STR3", clean(snap.name), clean(snap.realm), snap.level or 0, table.concat(parts, ";"), table.concat(done, ","), snap.at or time(), "=", snap.seq or 0, snap.label or "", snap.ordered and "o" or "" }, "^")
+    return table.concat({ "QBQ1", clean(snap.name), clean(snap.realm), snap.level or 0, table.concat(parts, ";"), table.concat(done, ","), snap.at or time(), "=", snap.seq or 0, snap.label or "", snap.ordered and "o" or "" }, "^")
 end
 
 -- Reads a quest-log string back into a table, or returns why it couldn't
@@ -614,12 +607,12 @@ function S.ParseSnapshot(str)
 
     str = str:gsub("^%s+", ""):gsub("%s+$", ""):gsub("||", "|"):gsub("[\r\n]", "")
 
-    local sep = str:sub(1, 5) == "STR3^" and "^" or "|"
     local f = {}
 
-    for piece in (str .. sep):gmatch("(.-)%" .. sep) do f[#f + 1] = piece end
+    for piece in (str .. "^"):gmatch("(.-)%^") do f[#f + 1] = piece end
 
-    if not (f[1] == "STR1" or f[1] == "STR2" or f[1] == "STR3") then return nil, "not a quest log string" end
+    -- STR3: what 1.0.0 saved of a partner
+    if not (f[1] == "QBQ1" or f[1] == "STR3") then return nil, "not a quest log string" end
 
     local snap = { name = f[2], realm = f[3], level = tonumber(f[4]) or 0, log = {}, completed = {}, at = tonumber(f[7]) or 0, seq = tonumber(f[9]) or 0, label = f[10] }
 
@@ -635,7 +628,7 @@ function S.ParseSnapshot(str)
         end
     end
 
-    -- finished quests arrive in the order they were done when field 11 says so ("o", 6.20+)
+    -- finished quests arrive in the order they were done when field 11 says so ("o")
     snap.rank, snap.rankMax, snap.ordered = {}, 0, f[11] == "o"
 
     for qid in (f[6] or ""):gmatch("%d+") do
@@ -651,7 +644,7 @@ end
 function S.ImportString(str)
     str = (str or ""):gsub("^%s+", ""):gsub("%s+$", "")
 
-    if str:sub(1, 5) == "STO1:" then
+    if str:sub(1, 5) == "QBO1:" then
         -- an offline sync string: it has its own window (parts, signature, who it's from)
         if S.UI_Offline then S.UI_Offline(nil, str) else msg("That's an offline sync string. Open a partner's right-click menu > Offline sync.") end
 
@@ -1188,14 +1181,8 @@ S.ADDON_VER = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetad
 
 -- Build number: one number that only ever goes up, used for every "older / newer" check so the
 -- visible version can be anything. It is worked out from the version text, so nothing extra travels.
--- Released versions have three parts; internal builds add a fourth (0.3.17.01, 0.3.17.02 ...), which
--- sorts after the release it started from and before the next one: 0.3.17 < 0.3.17.03 < 0.3.18.
---   0.3.17 -> 317000, 0.3.17.03 -> 317003, 0.2.30 -> 230000 (minor * 100000 + patch * 1000 + internal,
---   so up to 999 internal builds fit between two releases)
---   5.84 -> 184000, 6.0 -> 200000, 6.29 -> 229000 (the old two-part numbers that came before)
---   1.0.0 and up -> 10000000 and up
--- Copies before 0.3.17.01 ignore the fourth part (and count 1000 times smaller), but they only ever
--- compare versions with their own numbers, so the two scales never meet.
+-- Released versions have three parts; internal builds add a fourth (1.0.0.01, 1.0.0.02 ...), which sorts after the release it
+-- started from and before the next one: 1.0.0 = 10000000 < 1.0.0.03 = 10000003 < 1.0.1 = 10001000.
 -- The toc carries the same number as X-Build so the two can be checked against each other.
 function S.BuildOf(ver)
     if not ver then return nil end
@@ -1206,12 +1193,7 @@ function S.BuildOf(ver)
 
     if #p == 0 then return nil end
 
-    local a, b, c, internal = p[1], p[2] or 0, p[3] or 0, p[4] or 0
-
-    if a == 0 then return (b * 100 + c) * 1000 + internal end
-    if a >= 5 and #p <= 2 then return ((a - 4) * 100 + b) * 1000 end
-
-    return (a * 10000 + b * 100 + c) * 1000 + internal
+    return (p[1] * 10000 + (p[2] or 0) * 100 + (p[3] or 0)) * 1000 + (p[4] or 0)
 end
 
 do
@@ -1231,14 +1213,13 @@ function S.CompareVer(a, b)
     return 0
 end
 
--- Is this a version of Sterling Quest Sync, not of this add-on? Ours start at 1.0.0.
-function S.IsSterling(ver) local build = S.BuildOf(ver); return build ~= nil and build < 10000000 end
+local OWN_SYNC = 10100000   -- 1.1.0, the first with a sync of its own
 
 -- Where a partner stands against this copy:
---   "nosync"  their sync protocol differs: nothing is exchanged until someone updates (red)
+--   "nosync"  their sync protocol differs, or they're still on a version from before this add-on had a sync of its own: nothing is
+--             exchanged until someone updates (red)
 --   "older"   theirs is older but still syncs (amber)
 --   "newer"   theirs is newer: yours is the outdated one (amber)
---   "sterling"  they use Sterling Quest Sync, which this add-on grew out of: it syncs, but its versions (all below 1.0.0) say nothing about ours
 --   "same" / nil when it matches or isn't known yet
 -- Second value: who should update ("they" or "you").
 function S.VersionState(name)
@@ -1248,7 +1229,7 @@ function S.VersionState(name)
 
     if proto and proto ~= S.VERSION then return "nosync", proto < S.VERSION and "they" or "you", ver end
     if not ver then return nil, nil, nil end
-    if S.IsSterling(ver) then return "sterling", nil, ver end
+    if not proto and (S.BuildOf(ver) or OWN_SYNC) < OWN_SYNC then return "nosync", "they", ver end
 
     local cmp = S.CompareVer(ver, S.ADDON_VER)
 
@@ -1305,7 +1286,7 @@ local function afterSend(item)
 
     S.sync.trace = S.sync.trace or {}
 
-    table.insert(S.sync.trace, 1, date("%H:%M:%S") .. " out " .. (item.target or item.chan) .. ": " .. hideCode(item.text):sub(1, 48):gsub("\t", " "))
+    table.insert(S.sync.trace, 1, date("%H:%M:%S") .. " out " .. (item.target or item.chan) .. ": " .. item.text:sub(1, 48):gsub("\t", " "))
 
     if #S.sync.trace > 30 then S.sync.trace[31] = nil end
 
@@ -1857,17 +1838,10 @@ function S.SyncWith(who, mode, auto)
                 if not pending.got then missing[#missing + 1] = "their log never arrived" .. (partsFor(name) and (" (" .. partsFor(name) .. ")") or "") end
                 if not pending.confirmed then missing[#missing + 1] = "they didn't confirm yours" end
             else missing[1] = "no reply" .. (partsFor(name) and (" (" .. partsFor(name) .. ")") or "") end
-            local theirVer = (S.addonVers and S.addonVers[name]) or (S.FindPartner(name) and S.FindPartner(name).ver)
-            local vnum = S.BuildOf(theirVer)
-            local why
+            local state, _, theirVer = S.VersionState(name)
+            local why = "They may be offline, or not have the newest QuestiesBesties yet."
 
-            if vnum and vnum >= 137000 then   -- 5.37
-                why = "They're on v" .. theirVer .. ", so it isn't the version. They may have zoned, logged out, or not gotten your messages. Hit Refresh, then try again."
-            elseif theirVer then
-                why = "They're on v" .. theirVer .. ". Both of you need 5.37 or newer for this to finish reliably."
-            else
-                why = "Their version is unknown. They may be offline, or need 5.37 or newer."
-            end
+            if theirVer and state ~= "nosync" then why = "They may have zoned, logged out, or not gotten your messages. Hit Refresh, then try again." end
 
             finish(name, "|cffff9b92" .. (pending.auto and "Auto sync" or "Sync") .. " with " .. who2 .. " didn't finish|r after " .. math.floor(GetTime() - pending.at + .5) .. " seconds: " .. table.concat(missing, ", ") .. ". " .. why, true)
         end
@@ -2016,8 +1990,8 @@ function S.VersionMismatch(name, ver)
 
     S.warned[name] = ver
 
-    if ver < S.VERSION then msg("|cffff9b92Can't sync with " .. name .. ": update needed.|r Their version is too old to talk to yours. They need to update (WowUp, or the zip you have).")
-    else msg("|cffff9b92Can't sync with " .. name .. ": update needed.|r Their version is newer than yours. Update yours (WowUp, or their zip).") end
+    if ver < S.VERSION then msg("|cffff9b92Can't sync with " .. name .. ": update needed.|r Their version is too old to talk to yours. They need to update QuestiesBesties.")
+    else msg("|cffff9b92Can't sync with " .. name .. ": update needed.|r Their version is newer than yours. Update QuestiesBesties.") end
 end
 
 -- Partners known to be on a different version: { {name=, ver=}, ... }
@@ -2036,25 +2010,23 @@ function S.SendProfile(target)
     local profile = S.Profile()
 
     send("PROF\t" .. (profile.race or "Troll") .. "\t" .. (profile.color or "gold") .. "\t" .. (profile.name or ""), target)
-    send("FACE\t" .. (profile.female and "f" or "m"), target)   -- female or male portrait, right after PROF (older copies ignore it)
+    send("FACE\t" .. (profile.female and "f" or "m"), target)   -- female or male portrait, right after PROF
 
     if profile.picked then send("FACE\t" .. (profile.female and "f" or "m") .. "\tpicked", target) end   -- they chose it, so don't go by their character
 
-    send("AVER\t" .. tostring(S.ADDON_VER), target)   -- addon version, shown on hover in the Sync list (older copies ignore it)
+    send("AVER\t" .. tostring(S.ADDON_VER), target)   -- addon version, shown on hover in the Sync list
     send("ME\t" .. S.SESSION_TOKEN, target)            -- if this comes back to us, its sender name is ours
 
     local g = S.MyGUID()
 
-    if g then send("GID\t" .. g, target) end          -- character id: favourites are kept by it (older copies ignore it)
+    if g then send("GID\t" .. g, target) end          -- character id: favourites are kept by it
 
-    -- level, class token and race, for the partner list (older copies ignore it)
+    -- level, class token and race, for the partner list
     do
         local _, classToken = UnitClass("player")
 
         send("CHAR\t" .. tostring(UnitLevel("player") or 0) .. "\t" .. tostring(classToken or "") .. "\t" .. tostring((UnitRace("player")) or ""):gsub("[\t|]", ""), target)
     end
-
-    send("APPV\t", target)   -- no Companion app here: Sterling shows that to people who use it
 end
 
 -- Asks a partner for their quest log: only the changes if we have an earlier copy, else all of it
@@ -2169,7 +2141,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Offline sync: the same data as a live sync, as a string you can paste anywhere (Discord, a text).
---   STO1:<part>/<parts>:<id>:<data>      data = EncodeForPrint(Deflate(signature \n checksum \n header \n body))
+--   QBO1:<part>/<parts>:<id>:<data>      data = EncodeForPrint(Deflate(signature \n checksum \n header \n body))
 --   header = O1^protocol^from^to^F|D^ack^key half^addon version
 --   body   = a full copy (same as SNAP) or changes since the last copy they confirmed (same as DELT)
 -- Signing: each side of a partnership makes a random key half. The halves are swapped by whisper at
@@ -2323,7 +2295,7 @@ function S.OfflineExport(name, forceFull)
     local sig = key and sign(key, header .. "\n" .. body) or ""
 
     -- the checksum catches a string that lost or gained characters on the way, signed or not
-    local raw = sig .. "\n" .. sign("STQ", header .. "\n" .. body) .. "\n" .. header .. "\n" .. body
+    local raw = sig .. "\n" .. sign("QB", header .. "\n" .. body) .. "\n" .. header .. "\n" .. body
     local packed = lib:EncodeForPrint(lib:CompressDeflate(raw, { level = 9 }))
 
     if type(packed) ~= "string" or packed == "" then return nil, "Couldn't pack the string." end
@@ -2332,7 +2304,7 @@ function S.OfflineExport(name, forceFull)
     local n = math.max(1, math.ceil(#packed / S.OFFLINE_PART))
     local parts = {}
 
-    for i = 1, n do parts[i] = ("STO1:%d/%d:%s:%s"):format(i, n, id, packed:sub((i - 1) * S.OFFLINE_PART + 1, i * S.OFFLINE_PART)) end
+    for i = 1, n do parts[i] = ("QBO1:%d/%d:%s:%s"):format(i, n, id, packed:sub((i - 1) * S.OFFLINE_PART + 1, i * S.OFFLINE_PART)) end
 
     S.sync.offOut = (S.sync.offOut or 0) + 1
 
@@ -2348,7 +2320,7 @@ function S.OfflineCollect(text)
     local at = 1
 
     while true do
-        local a, b, i, n, id = text:find("STO1:(%d+)/(%d+):(%x+):", at)
+        local a, b, i, n, id = text:find("QBO1:(%d+)/(%d+):(%x+):", at)
 
         if not a then break end
 
@@ -2402,7 +2374,7 @@ function S.OfflineRead(packed)
     local sig, sum, header, body = raw:match("^(%x*)\n(%x+)\n([^\n]*)\n(.*)$")
 
     if not header then return nil, "That isn't an offline sync string." end
-    if sum ~= sign("STQ", header .. "\n" .. body) then return nil, "That string is damaged (part of it is missing or changed). Copy it again, all of it." end
+    if sum ~= sign("QB", header .. "\n" .. body) then return nil, "That string is damaged (part of it is missing or changed). Copy it again, all of it." end
 
     local f = {}
 
@@ -3232,7 +3204,7 @@ local function onAddonMessage(prefix, text, chan, sender)
 
     S.sync.trace = S.sync.trace or {}
 
-    table.insert(S.sync.trace, 1, date("%H:%M:%S") .. " in  " .. short .. ": " .. hideCode(text):sub(1, 48):gsub("\t", " "))
+    table.insert(S.sync.trace, 1, date("%H:%M:%S") .. " in  " .. short .. ": " .. text:sub(1, 48):gsub("\t", " "))
 
     if #S.sync.trace > 30 then S.sync.trace[31] = nil end
 
@@ -3244,8 +3216,6 @@ local function onAddonMessage(prefix, text, chan, sender)
 
     -- Where to answer the sender
     local function tgtFor() return direct(short) end
-
-    if text:find("^PCODE\t") or text:find("^PCOK\t") or text:find("^APPV\t") then return end   -- for Sterling's Companion app
 
     local nk, nid, nlist = text:match("^NEED\t(%u+)\t(%d+)\t([%d,]+)$")
 
@@ -3798,25 +3768,6 @@ function S.HasAddon(key)
     return false
 end
 
--- Sterling Quest Sync sends the same messages: with both on, partners would get everything twice. Asks at every login until
--- one of them is off. Returns true when it asked.
-function S.SterlingToo()
-    if not S.HasAddon("Sterling") then return false end
-
-    S.UI_Confirm("Sterling Quest Sync is on too", "It does the same job as QuestiesBesties, and together they send everything twice. Turn off Sterling Quest Sync and reload?", "Turn off", function()
-        local off = (C_AddOns and C_AddOns.DisableAddOn) or DisableAddOn
-
-        if off then pcall(off, "Sterling") end
-
-        ReloadUI()
-
-        -- still here a moment later: the game refused the reload
-        C_Timer.After(1, function() msg("Sterling Quest Sync goes off with the next reload. Type /reload to do it now.") end)
-    end, true)
-
-    return true
-end
-
 -- One chat line per missing addon, once per account (again only if it was there and then went away).
 function S.WorksWithNote()
     local told = QuestiesBestiesAccountDB and QuestiesBestiesAccountDB.told
@@ -3936,7 +3887,7 @@ frame:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4)
             S.loggedIn = true
 
             C_Timer.After(8, function() S.Safe("works with", S.WorksWithNote) end)
-            C_Timer.After(5, function() S.Safe("welcome", function() if not S.SterlingToo() then S.GuideLogin() end end) end)
+            C_Timer.After(5, function() S.Safe("welcome", S.GuideLogin) end)
         end
 
         S.LoginHello()
@@ -4042,11 +3993,11 @@ local FAKE =
     { name = "Brannoc Ashvale", nick = "Bran", level = 44, class = "WARRIOR", race = "Orc", color = "red", ver = "now", online = true, ago = 60, fav = 1,
         log = { { 196, "c", "Raptor Mastery", "Lashtail Raptor: 10/10" }, { 189, "i", "Bloodscalp Ears", "Bloodscalp Ear: 9/15" } },
         done = { 185, 186, 187, 190, 191, 192, 194, 195, 568, 569, 572, 581, 582, 583, 584, 585, 586, 587, 596 } },
-    { name = "Mirelle Duskwhisper", level = 42, class = "MAGE", race = "Scourge", color = "purple", ver = "0.2.45", online = true, ago = 240,
+    { name = "Mirelle Duskwhisper", level = 42, class = "MAGE", race = "Scourge", color = "purple", ver = "now", online = true, ago = 240,
         log = { { 191, "i", "Panther Mastery", "Panther: 4/10" } }, done = { 185, 186, 190, 194, 583, 568, 569 } },
     { name = "Tovak Stoneroot", nick = "Tovak", level = 40, class = "SHAMAN", race = "Tauren", color = "green", ver = "now", online = false, ago = 3 * 3600, fav = 2,
         log = { { 185, "i", "Tiger Mastery", "Young Stranglethorn Tiger: 6/10" } }, done = { 190, 191 } },
-    { name = "Zil'ana Frostcall", level = 45, class = "PRIEST", race = "Troll", color = "blue", ver = "0.2.40", online = nil, ago = 26 * 3600,
+    { name = "Zil'ana Frostcall", level = 45, class = "PRIEST", race = "Troll", color = "blue", ver = "now", online = nil, ago = 26 * 3600,
         log = {}, done = { 185, 186, 187, 188, 190, 191, 192, 193, 194, 195, 196, 197, 568, 569, 572, 581, 582, 583, 584, 585, 586, 587, 596, 629 } },
 }
 
@@ -4062,7 +4013,7 @@ local function fakeSnap(f, now)
 
     for _, quest in ipairs(f.log) do entries[#entries + 1] = quest[1] .. "." .. quest[2] .. "." .. quest[3] .. "." .. (quest[4] or "") end
 
-    local str = table.concat({ "STR3", f.name, "", f.level, table.concat(entries, ";"), table.concat(f.done, ","), now - f.ago, "=", 1, "", "o" }, "^")
+    local str = table.concat({ "QBQ1", f.name, "", f.level, table.concat(entries, ";"), table.concat(f.done, ","), now - f.ago, "=", 1, "", "o" }, "^")
     local snap = S.ParseSnapshot(str)
 
     snap.source = "live"; snap.at = now - f.ago; snap.name = f.name

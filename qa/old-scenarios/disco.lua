@@ -7,7 +7,7 @@ C_ChatInfo.SendAddonMessage = function(p, text, chan, target) sent[#sent + 1] = 
 
 for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "ADDON_LOADED", "QuestiesBesties") end end
 
-local function msgIn(text, sender, ch) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "CHAT_MSG_ADDON", "SterlingQuest", text, ch or "WHISPER", sender) end end end
+local function msgIn(text, sender, ch) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "CHAT_MSG_ADDON", "QuestiesBesties", text, ch or "WHISPER", sender) end end end
 local function pump() for i = 1, 40 do if S._tick then S._tick() end end end
 local function lastSent(pat) for i = #sent, 1, -1 do if sent[i].text:find(pat) then return sent[i] end end end
 local function saw(pat) for _, t in ipairs(chat) do if t:find(pat, 1, true) then return true end end return false end

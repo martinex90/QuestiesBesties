@@ -15,7 +15,7 @@ Quest with your friends on WoW Forever, and always know who has done what.
 
 Or unzip the file from [Releases](https://github.com/martinex90/QuestiesBesties/releases) into `_forever_\Interface\AddOns`.
 
-**Coming from Sterling Quest Sync?** Only one of the two should be on. QuestiesBesties asks at login and turns the other one off for you. It starts with an empty partner list, so add your friends again.
+**Coming from Sterling Quest Sync?** The two don't sync with each other, so your friends need QuestiesBesties too. It starts with an empty partner list: add them again. You can leave the other one on, but you don't need both.
 
 ## First steps
 
@@ -32,8 +32,6 @@ All three are optional.
 - **Questie**: needed for the Catch-up tab, and for status on quest givers and map pins.
 - **TomTom**: the arrow to your next step. Without it you get the game's own map pin.
 - **[Shortest Path Forever](https://github.com/cjber/shortest-path-forever)**: shows the way when your next step is in another zone. Turn off its "Follow TomTom's arrow" setting.
-
-Friends who use [Sterling Quest Sync](https://github.com/SterlingAddons/SterlingQuest) can sync with you as well.
 
 ## Something wrong?
 

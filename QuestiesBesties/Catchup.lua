@@ -1446,7 +1446,7 @@ local function objSpot(qid, wantMap, finished)
     return text and { text = text } or nil
 end
 
--- Catch-up order: "theirs" (the order your partner finished them, 6.20+ partners) or "route" (shortest walk).
+-- Catch-up order: "theirs" (the order your partner finished them) or "route" (shortest walk).
 -- Several partners at once: always the shortest, they didn't do them in one order.
 function S.CatchupOrder(who) return several(who) and "route" or S.Opt("catchupOrder", "route") end
 

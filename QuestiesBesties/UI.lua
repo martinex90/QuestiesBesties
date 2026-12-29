@@ -1206,10 +1206,10 @@ function S.UI_PartnerTooltip(owner, partner, attention)
 
     if vs == "nosync" then vr, vg, vb = 1, .61, .57 elseif vs == "older" or vs == "newer" then vr, vg, vb = .95, .77, .42 end
 
-    GameTooltip:AddDoubleLine("Version", (vs == "sterling" and ("Sterling Quest Sync v" .. ver)) or (ver and ("v" .. ver)) or "not known yet", .56, .6, .7, vr, vg, vb)
+    GameTooltip:AddDoubleLine("Version", ver and ("v" .. ver) or "not known yet", .56, .6, .7, vr, vg, vb)
 
     if vs == "nosync" then
-        GameTooltip:AddLine(S.Mark("bad") .. "Can't sync: update needed. " .. (vwho == "they" and "Their copy is too old to talk to yours (v" .. tostring(S.ADDON_VER) .. "). Have them update in WowUp, or send them your zip." or "Their copy is newer than yours. Update yours in WowUp, or get their zip."), 1, .61, .57, true)
+        GameTooltip:AddLine(S.Mark("bad") .. "Can't sync: update needed. " .. (vwho == "they" and "They need the newest QuestiesBesties." or "They're on a newer version. Update yours."), 1, .61, .57, true)
     elseif vs == "older" then
         GameTooltip:AddLine(S.Mark("warn") .. "Outdated: they're on an older version than you (v" .. tostring(S.ADDON_VER) .. "). Sync still works; newer features may not until they update.", .95, .77, .42, true)
     elseif vs == "newer" then
@@ -1372,7 +1372,7 @@ local function UpdateSync(page)
         if vs == "nosync" then row.ver:SetText(S.Mark("bad") .. "Update needed"); row.ver:SetTextColor(1, .61, .57)
         elseif vs == "older" then row.ver:SetText(S.Mark("warn") .. "Outdated v" .. ver); row.ver:SetTextColor(.95, .77, .42)
         elseif vs == "newer" then row.ver:SetText("v" .. ver .. " (newer)"); row.ver:SetTextColor(.95, .77, .42)
-        elseif ver then row.ver:SetText(vs == "sterling" and "Sterling" or "v" .. ver); row.ver:SetTextColor(.6, .64, .74)
+        elseif ver then row.ver:SetText("v" .. ver); row.ver:SetTextColor(.6, .64, .74)
         else row.ver:SetText("") end
         local bits = {}
 
@@ -2267,7 +2267,7 @@ local function BuildCatchup(page)
     end)
 
     page.order:SetPoint("BOTTOMRIGHT", 0, 0); page.order:SetHeight(21)   -- same height as the buttons it shares the row with
-    page.order:HookScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Path order"); GameTooltip:AddLine("Their order: the order your partner finished these quests (they need 6.20 or newer). Shortest route: the nearest next stop each time. Changing it rebuilds a running path.", 1, 1, 1, true); GameTooltip:Show() end)
+    page.order:HookScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Path order"); GameTooltip:AddLine("Their order: the order your partner finished these quests. Shortest route: the nearest next stop each time. Changing it rebuilds a running path.", 1, 1, 1, true); GameTooltip:Show() end)
     page.order:HookScript("OnLeave", function() GameTooltip:Hide() end)
     page.stop:SetScript("OnClick", function() S.StopFollowing(); S.UI_Update() end)
 end
@@ -3678,7 +3678,7 @@ function S.UI_AddPartner()
 
         frame.empty = frame:CreateFontString(nil, "OVERLAY", S.FONT); frame.empty:SetPoint("TOPLEFT", 14, -118); frame.empty:SetPoint("RIGHT", -14, 0); frame.empty:SetJustifyH("LEFT"); frame.empty:SetTextColor(.6, .64, .74)
 
-        frame.empty:SetText("No one yet. QuestiesBesties says a quiet hello to your party, guild and online friends; anyone who has it shows up here, and so do people with Sterling Quest Sync.")
+        frame.empty:SetText("No one yet. QuestiesBesties says a quiet hello to your party, guild and online friends; anyone who has it shows up here.")
 
         frame.more = frame:CreateFontString(nil, "OVERLAY", S.FONT); frame.more:SetPoint("BOTTOMLEFT", 14, 10); frame.more:SetTextColor(.6, .64, .74)
 
@@ -3722,7 +3722,7 @@ function S.UI_AddPartner()
                         row.name:SetText(item.name); row.name:SetTextColor(.35 + .65 * cr, .35 + .65 * cg, .35 + .65 * cb)
 
                         local cmp = S.CompareVer and S.CompareVer(item.ver, S.ADDON_VER) or 0
-                        local verTxt = item.ver and ((S.IsSterling(item.ver) and "Sterling") or (cmp < 0 and "|cffff9b92v" .. item.ver .. " (older)|r") or ("v" .. item.ver)) or ""
+                        local verTxt = item.ver and (cmp < 0 and "|cffff9b92v" .. item.ver .. " (older)|r" or "v" .. item.ver) or ""
 
                         row.meta:SetText((item.level and ("lvl " .. item.level .. " · ") or "") .. verTxt)
 
@@ -4817,7 +4817,7 @@ end
 
 -- The Import box
 function S.UI_ShowImport()
-    box.title:SetText("Import"); box.hint:SetText("Paste a friend's quest-log string (STR3...), then Import.")
+    box.title:SetText("Import"); box.hint:SetText("Paste a friend's quest-log string (QBQ1...), then Import.")
     box.eb:SetText(""); box.ok:Show(); box:Show(); box.placeholder:Show(); box.eb:SetFocus(); box.eb:SetCursorPosition(0)
 end
 
@@ -4917,7 +4917,7 @@ local function offlineImport(f)
 
     if not packed then
         if need > 0 then f.result:SetText("|cfff3c56b" .. S.Mark("warn") .. "Got part " .. got .. " of " .. need .. ".|r Paste the other part" .. (need - got == 1 and "" or "s") .. " after it (any order), then Import.")
-        else f.result:SetText("|cffff9b92" .. S.Mark("bad") .. "No offline sync string in there.|r It starts with STO1: (a quest-log string goes in Import in the Compare window).") end
+        else f.result:SetText("|cffff9b92" .. S.Mark("bad") .. "No offline sync string in there.|r It starts with QBO1: (a quest-log string goes in Import in the Compare window).") end
         return
     end
 

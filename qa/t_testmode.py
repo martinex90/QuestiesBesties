@@ -70,7 +70,7 @@ names = [R.L.eval('function(S, i) local p = S.PartnersSorted()[i]; return p and 
 check("made-up partners, favourites first", names[:2] == ["Brannoc Ashvale", "Tovak Stoneroot"] and "Vessa Marr" not in names, names)
 check("You row uses the made-up name and level", "Kaelith Emberfall" in str(R.L.eval('function(S) return S.UI_Page("sync").me.st:GetText() end')(R.S)) and "lvl 43" in str(R.L.eval('function(S) return S.UI_Page("sync").me.st:GetText() end')(R.S)))
 check("TEST DATA tag shown", R.L.eval('function() return QuestiesBestiesFrame.testTag and QuestiesBestiesFrame.testTag:IsShown() end')() is True)
-check("mixed: one on Sterling Quest Sync, one online, one can't tell", R.L.eval('function(S) return (S.VersionState("Mirelle Duskwhisper")) end')(R.S) == "sterling" and R.L.eval('function(S) return (S.PartnerStatus("Brannoc Ashvale")) end')(R.S) is True and R.L.eval('function(S) local on, how = S.PartnerStatus("Zil\'ana Frostcall"); return how == nil end')(R.S) is True)
+check("mixed: one online, one can't tell", R.L.eval('function(S) return (S.PartnerStatus("Brannoc Ashvale")) end')(R.S) is True and R.L.eval('function(S) local on, how = S.PartnerStatus("Zil\'ana Frostcall"); return how == nil end')(R.S) is True)
 for t in ("sync", "catchup", "path"):
     R.L.eval('function(S, t) S.UI_Tab(t); S.UI_Update() end')(R.S, t)
 # activity while on: nothing goes out, nothing comes in
@@ -78,7 +78,7 @@ R.lua('SlashCmdList.QUESTIESBESTIES("sync")'); R.lua('SlashCmdList.QUESTIESBESTI
 R.L.eval('function(S) S.SyncNow(); S.SendProfile() end')(R.S)
 sim.pump(30)
 check("no addon messages sent", sent == [], sent[:3])
-L.lua('SEND("SterlingQuest", "PROF\\tOrc\\tred\\tHacked", "WHISPER", "Garrow Thane")'); sim.pump(2)
+L.lua('SEND("QuestiesBesties", "PROF\\tOrc\\tred\\tHacked", "WHISPER", "Garrow Thane")'); sim.pump(2)
 check("incoming messages ignored", R.L.eval('function(S) return S.profiles["Vessa Marr"] == nil end')(R.S))
 # a /reload while on: the real data is put back before the game saves
 R.L.eval('function(S) local p = S.FindPartner("Brannoc Ashvale"); p.show = false end')(R.S)

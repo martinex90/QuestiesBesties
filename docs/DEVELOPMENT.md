@@ -6,16 +6,17 @@ It grew out of [Sterling Quest Sync](https://github.com/SterlingAddons/SterlingQ
 
 - Code: `QuestiesBesties/` (load order is in `QuestiesBesties.toc`).
 - Icons: `python3 tools/icons.py` draws them all, and `docs/logo.png`.
-- Tests: `qa/`. Run `python3 qa/run.py` (Python 3 with `lupa` and `Pillow`). `qa/fixtures/sterling-6.29/` is an old Sterling Quest Sync, used to test that the two still sync.
+- Tests: `qa/`. Run `python3 qa/run.py` (Python 3 with `lupa` and `Pillow`). `qa/fixtures/sterling-6.29/` is an old Sterling Quest Sync, used to test that the two leave each other alone.
 - Releases: `python3 tools/release.py` makes the zip and `release.json` (for WowUp). The steps are in `CLAUDE.md`.
 
-## What must stay the same as Sterling Quest Sync
+## Our own sync
 
-The two sync with each other, so these keep Sterling's names: the message prefix `SterlingQuest` (`S.PREFIX`), the protocol number 6 (`S.VERSION`), every message tag, and the strings people paste (`STR3`, `STO1`, signed with `STQ`).
+It has nothing to do with Sterling Quest Sync's any more: the two don't hear each other, and both can be on. What a message or a pasted string is known by:
 
-- An empty `APPV` still goes out: it tells Sterling users we have no Companion app. `APPV`, `PCODE`, `PCOK` and `SESS` from them are ignored.
-- Our versions start at 1.0.0 and Sterling's are all below it. `S.IsSterling(version)` tells them apart, and `S.VersionState` answers "sterling" instead of older or newer. If Sterling ever reaches 1.0.0, this needs another way. A Sterling user sees our version as a newer Sterling.
-- With both add-ons on, partners get everything twice. `S.SterlingToo` asks at login to turn Sterling's off.
+- The message prefix `QuestiesBesties` (`S.PREFIX`, the game allows 16 characters) and the protocol number (`S.VERSION`). A partner with another number gets nothing and is told to update.
+- The strings people paste: `QBQ1` (a quest log, also what's saved of each partner) and `QBO1` (offline sync, signed with `QB`).
+- 1.0.0 still used Sterling's names, so it can't sync with anything newer. `S.VersionState` answers "nosync" for a partner who was last seen on it, or on Sterling's (`OWN_SYNC`), until we've heard from them. `S.ParseSnapshot` still reads `STR3`, because that's what 1.0.0 saved.
+- `qa/t_apart.py` runs both add-ons, on two computers and on one. It takes the folder of a real copy of Sterling's too.
 
 Gone since the split: sessions (recording, sending, following), the Flat look, the Companion app, the Leatrix Maps data, and every conversion of old saved data. The saved data is new: `QuestiesBestiesDB` per character, `QuestiesBestiesAccountDB` for the account.
 
@@ -47,7 +48,7 @@ All Lua in `QuestiesBesties/` and `qa/` follows one style:
 ## Versions
 
 - Releases are `major.minor.patch`, from 1.0.0. Builds in between can add a fourth part (`1.0.0.01`), which sorts after the release it started from and before the next one. Only releases get a tag, a GitHub release and a `release.json`.
-- Every older/newer check goes through `S.BuildOf(version)`: 1.0.0 = 10000000 and up. Below that are Sterling's own numbers: minor x 100000 + patch x 1000 + internal, so 0.3.17 = 317000 < 0.3.17.03 = 317003 < 0.3.18 = 318000 (up to 999 internal builds fit). The toc's `## X-Build` carries the same number. `qa/t_version.py` checks the order and that copies from before 0.3.17.01 (which ignore the fourth part) still read these versions.
+- Every older/newer check goes through `S.BuildOf(version)`: 1.0.0 = 10000000 < 1.0.0.03 = 10000003 < 1.0.1 = 10001000 (up to 999 internal builds fit). The toc's `## X-Build` carries the same number. `qa/t_version.py` checks the order.
 
 ## WoW Forever addon restrictions (confirmed Nov 11)
 
@@ -195,7 +196,7 @@ Syncs quest logs between any number of partners, compares them, plans what to ca
   - **ChatThrottleLib:** every addon message goes through `viaCTL` (ALERT for control messages, NORMAL for log parts). The old 2-per-second queue is only a fallback. CTL refuses messages over 255 bytes, so `CHUNK` is 232 (was 240: header plus part was 257 to 260). The game's xpcall passes extra arguments; plain Lua 5.1 doesn't, so the test stub has to emulate it.
   - **Partner limit:** `S.MAX_PARTNERS = 10`, enforced in `S.AddPartner` (returns nil and says so). An invite accepted with a full list answers "not now".
   - **Offline sync (Core.lua, window in UI.lua `S.UI_Offline`):**
-    - String: `STO1:<part>/<parts>:<id>:<data>`, data = EncodeForPrint(Deflate(signature, checksum, header, body)), parts of 1880 characters for Discord.
+    - String: `QBO1:<part>/<parts>:<id>:<data>`, data = EncodeForPrint(Deflate(signature, checksum, header, body)), parts of 1880 characters for Discord.
     - Header `O1^protocol^from^to^F|D^ack^key half^version`. Body is the same text as a live SNAP (F) or DELT (D).
     - D is changes since the last copy the partner confirmed (`SterlingQuestDB.offline[name].base`, set by a live ACK or by the `ack` field in their string). No confirmed copy or no shared key means a full copy.
     - Keys: each partner entry has `k1` (my half) and `k2` (theirs). Swapped by whisper with `KEY\t<half>` at the next live sync, once per session, or carried once in an unsigned full string (trust on first use; the receiver is asked to confirm). `S.KeyState(name)` is `signed` or `half`. Nobody is removed for lacking a key.

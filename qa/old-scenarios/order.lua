@@ -44,7 +44,7 @@ S.ReadLog = function() return {} end
 QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true } }
 
 -- the partner did them: Kill Boars, Follow-up, Far Errand, Deliver Letter
-local snapStr = "STR3^Brannoc Ashvale^Forever^40^^2,4,3,1^" .. time() .. "^=^5^L5^o"
+local snapStr = "QBQ1^Brannoc Ashvale^Forever^40^^2,4,3,1^" .. time() .. "^=^5^L5^o"
 local snap = S.ParseSnapshot(snapStr)
 
 print("parsed ordered:", snap.ordered, "ranks 2,4,3,1:", snap.rank[2], snap.rank[4], snap.rank[3], snap.rank[1])

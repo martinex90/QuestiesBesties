@@ -506,7 +506,7 @@ local HELP =
     } },
     { "credits", "Credits",
     {
-        { p = "QuestiesBesties is made by martinex90 for WoW Forever. It's based on Sterling Quest Sync by Sterling, and still syncs with it." },
+        { p = "QuestiesBesties is made by martinex90 for WoW Forever. It's based on Sterling Quest Sync by Sterling, and has a sync of its own." },
         { h = "Works with" },
         { l = { "Questie, by the Questie team: the quest database behind Catch-up, quest names and tooltip status.",
                 "TomTom, by Cladhaire: the waypoint arrow." } },

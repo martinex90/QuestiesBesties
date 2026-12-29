@@ -11,7 +11,6 @@ This repo is public, and so is this file. Nothing about the owner, their friends
 | `python3 qa/run.py` | every test, side by side; must end in `SUITE OK` before a commit |
 | `python3 qa/run.py t_sync layout` | only the parts that start with these names |
 | `python3 qa/style.py QuestiesBesties/*.lua` | puts the code in the house style; run it after every Lua change, also on `qa/*.lua` |
-| `python3 qa/against_sterling.py <folder>` | syncs with a real copy of Sterling Quest Sync; run it when sync code changes |
 | `python3 qa/shots.py` | rough pictures of the windows, in `qa/shots/` |
 | `python3 qa/unused.py main` | what your change left unused |
 | `python3 tools/icons.py` | draws the icons and the logo; `CHOSEN` picks which one |
@@ -21,7 +20,7 @@ Setup: Python 3 with `pip install lupa Pillow`. `qa/bytecode.sh` also needs `lua
 
 ## Rules
 
-- **It keeps syncing with Sterling Quest Sync.** The message prefix, the protocol number, the message tags and the pasted strings stay as they are ("What must stay the same" in DEVELOPMENT.md). When a change seems to need one of them, ask the owner first.
+- **Every version should sync with the ones before it.** The message prefix, the protocol number, the message tags and the pasted strings are in "Our own sync" in DEVELOPMENT.md. A change to one of them cuts off everybody who hasn't updated: ask the owner first, and say so with the release. The add-on doesn't sync with Sterling Quest Sync, on purpose.
 - **Saved data keeps its names**, `QuestiesBestiesDB` and `QuestiesBestiesAccountDB`, and stays readable for the next version: players lose their partners otherwise.
 - **No copied code or data** from Questie or Shortest Path Forever (GPL), or Leatrix Maps (all rights reserved). Reading them to see how the game or their public functions behave is fine. Sterling's copyright line stays in LICENSE, and the credit in the README, the toc and Help > Credits.
 - **Prefer what the game or Questie already knows** over a table of our own: a table has to be kept up to date by hand.

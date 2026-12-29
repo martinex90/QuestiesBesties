@@ -4,7 +4,7 @@ UnitName = function() return "Kaelith" end
 
 for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "ADDON_LOADED", "QuestiesBesties") end end
 
-local function msgIn(text, sender) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "CHAT_MSG_ADDON", "SterlingQuest", text, "PARTY", sender) end end end
+local function msgIn(text, sender) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "CHAT_MSG_ADDON", "QuestiesBesties", text, "PARTY", sender) end end end
 
 QuestiesBestiesDB.partners = { { name = "Kaelith Emberfall", on = true }, { name = "Brannoc Ashvale", on = true } }
 

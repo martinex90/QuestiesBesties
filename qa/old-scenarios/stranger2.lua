@@ -2,7 +2,7 @@ local S = ...
 
 for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "ADDON_LOADED", "QuestiesBesties") end end
 
-local function msgIn(text, sender, ch) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "CHAT_MSG_ADDON", "SterlingQuest", text, ch or "WHISPER", sender) end end end
+local function msgIn(text, sender, ch) for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "CHAT_MSG_ADDON", "QuestiesBesties", text, ch or "WHISPER", sender) end end end
 
 QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true } }
 QuestiesBestiesDB.opts.groupSync = nil

@@ -12,6 +12,6 @@ print("AddPartner self (nbsp):", S.AddPartner(nb) == nil, "list size:", #S.Partn
 
 QuestiesBestiesDB.partners = { { name = nb, on = true }, { name = "Brannoc Ashvale", on = true } }
 
-for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "CHAT_MSG_ADDON", "SterlingQuest", "PING", "PARTY", nb .. "-Forever") end end
+for _, f in ipairs(FRAMES) do local h = f._scripts.OnEvent; if h then pcall(h, f, "CHAT_MSG_ADDON", "QuestiesBesties", "PING", "PARTY", nb .. "-Forever") end end
 
 print("after own echo, partners:", #S.Partners(), S.Partners()[1].name)

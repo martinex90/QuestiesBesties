@@ -16,7 +16,7 @@ p = lambda k: R.L.eval('function(S, k) return S.FindPartner("Brannoc Ashvale")[k
 check("partner: level, class and race from their message", p("lvl") == L.ev('UnitLevel("player")') and p("class") == "SHAMAN" and p("race") == "Night Elf", (p("lvl"), p("class"), p("race")))
 # a forged CHAR from a stranger changes nothing
 X = sim.Player("Some Stranger", [(1, "a")], [], account=ACC)
-X.lua('SEND("SterlingQuest", "CHAR\\t60\\tWARRIOR\\tOrc", "WHISPER", "Kaelith Emberfall")'); sim.pump(3)
+X.lua('SEND("QuestiesBesties", "CHAR\\t60\\tWARRIOR\\tOrc", "WHISPER", "Kaelith Emberfall")'); sim.pump(3)
 check("strangers can't set details", R.L.eval('function(S) return S.FindPartner("Some Stranger") == nil end')(R.S))
 check("no Lua errors", R.errors() + L.errors() + X.errors() == 0, (R.errors(), L.errors(), X.errors()))
 print("ALL OK" if ok else "SOME FAILED")
