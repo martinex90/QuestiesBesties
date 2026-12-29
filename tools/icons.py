@@ -201,6 +201,7 @@ if len(sys.argv) == 3 and sys.argv[1] == "--sheet":
 elif len(sys.argv) == 1:
     icon = ICONS[CHOSEN]()
     save(icon, "icon", 64)
+    save(icon, "portrait", 128)     # the round corner of the main window
     save(star(), "star", 32)
     save(eye(), "eye", 32)
     save(eye(True), "eye-off", 32)

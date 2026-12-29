@@ -343,7 +343,7 @@ function CreateFrame(kind, name, parent, template)
     FRAMES[#FRAMES + 1] = f
 
     if template == "UIPanelCloseButton" then
-        f._w, f._h = 32, 32
+        f._w, f._h, f._outsideOK = 24, 24, true     -- it sits over the corner of the window
         f._scripts.OnClick = function() if not INCOMBAT and parent then parent:Hide() end end   -- HideUIPanel: blocked for addons in combat
     end
 
@@ -373,6 +373,9 @@ Minimap = new("Frame", "Minimap", UIParent); Minimap._w, Minimap._h = 140, 140; 
 GameTooltip = new("GameTooltip", "GameTooltip", UIParent); GameTooltip._shown = false
 WorldMapFrame = new("Frame", "WorldMapFrame", UIParent); WorldMapFrame._shown = false
 ChatFontSmall = { _fontName = "ChatFontSmall" }
+
+-- the game's window frames: only which one it is
+NineSliceUtil = { ApplyLayoutByName = function(frame, layout) frame.layout = layout; frame.TopEdge = frame:CreateTexture(); frame.TopEdge:SetAtlas("_UI-Frame-Metal-EdgeTop") end }
 CHAT = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, t) CHAT[#CHAT + 1] = tostring(t); if PRINT_CHAT then print("CHAT", t) end end }
 UISpecialFrames = {}; tinsert = table.insert; tremove = table.remove

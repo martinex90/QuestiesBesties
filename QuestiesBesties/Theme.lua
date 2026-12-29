@@ -106,15 +106,16 @@ function S.SkinBox(f, flat)
     return f
 end
 
--- A top-level window's chrome. Returns nothing; sets f.bg / f.nine / f.titleTile as it goes.
-function S.SkinWindow(frame)
+-- A top-level window's chrome: the game's own frame (frame.nine), title bar and all. portrait: with the round corner its main
+-- windows have, and our icon in it.
+function S.SkinWindow(frame, portrait)
     if not frame.SetBackdrop then return end
 
     -- solid dark floor so a missing texture never leaves a see-through window
-    frame.base = frame:CreateTexture(nil, "BACKGROUND", nil, -8); frame.base:SetPoint("TOPLEFT", 4, -4); frame.base:SetPoint("BOTTOMRIGHT", -4, 4); frame.base:SetColorTexture(.09, .09, .09, .97)
+    frame.base = frame:CreateTexture(nil, "BACKGROUND", nil, -8); frame.base:SetPoint("TOPLEFT", portrait and 2 or 4, -4); frame.base:SetPoint("BOTTOMRIGHT", -4, 4); frame.base:SetColorTexture(.09, .09, .09, .97)
 
     -- rock background, tiled (what the profession, character and bag windows use)
-    frame.bg = frame:CreateTexture(nil, "BACKGROUND", nil, -7); frame.bg:SetPoint("TOPLEFT", 4, -4); frame.bg:SetPoint("BOTTOMRIGHT", -4, 4)
+    frame.bg = frame:CreateTexture(nil, "BACKGROUND", nil, -7); frame.bg:SetAllPoints(frame.base)
 
     if texOK(frame.bg, "Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT") then
         pcall(frame.bg.SetHorizTile, frame.bg, true); pcall(frame.bg.SetVertTile, frame.bg, true); frame.bg:SetVertexColor(.9, .9, .9, 1)
@@ -123,46 +124,55 @@ function S.SkinWindow(frame)
     local okNine = pcall(function()
         local ns = CreateFrame("Frame", nil, frame, "NineSlicePanelTemplate")
 
-        ns:SetAllPoints(); ns:SetFrameLevel(frame:GetFrameLevel() + 2)   -- above the inset (+1) and the selected tab (+1)
-        NineSliceUtil.ApplyLayoutByName(ns, "ButtonFrameTemplateNoPortrait")
+        ns:SetAllPoints(); ns:SetFrameLevel(frame:GetFrameLevel() + 3)   -- above the inset and the selected tab (+1) and the portrait (+2)
+        NineSliceUtil.ApplyLayoutByName(ns, portrait and "PortraitFrameTemplate" or "ButtonFrameTemplateNoPortrait")
         assert(ns.TopEdge and ns.TopEdge.GetAtlas and ns.TopEdge:GetAtlas())
         ns:EnableMouse(false)
 
         frame.nine = ns
     end)
 
-    if okNine then
-        frame:SetBackdrop(S.BG_FLAT); frame:SetBackdropColor(0, 0, 0, 0); frame:SetBackdropBorderColor(0, 0, 0, 0)
-    else
+    if not okNine then
         frame:SetBackdrop(S.BG_DIALOG); frame:SetBackdropColor(1, 1, 1, 1); frame:SetBackdropBorderColor(1, 1, 1, 1)
         frame.base:SetPoint("TOPLEFT", 10, -10); frame.base:SetPoint("BOTTOMRIGHT", -10, 10)
+
+        return
     end
 
-    -- title band
-    frame.titleTile = frame:CreateTexture(nil, "BORDER"); frame.titleTile:SetPoint("TOPLEFT", okNine and 4 or 10, okNine and -4 or -10); frame.titleTile:SetPoint("TOPRIGHT", okNine and -4 or -10, okNine and -4 or -10); frame.titleTile:SetHeight(okNine and 24 or 20)
+    frame:SetBackdrop(S.BG_FLAT); frame:SetBackdropColor(0, 0, 0, 0); frame:SetBackdropBorderColor(0, 0, 0, 0)
 
-    if texOK(frame.titleTile, "Interface\\FrameGeneral\\_UI-Frame-TitleTile", "REPEAT", "CLAMP") then pcall(frame.titleTile.SetHorizTile, frame.titleTile, true)
-    else frame.titleTile:SetColorTexture(.13, .11, .08, 1) end
-    frame.titleLine = frame:CreateTexture(nil, "BORDER", nil, 1); frame.titleLine:SetPoint("BOTTOMLEFT", frame.titleTile, "BOTTOMLEFT", 0, 0); frame.titleLine:SetPoint("BOTTOMRIGHT", frame.titleTile, "BOTTOMRIGHT", 0, 0); frame.titleLine:SetHeight(1); frame.titleLine:SetColorTexture(.42, .34, .16, 1)
+    if not portrait then return end
+
+    -- the ring is part of the corner and lies over the picture's edge
+    local holder = CreateFrame("Frame", nil, frame); holder:SetAllPoints(); holder:SetFrameLevel(frame:GetFrameLevel() + 2)
+
+    frame.portrait = holder:CreateTexture(nil, "ARTWORK"); frame.portrait:SetSize(58, 58); frame.portrait:SetPoint("CENTER", frame, "TOPLEFT", 26, -22)
+
+    -- the game finds a new file only when it starts: until then the small one
+    if not texOK(frame.portrait, "Interface\\AddOns\\QuestiesBesties\\Media\\portrait") then frame.portrait:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon") end
 end
 
--- A window's title bar: frame.title, frame.right (small text on the right), frame.top (the layer for buttons) and frame.close
+-- Where the first row of a page starts in a window with a portrait, to stay clear of it
+S.BESIDE_PORTRAIT = 50
+
+-- A window's title bar, on the band that's in the frame: frame.title, frame.right (small text on the right), frame.top (the
+-- layer for buttons) and frame.close
 function S.TitleBar(frame, title)
-    -- the title row lives on its own child frame so it draws above the window's border art
-    -- head draws above the border art (a child frame always covers its parent's own textures), so the
-    -- title tile is kept inside the border instead of running under the corner pieces
+    -- on a frame of its own, above the window's border art
     local head = CreateFrame("Frame", nil, frame); head:SetFrameLevel(frame:GetFrameLevel() + 4)
 
-    head:SetPoint("TOPLEFT", 1, -1); head:SetPoint("TOPRIGHT", -1, -1); head:SetHeight(28)
+    head:SetPoint("TOPLEFT", 1, -1); head:SetPoint("TOPRIGHT", -1, -1); head:SetHeight(23)
 
     frame.head = head
 
-    if rawget(frame, "titleTile") then frame.titleTile:SetParent(head); frame.titleTile:ClearAllPoints(); frame.titleTile:SetPoint("TOPLEFT", head, "TOPLEFT", 10, -8); frame.titleTile:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -10, 1) end
-    if rawget(frame, "titleLine") then frame.titleLine:SetParent(head); frame.titleLine:ClearAllPoints(); frame.titleLine:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 10, 0); frame.titleLine:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -10, 0) end
+    frame.title = head:CreateFontString(nil, "OVERLAY", "GameFontNormal"); frame.title:SetText(title)
 
-    local logo = head:CreateTexture(nil, "OVERLAY"); logo:SetSize(16, 16); logo:SetPoint("LEFT", head, "LEFT", 16, 0); logo:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon")
+    if rawget(frame, "portrait") then frame.title:SetPoint("LEFT", 62, 0)
+    else
+        local logo = head:CreateTexture(nil, "OVERLAY"); logo:SetSize(16, 16); logo:SetPoint("LEFT", 10, 0); logo:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon")
 
-    frame.title = head:CreateFontString(nil, "OVERLAY", "GameFontNormal"); frame.title:SetPoint("LEFT", logo, "RIGHT", 7, 0); frame.title:SetText(title)
+        frame.title:SetPoint("LEFT", logo, "RIGHT", 7, 0)
+    end
 
     frame.title:SetTextColor(1, .82, 0)
 
@@ -171,12 +181,12 @@ function S.TitleBar(frame, title)
     -- a long title is cut short instead of running under whatever sits on the right of the title bar
     frame.title:SetPoint("RIGHT", frame.right, "LEFT", -8, 0); frame.title:SetJustifyH("LEFT"); frame.title:SetWordWrap(false)
 
-    -- controls on a top layer so nothing covers them
-    local top = CreateFrame("Frame", nil, frame); top:SetAllPoints(head); top:SetFrameLevel(frame:GetFrameLevel() + 8)
+    -- controls on a top layer so nothing covers them; it ends where the X starts
+    local top = CreateFrame("Frame", nil, frame); top:SetPoint("TOPLEFT", head); top:SetPoint("BOTTOMRIGHT", head, -27, 0); top:SetFrameLevel(frame:GetFrameLevel() + 8)
 
     frame.top = top
 
-    local close = CreateFrame("Button", nil, top, "UIPanelCloseButton"); close:SetScale(.8); close:SetPoint("CENTER", head, "RIGHT", -17, 0)   -- centred on the title bar
+    local close = CreateFrame("Button", nil, top, "UIPanelCloseButton"); close:SetSize(28, 28); close:SetPoint("TOPRIGHT", frame, 0, 3)   -- over the corner, like in the game's windows
 
     close:SetScript("OnClick", function() frame:Hide() end)   -- the template's default hides its parent, which here is the title layer, not the window
 

@@ -39,12 +39,12 @@ def audit(win, name):
     for line in str(out).split("\n"):
         if line: findings.append(line)
     if not quiet: print(pads)
-    # the frame's own art lies 2 levels above the window: what's in the title bar has to be above that, or it's covered
-    for hidden in L.eval("""function(w) w = _G[w]; if not rawget(w, "titleTile") then return {} end; local out, top = {}, GEOM.rect(w)[4]
+    # the frame's own art lies 3 levels above the window: what's in the title bar has to be above that, or it's covered
+    for hidden in L.eval("""function(w) w = _G[w]; if not rawget(w, "nine") then return {} end; local out, top = {}, GEOM.rect(w)[4]
         local function walk(o, up) for _, c in ipairs(o._children) do if c._shown then
             local frame = c._kind ~= "FontString" and c._kind ~= "Texture"; local at = frame and (c._level and c._level - (w._level or 0) or up + 1) or up
             local r = GEOM.rect(c)
-            if r and r[4] > top - 24 * GEOM.eff(w) and r[2] < top and (c._kind == "Button" or c._kind == "FontString" and c._text and c._text ~= "") and at <= 2 then out[#out + 1] = tostring(c._text or c._template) end
+            if r and r[4] > top - 24 * GEOM.eff(w) and r[2] < top and (c._kind == "Button" or c._kind == "FontString" and c._text and c._text ~= "") and at <= 3 then out[#out + 1] = tostring(c._text or c._template) end
             walk(c, at) end end end
         walk(w, 0); return out end""")(win).values(): findings.append(f"{name}: OUTSIDE its layer, behind the frame: {hidden}")
     # a title is cut short when it doesn't fit; only a quest's own name may be that long

@@ -117,7 +117,7 @@ local function Window(name, w, h, title)
 
     frame:SetSize(w, h); frame:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
     frame:SetFrameStrata("HIGH")   -- above raid frames like Grid, which sit in MEDIUM
-    S.SkinWindow(frame)
+    S.SkinWindow(frame, name == "QuestiesBestiesFrame")
 
     S.windows = S.windows or {}; S.windows[#S.windows + 1] = frame
 
@@ -463,7 +463,7 @@ function S.UI_CurrentTab() return current end
 
 -- The Path tab: what you're following, the next-step card, the step list
 local function BuildPath(page)
-    page.follow = page:CreateFontString(nil, "OVERLAY", S.FONT); page.follow:SetPoint("TOPLEFT", 4, -2); page.follow:SetPoint("RIGHT", -4, 0); page.follow:SetTextColor(.56, .6, .7)
+    page.follow = page:CreateFontString(nil, "OVERLAY", S.FONT); page.follow:SetPoint("TOPLEFT", S.BESIDE_PORTRAIT, -2); page.follow:SetPoint("RIGHT", -4, 0); page.follow:SetTextColor(.56, .6, .7)
 
     page.follow:SetJustifyH("LEFT"); page.follow:SetWordWrap(false)
 
@@ -889,10 +889,10 @@ end
 
 -- The Sync tab: you, your partners, the last sync
 local function BuildSync(page)
-    local y = 0
+    local y = -18     -- under the portrait
 
     -- status card
-    local card = Box(page); card:SetPoint("TOPLEFT", 0, 0); card:SetPoint("TOPRIGHT", 0, 0); card:SetHeight(50)
+    local card = Box(page); card:SetPoint("TOPLEFT", 0, y); card:SetPoint("TOPRIGHT", 0, y); card:SetHeight(50)
 
     card:SetBackdropColor(1, 1, 1, .04); card:SetBackdropBorderColor(.23, .27, .37, 1)
 
@@ -2240,7 +2240,7 @@ end
 local function BuildCatchup(page)
     local y = 0
 
-    page.whoLabel = page:CreateFontString(nil, "OVERLAY", S.FONT); page.whoLabel:SetPoint("TOPLEFT", 4, y - 5); page.whoLabel:SetText("Catch up to"); page.whoLabel:SetTextColor(S.LabelColor())
+    page.whoLabel = page:CreateFontString(nil, "OVERLAY", S.FONT); page.whoLabel:SetPoint("TOPLEFT", S.BESIDE_PORTRAIT, y - 5); page.whoLabel:SetText("Catch up to"); page.whoLabel:SetTextColor(S.LabelColor())
 
     -- Ticks a partner or takes the tick off; somebody stays ticked
     local function tick(name)
@@ -4084,7 +4084,7 @@ local function BuildMain()
     builders.sync, builders.catchup, builders.map = BuildSync, BuildCatchup, S.ViewerBuild
 
     -- Options button in the title bar, left of the X
-    main.optBtn = Button(main.top, "Options", 62); main.optBtn:SetPoint("RIGHT", main.close, "LEFT", -4, 0); main.optBtn:SetScale(.85)
+    main.optBtn = Button(main.top, "Options", 62); main.optBtn:SetPoint("RIGHT", -4, 0); main.optBtn:SetScale(.85)
 
     main.optBtn:SetScript("OnClick", function() S.UI_Options() end)
 
@@ -4529,7 +4529,7 @@ function S.UI_Everyone()
         every.legend:SetText("|cff7ee2a2done|r  |cfff3c56bready|r (complete, not turned in)  |cff8ab8ff3/8|r in log  |cff737a88-|r never had it.   Rows: |cffff9b92red|r = someone finished it and you haven't,  |cfff3c56byellow|r = you finished it and someone hasn't.  Dim columns are logs older than a day.")
 
         -- in the title bar beside the X, on the same layer and at the same size as the main window's Options button
-        every.refresh = Button(every.top, "Refresh", 62); every.refresh:SetPoint("RIGHT", every.close, "LEFT", -4, 0); every.refresh:SetScale(.85)
+        every.refresh = Button(every.top, "Refresh", 62); every.refresh:SetPoint("RIGHT", -4, 0); every.refresh:SetScale(.85)
 
         every.refresh:SetScript("OnClick", function() S.RequestPartner(); S.UI_Everyone() end)
         every.right:ClearAllPoints(); every.right:SetPoint("RIGHT", every.refresh, "LEFT", -8, 0)

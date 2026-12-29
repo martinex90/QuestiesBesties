@@ -743,7 +743,7 @@ function S.ViewerBuild(frame)
     page.prev = S.UI_Button(page, "<", 24); page.prev:SetPoint("RIGHT", page.next, "LEFT", -2, 0)
     page.world = S.UI_Button(page, "World map", 82); page.world:SetPoint("RIGHT", page.prev, "LEFT", -4, 0)
 
-    page.title = page:CreateFontString(nil, "OVERLAY", "GameFontNormal"); page.title:SetPoint("LEFT", page, "TOPLEFT", 2, -11); page.title:SetPoint("RIGHT", page.world, "LEFT", -8, 0)
+    page.title = page:CreateFontString(nil, "OVERLAY", "GameFontNormal"); page.title:SetPoint("LEFT", page, "TOPLEFT", S.BESIDE_PORTRAIT, -11); page.title:SetPoint("RIGHT", page.world, "LEFT", -8, 0)
 
     page.title:SetJustifyH("LEFT"); page.title:SetWordWrap(false)
 
