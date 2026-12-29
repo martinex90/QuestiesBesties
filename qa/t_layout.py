@@ -55,11 +55,12 @@ do('S.UI_Toggle(true); QuestiesBestiesFrame.notice._outsideOK = true')
 for tab in ["catchup", "path", "sync"]:
     do(f'S.UI_Tab("{tab}"); S.UI_Update()')
     audit("QuestiesBestiesFrame", "main/" + tab)
-# the same tabs in a window dragged as big as it goes
-do('QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = 560, 768')
-for tab in ["catchup", "path", "sync"]:
-    do(f'S.UI_Tab("{tab}"); S.UI_Update(); S.UI_Update()')
-    audit("QuestiesBestiesFrame", "big main/" + tab)
+# the same tabs in a window dragged as big and as narrow as it goes
+for name, w, h in (("big", 760, 768), ("narrow", 380, 510)):
+    do(f'QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = {w}, {h}')
+    for tab in ["catchup", "path", "sync"]:
+        do(f'S.UI_Tab("{tab}"); S.UI_Update(); S.UI_Update()')
+        audit("QuestiesBestiesFrame", f"{name} main/{tab}")
 do('QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = nil, nil; S.UI_Update()')
 # catch-up with a path started, then the Path tab in both views
 do('S.UI_Tab("catchup"); S.UI_Update(); S.CatchupStart("Brannoc Ashvale", 500); S.UI_Update()')
@@ -70,6 +71,10 @@ do('QuestiesBestiesMapViewer:Hide()')
 # the quest details window, with a short and a very long quest name
 do('S.UI_QuestDetails(1)'); audit("QuestiesBestiesDetails", "quest details")
 do('S.UI_QuestDetails(8)'); audit("QuestiesBestiesDetails", "quest details (long name)")
+do('''S.QuestSummary = function() return "Bring five Tamed Kodos and the Kodo Kombobulator back to Smeed Scrabblescrew at Scrabblescrew's Camp, and tell nobody about what you saw there." end
+local it = function(n) return { id = n, name = "Reinforced Something of the Eagle " .. n, count = n, quality = 2 } end
+S.QuestRewards = function() return { xp = 12500, money = 123456, items = { it(1) }, choices = { it(2), it(3), it(4) }, rep = { { name = "Stormwind", value = 250 }, { name = "Magram Clan Centaur", value = -125 } } } end''')
+do('S.UI_QuestDetails(8); QuestiesBestiesDetails:Hide(); S.UI_QuestDetails(8)'); audit("QuestiesBestiesDetails", "quest details (everything)")
 do('QuestiesBestiesDetails:Hide()')
 do('S.UI_Tab("path"); S.UI_Update()'); audit("QuestiesBestiesFrame", "main/path steps")
 # every zone in one path: being worked out, then the zones in path order

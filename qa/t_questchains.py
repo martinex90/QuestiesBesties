@@ -93,7 +93,13 @@ check("a chip has the partner's name in their class colour", [c["name"] for c in
 fills = { c["state"]: tuple(c["fill"][:3]) for q in (61, 72, 73) for c in full(q)["chips"] }
 check("its background says how far they are: turned in, in the log, can or can't be picked up", set(fills) == { "done", "ready", "can", "cannot" } and len(set(fills.values())) == 4, fills)
 check("in the log and ready to turn in: the same colour", tuple(full(71)["chips"][1]["fill"][:3]) == fills["ready"] and full(71)["chips"][1]["state"] == "log")
-check("two partners: a line of chips under the quest, all as wide", full(61)["lines"] == 1 and len({ round(c["right"] - c["left"], 1) for c in chips }) == 1 and all(c["over"] <= 0 for c in chips), chips)
+you = full(61)["you"]
+check("you and your partners side by side on the quest's own line, you first", full(61)["lines"] == 0 and full(61)["left"] < you["left"] < you["right"] <= chips[0]["left"] < chips[0]["right"] <= chips[1]["left"] and chips[1]["over"] < 0, (you, chips))
+check("your chip says You, in your class colour", you["name"] == "You" and you["mark"] == "!" and you["state"] == "can", you)
+check("everybody is in the same place under every quest", len({ (r["you"]["left"], *(c["left"] for c in r["chips"])) for r in catchlist.rows(do) if r["quest"] }) == 1)
+do('QuestiesBestiesDB.opts.mainW = 380; S.UI_Update(); S.UI_Update()'); r = full(61)
+check("a narrow window: they get a line of their own", r["lines"] == 1 and r["you"]["left"] < r["chips"][0]["left"] and all(c["over"] <= 0 for c in r["chips"]), r)
+do('QuestiesBestiesDB.opts.mainW = nil; S.UI_Update(); S.UI_Update()')
 can = lambda who, qid: tuple(do('return { S.CatchupCan("%s", %d) }' % (who, qid)).values())
 check("they can't: it says why", can(YSO, 73) == (False, "needs lvl 50") and can(YSO, 64) == (False, "Warrior only") and can(YSO, 66)[1] == "after Right Branch", [can(YSO, q) for q in (73, 64, 66)])
 do('QUESTIE_Q[72].requiredRaces = 4; S.FindPartner("%s").race = "Dwarf"' % YSO); dwarf = can(YSO, 72)[0]
@@ -116,6 +122,9 @@ check("one that leads to a quest they did, or have, is gone for them", can(YSO, 
 check("one that's only there during another quest", can(BRAN, 98) == (True,) and can(YSO, 98) == (False, "only during Right Branch"), (can(BRAN, 98), can(YSO, 98)))
 check("'one of these' done: the other list doesn't count", can(YSO, 99) == (True,), can(YSO, 99))
 do('for id = 96, 99 do QUESTIE_Q[id] = nil end')
+do('local s = S.snaps["%s"]; KEPT = { s.log, s.completed }; s.log, s.completed, s.seq = {}, { [60] = true, [61] = true }, s.seq + 1; S.CatchupPick("%s"); S.UI_Update()' % (BRAN, BRAN))
+check("a chain where they aren't ahead of you: which step it is, but no +", row("Back to Tal")[1].startswith("step 2 of") and not any(r["fold"] for r in catchlist.rows(do)), catchlist.rows(do))
+do('local s = S.snaps["%s"]; s.log, s.completed, s.seq = KEPT[1], KEPT[2], s.seq + 1' % BRAN)
 do('S.CatchupPick("%s"); S.UI_Update()' % YSO); one = full(70)
 check("one partner: the chip is on the quest's own line", one["lines"] == 0 and [c["name"] for c in one["chips"]] == ["Ysolde"] and one["chips"][0]["left"] > one["left"], one)
 do('''RAID_CLASS_COLORS.SHAMAN = { r = 0, g = .44, b = .87 }
@@ -127,7 +136,7 @@ end
 local all = {}; for _, p in ipairs(QuestiesBestiesDB.partners) do all[#all + 1] = p.name end
 S.CatchupPick(S.CatchupJoin(all)); S.UI_Update()''')
 ten = full(61); names = [c["name"] for c in ten["chips"]]
-check("ten partners: ten chips, on as many lines as it takes", len(names) == 10 == len(set(names)) and ten["lines"] == 3 and all(c["over"] <= 0 for c in ten["chips"]), (names, ten["lines"]))
+check("ten partners: ten chips, on as many lines as it takes", len(names) == 10 == len(set(names)) and ten["lines"] == 2 and all(c["over"] <= 0 for c in ten["chips"]), (names, ten["lines"]))
 check("a dark class colour is lighter on a chip", ten["chips"][-1]["name"] == "Ysolde" and [round(v, 2) for v in ten["chips"][2]["color"][:3]] == [.3, .61, .91], ten["chips"][2])
 do('for i = 1, 8 do table.remove(QuestiesBestiesDB.partners) end; S.CatchupPick(S.CatchupJoin({ "%s", "%s" })); S.UI_Update()' % (BRAN, YSO)); sim.pump(1)
 
@@ -148,16 +157,13 @@ end
 return out.n .. " " .. table.concat(out, ", ")''')
 check("the game's framed bar behind a row that opens, and only there, with the + inside it", bars() == "2 ", bars())
 check("a click on it", not fold(72) and fold(61) and icons()[61] == "minus", icons())
-r = rows(); at = next(i for i, t in enumerate(r) if "Back to Tal" in t[0]); steps = r[at + 1:at + 7]
-check("the + opens every other step in order: what it needs first, what comes after, what else that needs", [t[0] for t in steps] == ["1.  Worn Shoes", "3.  Baying Gnolls", "4.  Left Branch", "5.  Right Branch", "6.  Side Errand", "7.  Both Roads"], steps)
-check("steps you've done have a tick, steps nobody has done are there too", steps[0][3] == ["ok", "ok", "ok"] and steps[5][3] == ["-", "-", "-"], steps)
+steps = [x for x in catchlist.rows(do) if x["chain"]]; r = rows()
+check("the + shows the steps where a partner is ahead, in order, with their own numbers", [clean(x["text"]) for x in steps] == ["3.  Baying Gnolls", "4.  Left Branch", "5.  Right Branch"], steps)
+check("not the ones you've done, nor those nobody has started", not any(n in t[0] for n in ("Worn Shoes", "Side Errand", "Both Roads") for t in r), r)
 check("the quest's own step isn't there twice", sum("Back to Tal" in t[0] for t in r) == 1, r)
-check("a partner who's working on a step: how far", steps[3][3] == ["-", "4/9", "-"], steps[3])
-check("a step in another zone names it", steps[1][2] == "Riverpaw Hollow" and steps[4][2] == "Riverpaw Hollow" and steps[2][2] == "", steps)
-check("a step off to the side can be taken by who hasn't done it", steps[4][3][1:] == ["!", "!"], steps[4])
-check("the other way in isn't a step, nor is one for another class", not any("Another Way" in t[0] or "Warriors" in t[0] for t in r), r)
-x = { t["chain"]: round(t["left"]) for t in catchlist.rows(do) if t["chain"] }
-check("branches are indented under the step where they split", x[1] == x[3] < x[4] == x[5] == x[7], x)
+check("how far everyone is with a step", [catchlist.marks(x) for x in steps] == [["-", "ok", "-"], ["-", "ok", "-"], ["-", "4/9", "-"]], steps)
+check("a step in another zone names it", [x["meta"] for x in steps] == ["Riverpaw Hollow", "", ""], steps)
+check("they're indented under the quest", len({ x["left"] for x in steps }) == 1 and steps[0]["left"] > full(61)["left"], steps)
 check("the numbers of the quests themselves stay as they are on the map", row("On Its Own", r)[0].startswith("2."), row("On Its Own", r))
 
 # --- a step's hover and details
@@ -168,15 +174,15 @@ tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) d
 check("hover a step: where it starts, and how far everyone is", any(t.startswith("Starts at  Far Guy") for t in tip) and "Brannoc: turned in" in tip and "Ysolde: can't pick it up: needs lvl 45" in tip, tip)
 do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 5 then r:GetScript("OnClick")(r) end end')
 info = clean(do('return QuestiesBestiesDetails:IsShown() and QuestiesBestiesDetails.info:GetText()'))
-check("click a step: its details, with its place in the chain and all that follows", "Step 4 of 6 of its chain" in info and "Leads to: Side Errand > Both Roads" in info and "in their log, 4/9" in info, info)
+check("click a step: its details, with its place in the chain and all that follows", "Step 4 of 6 of its chain" in info and "Leads to: Side Errand > Both Roads" in info, info)
 do('QuestiesBestiesDetails:Hide()')
-check("the - closes it again", fold(61) and row("Worn Shoes") is None, rows())
+check("the - closes it again", fold(61) and row("Baying Gnolls") is None, rows())
 check("nothing opened by that", not do('return QuestiesBestiesDetails:IsShown()'))
 
 # --- a long name comes before the step, and a wider window has room for all of it
 do('S.UI_Page("catchup").zone = 600; S.UI_Update()'); long = row("Assessing")
-check("a long name isn't cut off for the step", long[1] == "" and icons().get(94) == "plus", rows())
-do('QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = 560, 510; S.UI_Update(); S.UI_Update()'); check("a wider window: 'step 1 of 2'", row("Assessing")[1] == "step 1 of 2", (do('return QuestiesBestiesFrame:GetWidth()'), rows()))
+check("a long name isn't cut off for the step", long[1] == "", rows())
+do('QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = 760, 510; S.UI_Update(); S.UI_Update()'); check("a wider window: 'step 1 of 2'", row("Assessing")[1] == "step 1 of 2", (do('return QuestiesBestiesFrame:GetWidth()'), rows()))
 do('QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = nil, nil; S.UI_Update(); S.UI_Update()')
 
 # --- it keeps up

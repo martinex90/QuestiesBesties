@@ -29,6 +29,7 @@ TomTom.AddWaypoint = function(self, map, x, y, opts) WP = { map = map, x = x, y 
 S.ReadCompleted = function() return { [6] = true } end
 QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "HUNTER" } }
 S.snaps["Brannoc Ashvale"] = { log = {}, completed = { [90] = true, [91] = true, [92] = true }, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = "Brannoc Ashvale" }
+ASKED = {}; C_QuestLog.RequestLoadQuestByID = function(qid) ASKED[#ASKED + 1] = qid end
 S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; S.UI_Update()
 ''')
 
@@ -61,7 +62,11 @@ do('local p = S.UI_Page("catchup"); for _, r in ipairs(p.planRows) do if r:IsSho
 d = shown_details()
 check("click a row: the details window opens", d is not None and d["name"] == "Long Road", d)
 check("details: levels in the info", d and "Quest 90" in d["info"] and "level 34" in d["info"] and "needs 30" in d["info"], d and d["info"])
-check("details: your partner's progress", d and (do('return S.PartnerLabel("Brannoc Ashvale")') + ": turned in") in d["info"], d and d["info"])
+chips = lambda: [(c.name.GetText(c.name), c.state) for c in do('return QuestiesBestiesDetails.chips').values() if c.IsShown(c)]
+check("details: a chip for you and your partner, at the top", chips() == [("You", "can"), ("Brannoc", "done")] and do('local d = QuestiesBestiesDetails; return d.chips[1]:GetTop() <= d.name:GetBottom() and d.chips[1]:GetBottom() >= d.info:GetTop()'), chips())
+do('local c = QuestiesBestiesDetails.chips[2]; c:GetScript("OnEnter")(c)')
+check("details: hovering a partner's chip says it in words", any(clean(l).endswith(": turned in") for l in do('return GameTooltip._lines').values()))
+check("details: nothing about a summary or rewards nobody knows", not do('local d = QuestiesBestiesDetails; return d.summary:IsShown() or d.rewards:IsShown() or d.choose:IsShown()'))
 check("details: pick up with its place", d and len(d["blocks"]) == 2 and d["blocks"][0]["text"].startswith("Pick up: Warden Tal, Riverglades, Westwind Camp (4"), d)
 check("details: hand in in another zone", d and d["blocks"][1]["text"] == "Hand in: Far Guy, Riverpaw Hollow (10, 10)", d)
 check("details: a map for each, a pin for every spawn", d and d["blocks"][0]["map"] and d["blocks"][1]["map"] and d["blocks"][0]["pins"] == 2 and d["blocks"][1]["pins"] == 1, d)
@@ -143,6 +148,42 @@ check("wanderer: its path on the hand-in map", d and d["blocks"][1]["map"] and d
 check("wanderer: the path is drawn", do('local n = 0; for _, l in ipairs(QuestiesBestiesDetails.blocks[2].map.st.lines) do if l:IsShown() then n = n + 1 end end return n') == 2)
 do('S.UI_QuestDetails(92)')
 check("the same quest again closes it", shown_details() is None)
+
+# --- what the quest asks and gives
+do('''local Q = QUESTIE_Q
+Q[90].objectivesText = { "Bring 5 Shiny Scales to Far Guy.", "", "Good luck, <name>." }
+QuestieLoader:ImportModule("QuestXP").GetQuestLogRewardXP = function(self, qid) return self and qid == 90 and 1250 or 0 end
+local rep = QuestieLoader:ImportModule("QuestieReputation")
+rep.GetReputationReward = function(qid) return qid == 90 and { { 47, 6.25 }, { 72, 25 }, { 93, -125 } } or {} end
+rep.GetFactionName = function(id) return ({ [47] = "Ironforge", [72] = "Stormwind", [93] = "Magram Clan" })[id] end
+READY = false
+GetQuestLogRewardMoney = function(qid) return READY and qid == 90 and 1250 or 0 end
+GetMoneyString = function(copper) return copper .. "c" end
+GetNumQuestLogRewards = function(qid) return READY and qid == 90 and 1 or 0 end
+GetQuestLogRewardInfo = function(i, qid) return "Fish Stew", 1, 5, 1, true, 700 end
+GetNumQuestLogChoices = function(qid) return READY and qid == 90 and 3 or 0 end
+GetQuestLogChoiceInfo = function(i, qid) return ({ "Long Pike", "Warm Cloak", "" })[i], 1, 1, 2, true, 800 + i end
+S.UI_QuestDetails(90)''')
+def gives(): return do('''local d, out = QuestiesBestiesDetails, { items = {} }
+out.summary, out.rewards, out.choose = d.summary:IsShown() and d.summary:GetText() or "", d.rewards:IsShown() and d.rewards:GetText() or "", d.choose:IsShown()
+for i, b in ipairs(d.items) do if b:IsShown() then out.items[#out.items + 1] = b.text:GetText() end end
+return out''')
+g = gives()
+check("summary: Questie's text, with your name", str(g["summary"]) == "Bring 5 Shiny Scales to Far Guy. Good luck, Kaelith.", g["summary"])
+line = clean(g["rewards"])
+check("rewards: experience and reputation at once, a small share for an ally left out", "XP" in line and ("1250" in line or "1,250" in line) and "-125 Magram Clan" in line and "Ironforge" not in line and not list(g["items"].values()), line)
+check("the game is asked for the rest", 90 in list(do('return ASKED').values()))
+do('READY = true'); high = do('return QuestiesBestiesDetails:GetHeight()'); sim.pump(5); g = gives()
+check("then money and items: what you get, and what you pick one of", "1250c" in clean(g["rewards"]) and [str(i) for i in g["items"].values()] == ["Fish Stew x5", "Long Pike", "Warm Cloak", "..."] and bool(g["choose"]), (clean(g["rewards"]), list(g["items"].values())))
+check("the window grows with it, and the maps stay under it", do('return QuestiesBestiesDetails:GetHeight()') > high and do('local d = QuestiesBestiesDetails; return d.blocks[1]:GetTop() <= d.items[4]:GetBottom() and d.blocks[2]:GetBottom() >= d:GetBottom()'))
+do('SHOWN = nil; GameTooltip.SetItemByID = function(_, id) SHOWN = id end; local b = QuestiesBestiesDetails.items[2]; b:GetScript("OnEnter")(b)')
+check("hovering an item shows it", do('return SHOWN') == 801)
+do('S.snaps["Brannoc Ashvale"].completed[90] = nil; S.snaps["Brannoc Ashvale"].log[90] = { title = "Long Road", objs = { "2/5 Shiny Scales" } }; S.snaps["Brannoc Ashvale"].seq = 9; S.UI_Update()')
+check("the chips keep up while it's open", chips()[1] == ("Brannoc", "log"), chips())
+do('S.snaps["Brannoc Ashvale"].completed[90] = true; S.snaps["Brannoc Ashvale"].log[90] = nil; S.snaps["Brannoc Ashvale"].seq = 10')
+do('UIParent.GetHeight = function() return 520 end; S.UI_Update()')
+check("a low screen: lower maps, so it still fits", do('return QuestiesBestiesDetails:GetHeight()') <= 520 or do('return QuestiesBestiesDetails.blocks[1].map:GetHeight()') == 90, (do('return QuestiesBestiesDetails:GetHeight()'), do('return QuestiesBestiesDetails.blocks[1].map:GetHeight()')))
+do('UIParent.GetHeight = nil; S.UI_Update(); S.UI_QuestDetails(90)')
 
 # the Path tab: shift-click a step, or click the card's quest name
 do('S.CatchupStart("Brannoc Ashvale", 500, true); S.UI_Tab("path"); S.UI_Update()')

@@ -257,9 +257,12 @@ function S.QuestLocations(qid)
 end
 
 -- A quest's levels and chain for the details window: { level = needed, qlevel = its own, before = "A or B" (earlier quests you
--- still need: any one of preQuestSingle, all of preQuestGroup), after = the next quest's name }
+-- still need: any one of preQuestSingle, all of preQuestGroup), after = the next quest's name, canTake = can you pick it up now? }
 function S.QuestFacts(qid)
     local facts = { level = Q(qid, "requiredLevel") or 0, qlevel = Q(qid, "questLevel") or 0 }
+
+    facts.canTake = facts.level <= (UnitLevel("player") or 0) and not S.log[qid] and not S.IsFlaggedDone(qid) and doable(qid) or false
+
     local pre, grp = Q(qid, "preQuestSingle"), Q(qid, "preQuestGroup")
     local names, doneOne = {}, false
 
@@ -280,6 +283,81 @@ function S.QuestFacts(qid)
     if type(nextId) == "number" and nextId > 0 then facts.after = name(nextId) end
 
     return facts
+end
+
+-- What a quest asks of you, in a few sentences: Questie's text, else the game's while the quest is in your log; nil without either
+function S.QuestSummary(qid)
+    local parts, out = Q(qid, "objectivesText"), {}
+
+    for _, part in ipairs(type(parts) == "table" and parts or {}) do if part ~= "" then out[#out + 1] = part end end
+
+    if #out == 0 and S.log[qid] then
+        local ok, _, objectives = pcall(GetQuestLogQuestText, S.log[qid].index)
+
+        if ok and type(objectives) == "string" and objectives ~= "" then out[1] = objectives end
+    end
+
+    return #out > 0 and (table.concat(out, " "):gsub("<name>", (UnitName("player") or "you"):match("^%S+") or "you")) or nil
+end
+
+local askedFor = {}   -- the quests the game has been asked about: it gets what it doesn't know from the server
+
+-- A quest's rewards, also for one that isn't in your log: { xp =, money = in copper, items = what you get, choices = what you pick
+-- one of, both { { id =, name =, icon =, count =, quality = }, ... }, rep = { { name =, value = }, ... } }. The game may need a
+-- moment for the items the first time: ask again a little later. Reputation, and experience the game doesn't say, are Questie's.
+function S.QuestRewards(qid)
+    local rewards = { xp = 0, money = 0, items = {}, choices = {}, rep = {} }
+
+    if not askedFor[qid] then
+        askedFor[qid] = true
+
+        if C_QuestLog and C_QuestLog.RequestLoadQuestByID then pcall(C_QuestLog.RequestLoadQuestByID, qid) end
+        if C_TaskQuest and C_TaskQuest.RequestPreloadRewardData then pcall(C_TaskQuest.RequestPreloadRewardData, qid) end
+    end
+
+    -- A number from the game or Questie, 0 when there is none
+    local function number(fn, ...)
+        local ok, n = pcall(fn, ...)
+
+        return ok and tonumber(n) or 0
+    end
+
+    local questXP, reputation = mod("QuestXP"), mod("QuestieReputation")
+
+    rewards.money = number(GetQuestLogRewardMoney, qid)
+    rewards.xp = number(GetQuestLogRewardXP, qid)
+
+    if rewards.xp <= 0 and questXP and questXP.GetQuestLogRewardXP then rewards.xp = number(questXP.GetQuestLogRewardXP, questXP, qid, false) end
+
+    -- Reads one of the two lists of items
+    local function read(list, count, info)
+        for i = 1, number(count, qid) do
+            local ok, itemName, icon, amount, quality, _, id = pcall(info, i, qid)
+
+            if ok and (id or itemName) then list[#list + 1] = { id = id, name = itemName ~= "" and itemName or "...", icon = icon, count = tonumber(amount) or 1, quality = quality } end
+        end
+    end
+
+    read(rewards.items, GetNumQuestLogRewards, GetQuestLogRewardInfo)
+    read(rewards.choices, GetNumQuestLogChoices, GetQuestLogChoiceInfo)
+
+    -- a city's allies get a small share too: only what matters, half of the biggest and up
+    local ok, factions = pcall(function() return reputation.GetReputationReward(qid) end)
+    local most = 0
+
+    if not ok or type(factions) ~= "table" then factions = {} end
+
+    for _, pair in pairs(factions) do most = math.max(most, math.abs(tonumber(pair[2]) or 0)) end
+    for _, pair in pairs(factions) do
+        local value = tonumber(pair[2]) or 0
+        local found, faction = pcall(function() return reputation.GetFactionName(pair[1]) end)
+
+        if value ~= 0 and math.abs(value) >= most / 2 and found and faction then rewards.rep[#rewards.rep + 1] = { name = faction, value = value } end
+    end
+
+    table.sort(rewards.rep, function(a, b) if a.value ~= b.value then return a.value > b.value end return a.name < b.name end)
+
+    return rewards
 end
 
 -- A place as text: "Warden Tal, Riverglades, Westwind Camp (40, 60)". The town or cave comes from the game, where it has a
@@ -983,9 +1061,9 @@ local function earlierOf(qid, snap, reach)
     return out
 end
 
--- The whole chain a quest is part of, in order: { at = its own place, { qid, name, depth, level, qlevel, zone, canTake }, ... }, or nil when
--- it stands alone. First what it needs, then what it leads to: deeper (depth) under a step where the chain splits.
--- Steps you can never take are left out. partner: whose quests decide between two ways in, or nil. follow: quests known to come after it.
+-- The whole chain a quest is part of, in order: { at = its own place, { qid, name, level, qlevel, zone, canTake }, ... }, or nil when
+-- it stands alone. First what it needs, then what it leads to. Steps you can never take are left out.
+-- partner: whose quests decide between two ways in, or nil. follow: quests known to come after it.
 function S.CatchupChain(partner, qid, follow)
     if not S.HasQuestie() then return nil end
 
@@ -998,66 +1076,62 @@ function S.CatchupChain(partner, qid, follow)
 
     local snap = partner and snapOf(partner) or {}
     local reach, steps = {}, {}
-    local seen, depths, followed = {}, {}, { [qid] = true }
+    local seen, added, followed = {}, {}, { [qid] = true }
     local myLevel = UnitLevel("player") or 0
 
     -- Adds a step
-    local function add(id, depth)
+    local function add(id)
         local level = Q(id, "requiredLevel") or 0
 
-        depths[id] = depth
-        steps[#steps + 1] = { qid = id, name = name(id), depth = depth, level = level, qlevel = Q(id, "questLevel") or 0, zone = zoneName(id),
+        added[id] = true
+        steps[#steps + 1] = { qid = id, name = name(id), level = level, qlevel = Q(id, "questLevel") or 0, zone = zoneName(id),
             canTake = level <= myLevel and not S.log[id] and not S.IsFlaggedDone(id) and doable(id) or false }
     end
 
     -- Adds what a quest needs first, and then the quest
-    local function before(id, depth, hops)
+    local function before(id, hops)
         if seen[id] or hops > 40 then return end
 
         seen[id] = true
 
-        for _, preQid in ipairs(earlierOf(id, snap, reach)) do before(preQid, depth, hops + 1) end
+        for _, preQid in ipairs(earlierOf(id, snap, reach)) do before(preQid, hops + 1) end
 
-        add(id, depth)
+        add(id)
     end
 
     -- Adds what a quest leads to
-    local function after(id, depth, hops)
-        local nexts, new = {}, 0
+    local function after(id, hops)
+        local nexts = {}
 
         for _, nextQid in ipairs(leadsTo and leadsTo[id] or {}) do
             if not followed[nextQid] and (S.IsFlaggedDone(nextQid) or S.log[nextQid] or not outOfReach(nextQid, 0, reach)) then
                 nexts[#nexts + 1] = nextQid
-
-                if not seen[nextQid] then new = new + 1 end
             end
         end
 
         for _, nextQid in ipairs(nexts) do
             if not seen[nextQid] then
-                local deeper = depth + (new > 1 and 1 or 0)
-
                 seen[nextQid] = true
 
                 -- what else it needs comes before it
-                eachEarlier(nextQid, { "preQuestGroup" }, function(preQid) if Q(preQid, "name") then before(preQid, deeper, 0) end end)
+                eachEarlier(nextQid, { "preQuestGroup" }, function(preQid) if Q(preQid, "name") then before(preQid, 0) end end)
 
-                add(nextQid, deeper)
+                add(nextQid)
             end
 
             -- also for one that's here already because another step needs it
-            if not followed[nextQid] and depths[nextQid] and hops < 40 then followed[nextQid] = true; after(nextQid, depths[nextQid], hops + 1) end
+            if not followed[nextQid] and added[nextQid] and hops < 40 then followed[nextQid] = true; after(nextQid, hops + 1) end
         end
     end
 
-    before(qid, 0, 0)
+    before(qid, 0)
 
     steps.at = #steps
 
-    after(qid, 0, 0)
+    after(qid, 0)
 
     -- while Questie's quests are still being read
-    for _, item in ipairs(follow or {}) do if not seen[item.qid] then seen[item.qid] = true; add(item.qid, 0) end end
+    for _, item in ipairs(follow or {}) do if not seen[item.qid] then seen[item.qid] = true; add(item.qid) end end
 
     local chain = #steps > 1 and steps or false
 

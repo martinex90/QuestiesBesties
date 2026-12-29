@@ -1,4 +1,4 @@
-# The main window's corner grip: drag it for a bigger window (370 x 510 up to 560 wide and the screen's height), and every tab
+# The main window's corner grip: drag it for a bigger window (520 x 510 at first, 380 to 760 wide, up to the screen's height), and every tab
 # fills the room with more rows. The size is remembered, a double-click puts the standard size back, "Less" on Path still
 # shrinks it, and a locked window has no grip. At the standard size nothing looks different.
 import sim, re
@@ -51,10 +51,10 @@ end
 return table.concat(bad, " ")''')
 
 base = counts()
-check("standard size at first", size() == (370, 510), size())
+check("standard size at first", size() == (520, 510), size())
 check("the rows it always had", base["zones"] == 5 and base["sync"] == 6, base)
 check("the grip is there", do('return QuestiesBestiesFrame.grip:IsShown()'))
-do('S.UI_Tab("catchup"); S.UI_Update(); NAMEW = S.UI_Page("catchup").planRows[2].text:GetWidth()')
+do('S.UI_Tab("catchup"); S.UI_Update()')
 
 sim.pump(1)
 mid = drag(500, 740)
@@ -67,7 +67,9 @@ check("every tab keeps the size", size() == (500, 740), size())
 check("no row runs into the bottom buttons", overflow() == "", overflow())
 check("the Sync list stops at the most partners you can have", big["sync"] == 10, big)
 do('S.UI_Tab("catchup"); S.UI_Update()')
-check("wider: long quest names show more", do('return S.UI_Page("catchup").planRows[2].text:GetWidth() > NAMEW'))
+mid = drag(380, 740); do('S.UI_Update()')
+check("it can be narrower too", mid == (380, 740) and size() == (380, 740) and overflow() == "", (size(), overflow()))
+do('S.UI_Tab("catchup")'); drag(500, 740)
 
 # Less and More on Path
 do('S.UI_Tab("path"); S.UI_Update(); local b = S.UI_Page("path").more; b._scripts.OnClick(b, "LeftButton")')
@@ -83,16 +85,19 @@ do('QuestiesBestiesDB.opts.lock = false; S.UI_ApplyOptions()')
 check("unlocked: it's back", do('return QuestiesBestiesFrame.grip:IsShown()'))
 sim.pump(1)
 do('S.UI_Tab("catchup"); local g = QuestiesBestiesFrame.grip; g._scripts.OnMouseDown(g, "LeftButton"); g._scripts.OnMouseUp(g, "LeftButton"); g._scripts.OnMouseDown(g, "LeftButton"); g._scripts.OnMouseUp(g, "LeftButton")')
-check("double-click: the standard size", size() == (370, 510) and do('return QuestiesBestiesDB.opts.mainW') is None, size())
+check("double-click: the standard size", size() == (520, 510) and do('return QuestiesBestiesDB.opts.mainW') is None, size())
 check("with the rows it always had", counts() == base, (counts(), base))
 check("no errors", P.errors() == 0, P.errors())
 
 # after a relog, and with a size that no longer fits
 P = player("mainW = 900, mainH = 3000"); L, S = P.L, P.S
 do(SETUP)
-check("a saved size is kept within the screen", size() == (560, 768), size())
+check("a saved size is kept within the screen", size() == (760, 768), size())
 do('QuestiesBestiesDB.opts.scale = 1.5; S.UI_ApplyOptions()')
 check("and shrinks with a bigger Window size setting", size()[1] < 768 and size()[1] >= 510, size())
+P = player("mainW = 370, mainH = 640"); L, S = P.L, P.S
+do(SETUP)
+check("the old standard width becomes today's", size() == (520, 640), size())
 P = player("mainW = 480, mainH = 640"); L, S = P.L, P.S
 do(SETUP)
 check("your size is back after a relog", size() == (480, 640), size())

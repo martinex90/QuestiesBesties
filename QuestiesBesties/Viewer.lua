@@ -260,6 +260,9 @@ function S.ZoneMap(parent, w, h)
         end
     end
 
+    -- Makes the map higher or lower; SetPlace after it
+    function frame:SetMapHeight(height) vh = height - 2; frame:SetHeight(height); view:SetHeight(vh) end
+
     -- Shows a zone, zoomed to a quarter of it around x, y
     function frame:SetPlace(map, x, y, pins, paths)
         st.map, st.pinList, st.paths, st.zoom = map, pins or {}, paths or {}, MINI_ZOOM

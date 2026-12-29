@@ -31,7 +31,9 @@ do
 
     local ZDB = { GetUiMapIdByAreaId = function(_, a) return a == 500 and 1500 or (a == 600 and 1600) or (a == 33 and 1434) end, GetParentZoneId = function(_, a) return a end }
 
-    QuestieLoader = { ImportModule = function(_, n) if n == "QuestieDB" then return DB elseif n == "ZoneDB" then return ZDB end return {} end }
+    local modules = { QuestieDB = DB, ZoneDB = ZDB }
+
+    QuestieLoader = { ImportModule = function(_, n) modules[n] = modules[n] or {}; return modules[n] end }
     Questie = { db = { char = { journey = {} } } }
     C_Map.GetMapInfo = function(id) return { name = id == 1500 and "Riverglades" or (id == 1600 and "Riverpaw Hollow" or (id == 1434 and "Stranglethorn Vale" or "Zone")) } end
     C_Map.GetBestMapForUnit = function() return 1500 end

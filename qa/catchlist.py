@@ -10,10 +10,10 @@ repeat
     last = page.offset
     for i, r in ipairs(page.planRows) do
         if r:IsShown() then
-            local row = { text = r.text:GetText() or "", step = r.step:GetText() or "", meta = r.meta:GetText() or "", mine = mark(r.mine), quest = r.it and r.it.name, qid = r.it and r.it.qid,
+            local row = { text = r.text:GetText() or "", step = r.step:GetText() or "", meta = r.meta:GetText() or "", quest = r.it and r.it.name, qid = r.it and r.it.qid,
                           line = r.chipLine ~= nil, chain = r.chainStep, left = r.text:GetLeft(), fold = r.fold:IsShown() and r.fold.icon:GetAtlas() or nil, chips = {} }
             for _, c in ipairs(r.chips) do
-                if c:IsShown() then row.chips[#row.chips + 1] = { name = c.name:GetText(), mark = mark(c.mark), state = c.state, left = c:GetLeft(), right = c:GetRight(), over = c:GetRight() - r:GetRight(), color = c.name._tc, fill = c._bg } end
+                if c:IsShown() then row.chips[#row.chips + 1] = { you = c.you, name = c.name:GetText(), mark = mark(c.mark), state = c.state, left = c:GetLeft(), right = c:GetRight(), over = c:GetRight() - r:GetRight(), color = c.name._tc, fill = c._bg } end
             end
             out[last + i] = row
         end
@@ -31,13 +31,14 @@ def plain(v):
     d = { k: plain(x) for k, x in v.items() }
     return [d[i] for i in range(1, len(d) + 1)] if d and set(d) == set(range(1, len(d) + 1)) else d
 
-# Every row as a dict; "lines" is how many lines of chips a quest has under it. do = the test's own way to run Lua with S.
+# Every row as a dict: "you" is your own chip, "mine" what it says, "chips" the partners', "lines" how many lines of chips there are under it. do = the test's own way to run Lua with S.
 def rows(do):
     out = []
     for _, r in sorted(do(READ).items()):
         r = { "quest": None, "qid": None, "chain": None, "fold": None, "lines": 0, **plain(r) }; r["chips"] = r["chips"] or []     # Lua leaves out what's nil
         if r["line"]: out[-1]["chips"] += r["chips"]; out[-1]["lines"] += 1
         else: out.append(r)
+    for r in out: r["you"] = next((c for c in r["chips"] if c["you"]), None); r["mine"] = r["you"]["mark"] if r["you"] else ""; r["chips"] = [c for c in r["chips"] if not c["you"]]
     return out
 
 # Your mark for a quest and then every partner's: "ok" for a tick
