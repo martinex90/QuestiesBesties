@@ -102,7 +102,7 @@ do('S.FindPartner("%s").race = nil' % YSO); check("another race can't; one we do
 do('QUESTIE_Q[72].requiredRaces = nil')
 do('QUESTIE_Q[96] = { name = "Swapped", zoneOrSort = 500, requiredLevel = 30, exclusiveTo = { 70 } }; QUESTIE_Q[97] = { name = "After Swapped", zoneOrSort = 500, requiredLevel = 30, preQuestGroup = { 96 } }')
 check("an earlier quest they did the other version of counts as done", can(YSO, 97) == (True,) and can(YSO, 96)[0] is False, (can(YSO, 97), can(YSO, 96)))
-do('QUESTIE_Q[97].preQuestGroup = { -96 }'); check("unless it has to be that very one", can(YSO, 97) == (False, "after Swapped"), can(YSO, 97))
+do('QUESTIE_Q[97].preQuestGroup = { -96 }; S.snaps["%s"].seq = 20' % YSO); check("unless it has to be that very one", can(YSO, 97) == (False, "after Swapped"), can(YSO, 97))
 do("""local Q = QUESTIE_Q
 Q[96] = { name = "Go See Them", zoneOrSort = 500, requiredLevel = 30, breadcrumbForQuestId = 60 }
 Q[97] = { name = "One Before", zoneOrSort = 500, requiredLevel = 30, nextQuestInChain = 61 }
