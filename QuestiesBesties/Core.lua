@@ -343,19 +343,111 @@ function S.PartnerLooks(partner)
     if partner.looks then return partner.looks.race, partner.looks.female end
 end
 
--- Which picture a partner gets: race, and true for a female one. The one they picked, else their own character's: up to 1.0.0
--- everybody's was male to begin with.
+-- Did this partner pick a picture themselves? Copies up to 1.0.0 don't say so: there it's one that isn't their own character's
+-- (theirs all started out male).
+local function pickedPicture(name)
+    local profile = S.profiles and S.profiles[name]
+
+    if not profile or profile.picked then return profile ~= nil end
+
+    local race, female = S.PartnerLooks(S.FindPartner(name))
+
+    return race ~= nil and (profile.race ~= race or profile.female and not female) or false
+end
+
+-- Which drawn picture a partner gets: race, and true for a female one. The one they picked, else their own character's.
 function S.PartnerFace(name)
     local profile = S.profiles and S.profiles[name]
-    local race, female = profile and profile.race, profile and profile.female
+    local race, female = S.PartnerLooks(S.FindPartner(name))
 
-    if not (profile and profile.picked) then
-        local ownRace, ownFemale = S.PartnerLooks(S.FindPartner(name))
+    if race and not pickedPicture(name) then return race, female end
 
-        if ownRace and (not race or race == ownRace) then race, female = ownRace, female or ownFemale end
+    return profile and profile.race or "Troll", profile and profile.female
+end
+
+---------------------------------------------------------------------------
+-- The game's own picture of a character, as on the unit frames: their face, their hair and what's on their head
+---------------------------------------------------------------------------
+-- The game draws one of a character it can see: you, your group, who you target or point at. An add-on can't save or send it,
+-- so a partner's is taken when they come by, and lasts until the next /reload.
+local pictures = {}     -- textures by character id
+local album = CreateFrame("Frame")
+local myLook = 0        -- counts up when you look different
+
+album:Hide()
+
+-- Lets the game draw a unit's picture on a texture. true: square, not cut to a circle.
+local function takePicture(texture, unit)
+    if type(SetPortraitTexture) ~= "function" or not pcall(SetPortraitTexture, texture, unit, true) then return false end
+
+    texture:SetTexCoord(0, 1, 0, 1)
+
+    return true
+end
+
+-- Takes a new picture of a unit when it's you or a partner
+local function look(unit)
+    if S.IsSecret(unit) then return end
+
+    local ok, id = pcall(UnitGUID, unit)
+
+    if not ok or S.IsSecret(id) or not id then return end
+    if id == S.MyGUID() then myLook = myLook + 1; S.UI_Update() return end
+    if not S.PartnerByGUID(id) then return end
+
+    local texture = pictures[id] or album:CreateTexture(nil, "ARTWORK")
+
+    if not takePicture(texture, unit) or pictures[id] then return end
+
+    pictures[id] = texture; S.UI_Update()
+end
+
+-- You and everybody in your group
+local function lookAround()
+    look("player")
+
+    local unit = IsInRaid() and "raid" or "party"
+
+    for i = 1, GetNumGroupMembers() or 0 do look(unit .. i) end
+end
+
+for _, event in ipairs({ "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED", "PORTRAITS_UPDATED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD" }) do
+    pcall(album.RegisterEvent, album, event)
+end
+
+album:SetScript("OnEvent", function(_, event, unit)
+    if event == "UNIT_PORTRAIT_UPDATE" or event == "UNIT_MODEL_CHANGED" then look(unit)
+    elseif event == "PLAYER_TARGET_CHANGED" then look("target")
+    elseif event == "UPDATE_MOUSEOVER_UNIT" then look("mouseover")
+    else
+        -- the game lost what it drew (other graphics settings): only who's here now can be drawn again
+        if event == "PORTRAITS_UPDATED" then for id, texture in pairs(pictures) do texture:Hide(); pictures[id] = nil end end
+
+        C_Timer.After(1, lookAround)
     end
+end)
 
-    return race or "Troll", female
+-- Puts your picture on a texture: your character as they look now, or the drawn one you picked. true for the real one, which
+-- shouldn't be tinted.
+function S.MyFace(texture)
+    local profile = S.Profile()
+
+    if not profile.picked and (texture.look == myLook or takePicture(texture, "player")) then texture.look = myLook; return true end
+
+    texture.look = nil
+
+    S.SetFace(texture, profile.race, profile.female)
+
+    return false
+end
+
+-- The game's picture of a partner, a texture of their own. nil when they haven't come by yet, or picked a drawn one.
+function S.PartnerPicture(name)
+    local partner = S.FindPartner(name)
+
+    if not (partner and partner.guid) or pickedPicture(name) then return nil end
+
+    return pictures[partner.guid]
 end
 
 -- Where you are: map id and x, y on it

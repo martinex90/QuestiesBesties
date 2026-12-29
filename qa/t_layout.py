@@ -95,7 +95,7 @@ for t in ["general", "sync", "status"]:
     audit("QuestiesBestiesOptions", "options/" + t)
 do('QuestiesBestiesOptions:Hide(); S.UI_Compare("Brannoc Ashvale")'); audit("QuestiesBestiesCompare", "compare")
 do('QuestiesBestiesCompare:Hide(); S.UI_PartnerInfo("Brannoc Ashvale")'); audit("QuestiesBestiesPartnerInfo", "partner info")
-do('QuestiesBestiesPartnerInfo:Hide(); S.UI_Profile()'); audit("QuestiesBestiesProfile", "profile")
+do('QuestiesBestiesPartnerInfo:Hide(); S.UI_Profile()'); audit("QuestiesBestiesProfile", "profile"); do('S.Profile().picked = true; S.UI_Update()'); audit("QuestiesBestiesProfile", "profile, a drawn picture")
 do('QuestiesBestiesProfile:Hide(); S.UI_AddPartner()'); audit("QuestiesBestiesAddPartner", "add partner (empty)")
 do('S.found = { Zal = { ver = "1.2.30", class = "MAGE", level = 40, src = "party" }, Verylongnameperson = { ver = "1.1.29", class = "WARRIOR", level = 12, src = "guild" }, Bob = { ver = "0.2.30", class = "PRIEST", level = 60, src = "friend" } }; QuestiesBestiesAddPartner.refresh()'); audit("QuestiesBestiesAddPartner", "add partner (found)")
 do('S.Invites().Zal = { code = "123456", at = time() - 90 }; S.Invites().Bob = { code = "123456", at = time() }; QuestiesBestiesAddPartner.refresh()'); audit("QuestiesBestiesAddPartner", "add partner (Resend and Sent)")

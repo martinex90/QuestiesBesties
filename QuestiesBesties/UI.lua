@@ -749,6 +749,18 @@ local function buildProfile()
 
     y = y - 40
 
+    -- back to the game's picture of your character, after picking a drawn one below
+    ui.own = Button(page, "My character", 100); ui.own:SetPoint("RIGHT", page, "TOPRIGHT", 0, y + 25)
+
+    ui.own:SetScript("OnClick", function() local profile = S.Profile(); profile.picked, profile.race, profile.female = nil, nil, nil; S.SendProfile(); S.UI_Update() end)
+    ui.own:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine("Show your real character", 1, 1, 1)
+        GameTooltip:AddLine("As you look now, helm and all. Partners see it once you've been in their group, or they targeted you.", .56, .6, .7, true)
+        GameTooltip:Show()
+    end)
+
+    ui.own:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
     -- races: male faces on the first row, female on the second
     ui.raceBtns = {}
 
@@ -811,10 +823,12 @@ local function refreshProfile()
     local prof = S.Profile()
     local r, g, b = S.ColorRGB(prof.color)
 
-    for _, bt in ipairs(page.raceBtns) do bt.sel:SetShown(bt.race == prof.race and bt.female == (prof.female and true or false)); bt.face:SetVertexColor(r, g, b) end
+    for _, bt in ipairs(page.raceBtns) do bt.sel:SetShown(prof.picked and bt.race == prof.race and bt.female == (prof.female and true or false) or false); bt.face:SetVertexColor(r, g, b) end
     for _, bt in ipairs(page.colorBtns) do bt.sel:SetShown(bt.key == prof.color) end
 
-    S.SetFace(page.preview.face, prof.race, prof.female); page.preview.face:SetVertexColor(r, g, b); page.preview.edge:SetColorTexture(r, g, b, 1)
+    if S.MyFace(page.preview.face) then page.preview.face:SetVertexColor(1, 1, 1) else page.preview.face:SetVertexColor(r, g, b) end
+
+    page.own:SetShown(prof.picked or false); page.preview.edge:SetColorTexture(r, g, b, 1)
 
     if not page.nameBox:HasFocus() then page.nameBox:SetText(prof.name or "") end
 end
@@ -1196,7 +1210,9 @@ local function UpdateSync(page)
         local me, prof = page.me, S.Profile()
         local r, g, b = S.ColorRGB(prof.color)
 
-        S.SetFace(me.face, prof.race, prof.female); me.face:SetVertexColor(.55 + .45 * r, .55 + .45 * g, .55 + .45 * b); me.faceEdge:SetColorTexture(r, g, b, .9)
+        if S.MyFace(me.face) then me.face:SetVertexColor(1, 1, 1) else me.face:SetVertexColor(.55 + .45 * r, .55 + .45 * g, .55 + .45 * b) end
+
+        me.faceEdge:SetColorTexture(r, g, b, .9)
 
         local nm = prof.name and prof.name ~= "" and prof.name or S.MyName()
 
@@ -1264,6 +1280,20 @@ local function UpdateSync(page)
 
         row.face:SetVertexColor(trail, tg, tb); row.face:SetDesaturated(not online); row.face:SetAlpha(online and 1 or .55)
         row.faceEdge:SetColorTexture(cr, cg, cb, online and .9 or .35)
+
+        -- the game's own picture of them instead, once it has seen them. It moves along when the partner is on another row.
+        local picture = S.PartnerPicture(p.name)
+
+        if row.picture and row.picture ~= picture and row.picture.row == row then row.picture:Hide() end
+
+        row.picture = picture; row.face:SetShown(not picture)
+
+        if picture then
+            picture.row = row; picture:SetParent(row); picture:ClearAllPoints(); picture:SetAllPoints(row.face); picture:SetDrawLayer("ARTWORK")
+
+            picture:SetDesaturated(not online); picture:SetAlpha(online and 1 or .55); picture:Show()
+        end
+
         row.paintStar()
         row.name:SetText(S.PartnerLabel(p.name) .. (S.Nickname(p.name) and " |cff8a93a8*|r" or ""))
 

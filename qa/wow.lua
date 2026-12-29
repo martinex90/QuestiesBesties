@@ -440,6 +440,7 @@ UnitName = function(u) if u == "player" then return ME end end
 GetRealmName = function() return "R" end; UnitLevel = function() return MYLEVEL end
 SERVER_SKEW = 0
 GetServerTime = function() return time() + SERVER_SKEW end
+SetPortraitTexture = function(t, unit, square) t._portrait, t._square = UnitGUID(unit), square end
 UnitGUID = function(u) if u == "player" then return MYGUID end end
 GetUnitName = function(u, full) if u == "player" then return ME end end
 UnitRace = function() return "Troll", "Troll" end; UnitClass = function() return "Hunter", "HUNTER" end
