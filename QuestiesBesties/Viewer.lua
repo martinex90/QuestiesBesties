@@ -5,10 +5,10 @@ local msg = S.msg
 
 local BG = { bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }
 local BD = BackdropTemplateMixin and "BackdropTemplate" or nil
-local HEAD_ROW, FOOT_ROW = 26, 18        -- the rows above and under the map
-local PANEL_W, PANEL_H = 220, 110         -- the least room the list keeps: beside the map its width, under it its height
+local HEAD_ROW, FOOT_ROW = 26, 20        -- the rows above and under the map
+local PANEL_W, PANEL_H = 250, 120         -- the least room the list keeps: beside the map its width, under it its height
 local BESIDE_W = 620                      -- from this width on the list is beside the map, else under it
-local ROW_H, ROW_1, HEAD_H = 32, 20, 22   -- a row with two lines, with one, a zone's heading
+local ROW_H, ROW_1, HEAD_H = 36, 22, 24   -- a row with two lines, with one, a zone's heading
 
 local page, canvas, art, view, panel, content
 local zoom, ox, dy = 1, 0, 0          -- map zoom and pan (content offset inside the viewport, dy <= 0)
@@ -205,7 +205,7 @@ function S.ZoneMap(parent, w, h)
     local canvas = CreateFrame("Frame", nil, view); canvas:SetPoint("TOPLEFT", 0, 0); canvas:SetSize(vw, vh)
 
     canvas.fallback = canvas:CreateTexture(nil, "BACKGROUND", nil, 2); canvas.fallback:SetAllPoints(); canvas.fallback:SetColorTexture(.14, .16, .22, 1)
-    frame.note = view:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.note:SetPoint("BOTTOM", 0, 6); frame.note:SetWidth(vw - 12); frame.note:SetTextColor(.6, .65, .75)
+    frame.note = view:CreateFontString(nil, "OVERLAY", S.FONT); frame.note:SetPoint("BOTTOM", 0, 6); frame.note:SetWidth(vw - 12); frame.note:SetTextColor(.6, .65, .75)
     frame.st, frame.view, frame.canvas = st, view, canvas
 
     -- The canvas size at the current zoom: the zone fills the view at zoom 1 (cut to fit, never stretched)
@@ -236,7 +236,7 @@ function S.ZoneMap(parent, w, h)
         pin = CreateFrame("Frame", nil, canvas); pin:SetSize(13, 13); pin:SetFrameLevel(canvas:GetFrameLevel() + 5)
         pin.ring = pin:CreateTexture(nil, "BACKGROUND"); pin.ring:SetPoint("TOPLEFT", -1, 1); pin.ring:SetPoint("BOTTOMRIGHT", 1, -1); pin.ring:SetColorTexture(0, 0, 0, .8)
         pin.bg = pin:CreateTexture(nil, "BORDER"); pin.bg:SetAllPoints(); pin.bg:SetColorTexture(1, 1, 1, 1)
-        pin.mark = pin:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); pin.mark:SetPoint("CENTER", 0, 0); pin.mark:SetTextColor(0, 0, 0)
+        pin.mark = pin:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); pin.mark:SetPoint("CENTER", 0, 0); pin.mark:SetTextColor(0, 0, 0)
 
         pin:EnableMouse(true)
         pin:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(self.title or ""); GameTooltip:Show() end)
@@ -428,10 +428,10 @@ local function rowFrame(i)
 
     row.bg = row:CreateTexture(nil, "BACKGROUND"); row.bg:SetAllPoints(); row.bg:SetColorTexture(1, 1, 1, .035)
     row.hl = row:CreateTexture(nil, "BORDER"); row.hl:SetAllPoints(); row.hl:SetColorTexture(S.AR, S.AG, S.AB, .18); row.hl:Hide()
-    row.badge = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); row.badge:SetPoint("TOPLEFT", 6, -4); row.badge:SetWidth(20); row.badge:SetJustifyH("RIGHT"); row.badge:SetTextColor(.6, .65, .75)
-    row.mark = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); row.mark:SetPoint("TOPLEFT", 29, -4); row.mark:SetWidth(12); row.mark:SetJustifyH("CENTER")
-    row.label = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.label:SetPoint("TOPLEFT", 44, -4); row.label:SetPoint("RIGHT", -4, 0); row.label:SetJustifyH("LEFT"); row.label:SetWordWrap(false)
-    row.sub = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.sub:SetPoint("BOTTOMLEFT", 44, 4); row.sub:SetPoint("RIGHT", -4, 0); row.sub:SetJustifyH("LEFT"); row.sub:SetWordWrap(false); row.sub:SetTextColor(.56, .6, .7)
+    row.badge = row:CreateFontString(nil, "OVERLAY", "GameFontNormal"); row.badge:SetPoint("TOPLEFT", 6, -4); row.badge:SetWidth(26); row.badge:SetJustifyH("RIGHT"); row.badge:SetTextColor(.6, .65, .75)
+    row.mark = row:CreateFontString(nil, "OVERLAY", "GameFontNormal"); row.mark:SetPoint("TOPLEFT", 35, -4); row.mark:SetWidth(12); row.mark:SetJustifyH("CENTER")
+    row.label = row:CreateFontString(nil, "OVERLAY", S.FONT); row.label:SetPoint("TOPLEFT", 50, -4); row.label:SetPoint("RIGHT", -4, 0); row.label:SetJustifyH("LEFT"); row.label:SetWordWrap(false)
+    row.sub = row:CreateFontString(nil, "OVERLAY", S.FONT); row.sub:SetPoint("BOTTOMLEFT", 50, 4); row.sub:SetPoint("RIGHT", -4, 0); row.sub:SetJustifyH("LEFT"); row.sub:SetWordWrap(false); row.sub:SetTextColor(.56, .6, .7)
 
     row:SetScript("OnEnter", function(self) self.hl:Show(); if self.row then light(self.row.place.qid) end end)
     row:SetScript("OnLeave", function(self) self.hl:Hide(); if lit then light(nil) end end)
@@ -462,7 +462,7 @@ local function headFrame(i)
     h:SetHeight(HEAD_H)
 
     h.bg = h:CreateTexture(nil, "BACKGROUND"); h.bg:SetAllPoints(); h.bg:SetColorTexture(.24, .2, .13, 1)
-    h.chev = h:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); h.chev:SetPoint("LEFT", 8, 0); h.chev:SetTextColor(.7, .75, .85)
+    h.chev = h:CreateFontString(nil, "OVERLAY", "GameFontNormal"); h.chev:SetPoint("LEFT", 8, 0); h.chev:SetTextColor(.7, .75, .85)
     h.name = h:CreateFontString(nil, "OVERLAY", "GameFontNormal"); h.name:SetPoint("LEFT", 22, 0); h.name:SetPoint("RIGHT", -6, 0); h.name:SetJustifyH("LEFT"); h.name:SetWordWrap(false)
 
     h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -607,7 +607,7 @@ local function getPin()
     pin.glow = pin:CreateTexture(nil, "BACKGROUND", nil, -1); pin.glow:SetPoint("TOPLEFT", -4, 4); pin.glow:SetPoint("BOTTOMRIGHT", 4, -4); pin.glow:SetColorTexture(1, 1, 1, .9); pin.glow:Hide()
     pin.ring = pin:CreateTexture(nil, "BACKGROUND"); pin.ring:SetPoint("TOPLEFT", -1, 1); pin.ring:SetPoint("BOTTOMRIGHT", 1, -1); pin.ring:SetColorTexture(0, 0, 0, .7)
     pin.bg = pin:CreateTexture(nil, "BORDER"); pin.bg:SetAllPoints(); pin.bg:SetColorTexture(1, 1, 1, 1)
-    pin.num = pin:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); pin.num:SetPoint("CENTER", 0, 0); pin.num:SetTextColor(0, 0, 0)
+    pin.num = pin:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); pin.num:SetPoint("CENTER", 0, 0); pin.num:SetTextColor(0, 0, 0)
 
     pin:EnableMouse(true)
     pin:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); pinTip(self.list) end)
@@ -832,7 +832,7 @@ function S.ViewerBuild(frame)
     art:SetSize(1, 1)
 
     -- the zone, right under the map
-    page.sub = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.sub:SetPoint("TOPLEFT", view, "BOTTOMLEFT", 2, -3); page.sub:SetPoint("RIGHT", view, "RIGHT", 0, 0); page.sub:SetTextColor(.75, .8, .9)
+    page.sub = page:CreateFontString(nil, "OVERLAY", S.FONT); page.sub:SetPoint("TOPLEFT", view, "BOTTOMLEFT", 2, -3); page.sub:SetPoint("RIGHT", view, "RIGHT", 0, 0); page.sub:SetTextColor(.75, .8, .9)
 
     page.sub:SetJustifyH("LEFT"); page.sub:SetWordWrap(false)
 
@@ -841,7 +841,7 @@ function S.ViewerBuild(frame)
 
     S.SkinBox(panel); panel:SetBackdropColor(.08, .09, .13, 1); panel:SetBackdropBorderColor(.25, .28, .4, 1)
 
-    panel.empty = panel:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); panel.empty:SetPoint("TOPLEFT", 10, -12); panel.empty:SetPoint("RIGHT", -10, 0); panel.empty:SetTextColor(.6, .65, .75)
+    panel.empty = panel:CreateFontString(nil, "OVERLAY", S.FONT); panel.empty:SetPoint("TOPLEFT", 10, -12); panel.empty:SetPoint("RIGHT", -10, 0); panel.empty:SetTextColor(.6, .65, .75)
 
     local scroll = CreateFrame("ScrollFrame", "QuestiesBestiesViewerScroll", panel, "UIPanelScrollFrameTemplate")
 

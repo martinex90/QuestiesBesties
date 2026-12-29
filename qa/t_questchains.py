@@ -135,9 +135,9 @@ for i = 1, 8 do
 end
 local all = {}; for _, p in ipairs(QuestiesBestiesDB.partners) do all[#all + 1] = p.name end
 S.CatchupPick(S.CatchupJoin(all)); S.UI_Update()''')
-ten = full(61); check("ten partners at the standard size: one line of chips", ten["lines"] == 1 and all(c["over"] <= 0 for c in ten["chips"]), ten)
+ten = full(61); check("ten partners at the standard size: two lines of chips", ten["lines"] == 2 and all(c["over"] <= 0 for c in ten["chips"]), ten)
 do('QuestiesBestiesDB.opts.size = { 520, 510 }; S.UI_Update()'); ten = full(61); names = [c["name"] for c in ten["chips"]]
-check("in a narrower window: on as many lines as it takes", len(names) == 10 == len(set(names)) and ten["lines"] == 2 and all(c["over"] <= 0 for c in ten["chips"]), (names, ten["lines"]))
+check("in a narrower window: on as many lines as it takes", len(names) == 10 == len(set(names)) and ten["lines"] == 3 and all(c["over"] <= 0 for c in ten["chips"]), (names, ten["lines"]))
 check("a dark class colour is lighter on a chip", ten["chips"][-1]["name"] == "Ysolde" and [round(v, 2) for v in ten["chips"][2]["color"][:3]] == [.3, .61, .91], ten["chips"][2])
 do('QuestiesBestiesDB.opts.size = nil; for i = 1, 8 do table.remove(QuestiesBestiesDB.partners) end; S.CatchupPick(S.CatchupJoin({ "%s", "%s" })); S.UI_Update()' % (BRAN, YSO)); sim.pump(1)
 
@@ -146,7 +146,7 @@ check("a quest in a chain says which step it is", row("Back to Tal")[1] == "step
 check("closed to begin with", row("Worn Shoes") is None)
 icons = lambda: { r["qid"]: r["fold"].rsplit("-", 1)[-1] for r in catchlist.rows(do) if r["qid"] and r["fold"] }
 check("it has the game's own +, a quest on its own has none", icons() == { 61: "plus", 73: "plus" }, icons())
-check("at the end of the row, after the level", do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 61 then return r.fold.icon:GetLeft() >= r.lvl:GetRight() and r.fold.icon:GetRight() <= r:GetRight() end end'))
+check("at the end of the row, clear of the chips", do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 61 then local last = 0; for _, c in ipairs(r.chips) do if c:IsShown() then last = math.max(last, c:GetRight()) end end return last > 0 and r.fold.icon:GetLeft() - last >= 10 and r:GetRight() - r.fold.icon:GetRight() >= 6 end end'))
 bars = lambda: do('''local out = {}
 for _, r in ipairs(S.UI_Page("catchup").planRows) do
     if r:IsShown() then

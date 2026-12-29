@@ -79,7 +79,7 @@ local function buildCoach()
 
     local frame = coach
 
-    frame.step = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); frame.step:SetPoint("TOPLEFT", 14, -38); frame.step:SetTextColor(S.LabelColor())
+    frame.step = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal"); frame.step:SetPoint("TOPLEFT", 14, -38); frame.step:SetTextColor(S.LabelColor())
     frame.dots = {}
 
     for i = 1, 3 do
@@ -89,7 +89,7 @@ local function buildCoach()
     end
 
     frame.headline = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal"); frame.headline:SetPoint("TOPLEFT", 14, -56); frame.headline:SetPoint("RIGHT", -14, 0); frame.headline:SetJustifyH("LEFT"); frame.headline:SetTextColor(S.TR, S.TG, S.TB)
-    frame.body = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.body:SetPoint("TOPLEFT", 14, -76); frame.body:SetWidth(COACH_W - 28); frame.body:SetJustifyH("LEFT"); frame.body:SetTextColor(.78, .8, .86)
+    frame.body = frame:CreateFontString(nil, "OVERLAY", S.FONT); frame.body:SetPoint("TOPLEFT", 14, -76); frame.body:SetWidth(COACH_W - 28); frame.body:SetJustifyH("LEFT"); frame.body:SetTextColor(.78, .8, .86)
 
     if frame.body.SetSpacing then frame.body:SetSpacing(2) end
 
@@ -294,11 +294,11 @@ local function buildWelcome()
 
     y = y - 26
 
-    local sub = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); sub:SetPoint("TOPLEFT", 4, y); sub:SetWidth(W - 8); sub:SetJustifyH("LEFT"); sub:SetTextColor(.78, .8, .86)
+    local sub = page:CreateFontString(nil, "OVERLAY", S.FONT); sub:SetPoint("TOPLEFT", 4, y); sub:SetWidth(W - 8); sub:SetJustifyH("LEFT"); sub:SetTextColor(.78, .8, .86)
 
     sub:SetText("Quest with friends without losing track of who has done what.")
 
-    y = y - 24
+    y = y - math.max(14, math.ceil(sub:GetStringHeight() or 14)) - 10
 
     local ITEMS =
     {
@@ -312,14 +312,14 @@ local function buildWelcome()
 
         if num.SetBackdropColor then num:SetBackdropColor(1, .82, 0, .14); num:SetBackdropBorderColor(1, .82, 0, .45) end
 
-        num.t = num:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); num.t:SetPoint("CENTER"); num.t:SetText(tostring(i)); num.t:SetTextColor(1, .82, 0)
+        num.t = num:CreateFontString(nil, "OVERLAY", "GameFontNormal"); num.t:SetPoint("CENTER"); num.t:SetText(tostring(i)); num.t:SetTextColor(1, .82, 0)
 
         local label = page:CreateFontString(nil, "OVERLAY", "GameFontNormal"); label:SetPoint("TOPLEFT", 34, y); label:SetText(item[1]); label:SetTextColor(S.TR, S.TG, S.TB)
-        local label = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); label:SetPoint("TOPLEFT", 34, y - 16); label:SetWidth(W - 38); label:SetJustifyH("LEFT"); label:SetTextColor(.7, .74, .84)
+        local label = page:CreateFontString(nil, "OVERLAY", S.FONT); label:SetPoint("TOPLEFT", 34, y - 17); label:SetWidth(W - 38); label:SetJustifyH("LEFT"); label:SetTextColor(.7, .74, .84)
 
         label:SetText(item[2])
 
-        y = y - 16 - math.max(24, (label:GetStringHeight() or 24)) - 10
+        y = y - 17 - math.max(24, (label:GetStringHeight() or 24)) - 10
     end
 
     y = y - 2
@@ -330,13 +330,13 @@ local function buildWelcome()
     frame.works = {}
 
     for i, w in ipairs(S.WORKS_WITH) do
-        local label = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); label:SetPoint("TOPLEFT", 4, y); label:SetWidth(W - 8); label:SetJustifyH("LEFT"); label:SetWordWrap(false)
+        local label = page:CreateFontString(nil, "OVERLAY", S.FONT); label:SetPoint("TOPLEFT", 4, y); label:SetWidth(W - 8); label:SetJustifyH("LEFT"); label:SetWordWrap(false)
 
         frame.works[i] = label
         y = y - 16
     end
 
-    local foot = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); foot:SetPoint("TOPLEFT", 4, y - 2); foot:SetWidth(W - 8); foot:SetJustifyH("LEFT"); foot:SetTextColor(.56, .6, .7)
+    local foot = page:CreateFontString(nil, "OVERLAY", S.FONT); foot:SetPoint("TOPLEFT", 4, y - 2); foot:SetWidth(W - 8); foot:SetJustifyH("LEFT"); foot:SetTextColor(.56, .6, .7)
 
     foot:SetText("All three are optional. The |cffffd100?|r in the title bar opens Help any time.")
 
@@ -548,11 +548,11 @@ local function helpShow(key)
 
         local l = f.lines[n]
 
-        if not l then l = f.content:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); l:SetJustifyH("LEFT"); l:SetJustifyV("TOP"); f.lines[n] = l end
+        if not l then l = f.content:CreateFontString(nil, "OVERLAY", S.FONT); l:SetJustifyH("LEFT"); l:SetJustifyV("TOP"); f.lines[n] = l end
 
         l:SetFontObject(font); l:Show(); l:ClearAllPoints()
 
-        if l.SetSpacing then l:SetSpacing(font == S.FONT_SMALL and 2 or 0) end
+        if l.SetSpacing then l:SetSpacing(font == S.FONT and 2 or 0) end
 
         return l
     end
@@ -569,13 +569,13 @@ local function helpShow(key)
 
             y = y - 18
         elseif blk.p then
-            local l = line(S.FONT_SMALL); l:SetPoint("TOPLEFT", 0, y); l:SetWidth(W); l:SetText(blk.p); l:SetTextColor(.82, .84, .9)
+            local l = line(S.FONT); l:SetPoint("TOPLEFT", 0, y); l:SetWidth(W); l:SetText(blk.p); l:SetTextColor(.82, .84, .9)
 
             y = y - math.max(12, l:GetStringHeight() or 12) - 8
         elseif blk.l then
             for _, item in ipairs(blk.l) do
-                local dot = line(S.FONT_SMALL); dot:SetPoint("TOPLEFT", 2, y); dot:SetWidth(10); dot:SetText("|cffffd100-|r")
-                local l = line(S.FONT_SMALL); l:SetPoint("TOPLEFT", 14, y); l:SetWidth(W - 14); l:SetText(item); l:SetTextColor(.82, .84, .9)
+                local dot = line(S.FONT); dot:SetPoint("TOPLEFT", 2, y); dot:SetWidth(10); dot:SetText("|cffffd100-|r")
+                local l = line(S.FONT); l:SetPoint("TOPLEFT", 14, y); l:SetWidth(W - 14); l:SetText(item); l:SetTextColor(.82, .84, .9)
 
                 y = y - math.max(12, l:GetStringHeight() or 12) - 5
             end
@@ -612,7 +612,7 @@ local function buildHelp()
         button.hl = button:CreateTexture(nil, "HIGHLIGHT"); button.hl:SetAllPoints(); button.hl:SetColorTexture(S.AR, S.AG, S.AB, .12)
         button.sel = button:CreateTexture(nil, "BACKGROUND"); button.sel:SetAllPoints(); button.sel:SetColorTexture(S.AR, S.AG, S.AB, .14); button.sel:Hide()
         button.rule = button:CreateTexture(nil, "ARTWORK"); button.rule:SetPoint("TOPLEFT"); button.rule:SetPoint("BOTTOMLEFT"); button.rule:SetWidth(3); button.rule:SetColorTexture(1, .76, .2, 1); button.rule:Hide()
-        button.text = button:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); button.text:SetPoint("LEFT", 10, 0); button.text:SetPoint("RIGHT", -4, 0); button.text:SetJustifyH("LEFT"); button.text:SetWordWrap(false); button.text:SetText(sec[2])
+        button.text = button:CreateFontString(nil, "OVERLAY", S.FONT); button.text:SetPoint("LEFT", 10, 0); button.text:SetPoint("RIGHT", -4, 0); button.text:SetJustifyH("LEFT"); button.text:SetWordWrap(false); button.text:SetText(sec[2])
 
         button:SetScript("OnClick", function() helpShow(sec[1]) end)
 

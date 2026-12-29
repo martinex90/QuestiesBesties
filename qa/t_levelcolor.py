@@ -32,12 +32,12 @@ S.snaps["Brannoc Ashvale"] = { log = {}, completed = done, rank = {}, seq = 3, a
 S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500
 ''')
 
-# The Lvl column's text for each quest on the tab: { qid = text }, from the top and the bottom of the list
+# The level behind each quest's name on the tab: { qid = text }, from the top and the bottom of the list
 def lvls():
     out = {}
     for offset in (0, 999):
         rows = do('''local p = S.UI_Page("catchup"); p.offset = %d; S.UI_Update()
-local out = {}; for _, r in ipairs(p.planRows) do if r:IsShown() and r.it and not r.chainRow then out[r.it.qid] = r.lvl:GetText() or "" end end return out''' % offset)
+local out = {}; for _, r in ipairs(p.planRows) do if r:IsShown() and r.it and not r.chainRow then out[r.it.qid] = (r.lvl:GetText() or ""):match("^%%((.*)%%)$") or "" end end return out''' % offset)
         out.update({int(k): str(v) for k, v in rows.items()})
     return out
 

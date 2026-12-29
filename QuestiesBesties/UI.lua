@@ -189,13 +189,13 @@ local function Dropdown(parent, w, textFn, itemsFn)
 
     idle()
 
-    button.text = button:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); button.text:SetPoint("LEFT", 8, 0); button.text:SetPoint("RIGHT", -24, 0); button.text:SetJustifyH("LEFT"); button.text:SetWordWrap(false)
+    button.text = button:CreateFontString(nil, "OVERLAY", S.FONT); button.text:SetPoint("LEFT", 8, 0); button.text:SetPoint("RIGHT", -24, 0); button.text:SetJustifyH("LEFT"); button.text:SetWordWrap(false)
     button.arrow = button:CreateTexture(nil, "OVERLAY"); button.arrow:SetSize(20, 20); button.arrow:SetPoint("RIGHT", -1, 0)
 
     if not S.TexOK(button.arrow, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up") then
         button.arrow:Hide()
 
-        button.arrowText = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); button.arrowText:SetPoint("RIGHT", -7, 0); button.arrowText:SetText("v")
+        button.arrowText = button:CreateFontString(nil, "OVERLAY", "GameFontNormal"); button.arrowText:SetPoint("RIGHT", -7, 0); button.arrowText:SetText("v")
     end
 
     button:SetScript("OnEnter", function(self) if self:IsEnabled() and self.SetBackdropBorderColor then self:SetBackdropBorderColor(S.AR, S.AG, S.AB, 1) end end)
@@ -234,7 +234,7 @@ local function Pill(parent)
 
     box:SetSize(52, 15)
 
-    box.text = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); box.text:SetPoint("CENTER")
+    box.text = box:CreateFontString(nil, "OVERLAY", "GameFontNormal"); box.text:SetPoint("CENTER")
 
     -- one small coloured pill: a box with a label, sized to the text
     local function mini(parent)
@@ -242,7 +242,7 @@ local function Pill(parent)
 
         box:SetHeight(15)
 
-        box.text = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); box.text:SetPoint("CENTER")
+        box.text = box:CreateFontString(nil, "OVERLAY", "GameFontNormal"); box.text:SetPoint("CENTER")
 
         -- Colours one pill and sizes it to its label
         box.Paint = function(self, label, c)
@@ -260,7 +260,7 @@ local function Pill(parent)
             -- pick up and turn in, back to back: both pills joined by an arrow (PICK UP > TURN IN)
             if not rawget(self, "a") then
                 self.a = mini(self); self.a:SetPoint("LEFT", 0, 0)
-                self.arrow = self:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); self.arrow:SetPoint("LEFT", self.a, "RIGHT", 3, 0); self.arrow:SetText(">"); self.arrow:SetTextColor(.55, .52, .45)
+                self.arrow = self:CreateFontString(nil, "OVERLAY", "GameFontNormal"); self.arrow:SetPoint("LEFT", self.a, "RIGHT", 3, 0); self.arrow:SetText(">"); self.arrow:SetTextColor(.55, .52, .45)
                 self.b = mini(self); self.b:SetPoint("LEFT", self.arrow, "RIGHT", 3, 0)
             end
 
@@ -342,24 +342,27 @@ local main, tabs, pages, builders = nil, {}, {}, {}
 local save, box
 local addWin, invWin, offWin   -- Add a partner window, sync invite prompt, offline sync window
 
+-- How high a row in a list is, like in the game's own lists
+local ROW = 20
+
 -- In the full view, as many step rows as fit between the card and the bottom buttons (the window can be any size).
 local function pathRowsFit(page)
     local top, bottom = page.listArea and page.listArea:GetTop(), page:GetBottom()
 
-    if not (top and bottom) then page.rowGap = 18; return 12 end
+    if not (top and bottom) then page.rowGap = ROW; return 12 end
 
     local room = top - bottom - 26                      -- the button row (22) plus a little air
-    local n = math.max(4, math.floor(room / 18))
+    local n = math.max(4, math.floor(room / ROW))
 
-    -- spread the rows over the room that's left so there's no dead band above the buttons (18 to 21 apart)
-    page.rowGap = math.max(18, math.min(21, room / n))
+    -- spread the rows over the room that's left so there's no dead band above the buttons (up to 3 pixels more)
+    page.rowGap = math.max(ROW, math.min(ROW + 3, room / n))
 
     return n
 end
 
 -- The standard window size, the same for every tab; only "Less" on Path collapses it, to SMALL_W wide. It's what the map with
 -- its list needs. Dragging the corner makes it bigger or narrower (opts.size): from MIN_W to MAX_W wide, within the screen.
-local STD_W, STD_H = 860, 510
+local STD_W, STD_H = 920, 560
 local MIN_W, MAX_W, SMALL_W = 380, 1300, 380
 local PAGES_TOP = -34   -- where a tab's page starts, under the title row
 local SHOW_SMALL = 0     -- "Less" shows only the active step
@@ -460,7 +463,7 @@ function S.UI_CurrentTab() return current end
 
 -- The Path tab: what you're following, the next-step card, the step list
 local function BuildPath(page)
-    page.follow = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.follow:SetPoint("TOPLEFT", 4, -2); page.follow:SetPoint("RIGHT", -4, 0); page.follow:SetTextColor(.56, .6, .7)
+    page.follow = page:CreateFontString(nil, "OVERLAY", S.FONT); page.follow:SetPoint("TOPLEFT", 4, -2); page.follow:SetPoint("RIGHT", -4, 0); page.follow:SetTextColor(.56, .6, .7)
 
     page.follow:SetJustifyH("LEFT"); page.follow:SetWordWrap(false)
 
@@ -478,9 +481,9 @@ local function BuildPath(page)
     card.done:HookScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Mark this step done"); GameTooltip:AddLine("For steps the add-on can't see finish. Undo puts it back.", 1, 1, 1, true); GameTooltip:Show() end)
     card.done:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
-    card.way = card:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); card.way:SetPoint("RIGHT", card, "RIGHT", -10, 0); card.way:SetPoint("TOP", card.pill, "TOP", 0, -1); card.way:SetTextColor(.72, .8, .96)
+    card.way = card:CreateFontString(nil, "OVERLAY", S.FONT); card.way:SetPoint("RIGHT", card, "RIGHT", -10, 0); card.way:SetPoint("TOP", card.pill, "TOP", 0, -1); card.way:SetTextColor(.72, .8, .96)
     card.q = card:CreateFontString(nil, "OVERLAY", "GameFontNormal"); card.q:SetPoint("LEFT", card.pill, "RIGHT", 8, 0); card.q:SetPoint("RIGHT", card.way, "LEFT", -8, 0); card.q:SetTextColor(S.TR, S.TG, S.TB); card.q:SetJustifyH("LEFT"); card.q:SetWordWrap(false)
-    card.npc = card:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); card.npc:SetPoint("TOPLEFT", card.pill, "BOTTOMLEFT", 0, -7); card.npc:SetPoint("RIGHT", card.done, "LEFT", -8, 0); card.npc:SetJustifyH("LEFT"); card.npc:SetTextColor(.72, .76, .85); card.npc:SetWordWrap(false)
+    card.npc = card:CreateFontString(nil, "OVERLAY", S.FONT); card.npc:SetPoint("TOPLEFT", card.pill, "BOTTOMLEFT", 0, -7); card.npc:SetPoint("RIGHT", card.done, "LEFT", -8, 0); card.npc:SetJustifyH("LEFT"); card.npc:SetTextColor(.72, .76, .85); card.npc:SetWordWrap(false)
 
     -- the quest's name on the card opens its details
     card.qBtn = CreateFrame("Button", nil, card); card.qBtn:SetAllPoints(card.q)
@@ -497,7 +500,7 @@ local function BuildPath(page)
     page.rows = {}
 
     -- wheel over the list scrolls through the whole path (done steps above, upcoming below)
-    page.listArea = CreateFrame("Frame", nil, page); page.listArea:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -14); page.listArea:SetPoint("RIGHT", page, "RIGHT", 0, 0); page.listArea:SetHeight(18)
+    page.listArea = CreateFrame("Frame", nil, page); page.listArea:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -14); page.listArea:SetPoint("RIGHT", page, "RIGHT", 0, 0); page.listArea:SetHeight(ROW)
 
     page.listArea:EnableMouseWheel(true)
 
@@ -522,14 +525,14 @@ local function BuildPath(page)
     page.Row = function(i)
         if page.rows[i] then return page.rows[i] end
 
-        local frame = CreateFrame("Frame", nil, page); frame:SetHeight(17)
+        local frame = CreateFrame("Frame", nil, page); frame:SetHeight(ROW - 1)
 
-        frame:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 14, -16 - (i - 1) * (page.lastGap or 18)); frame:SetPoint("RIGHT", page, "RIGHT", -12, 0)
+        frame:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 14, -16 - (i - 1) * (page.lastGap or ROW)); frame:SetPoint("RIGHT", page, "RIGHT", -12, 0)
 
         frame.dotl = frame:CreateTexture(nil, "ARTWORK"); frame.dotl:SetSize(7, 7); frame.dotl:SetPoint("LEFT", -12, 0); frame.dotl:SetTexture("Interface\\Buttons\\WHITE8x8"); frame.dotl:SetVertexColor(.33, .38, .5, 1)
         frame.pill = Pill(frame); frame.pill:SetPoint("LEFT", 0, 0); frame.pill:SetScale(.85); frame.pill.minW = 62   -- PICK UP, TURN IN and DO, all one width
-        frame.text = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.text:SetPoint("LEFT", frame.pill, "RIGHT", 8, 0); frame.text:SetPoint("RIGHT", frame, "RIGHT", -40, 0); frame.text:SetTextColor(.84, .86, .92); frame.text:SetWordWrap(false); frame.text:SetJustifyH("LEFT")   -- fills whatever the pill leaves (the joined PICK UP > TURN IN pill is wider)
-        frame.time = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.time:SetPoint("RIGHT", -4, 0); frame.time:SetTextColor(.42, .46, .55)
+        frame.text = frame:CreateFontString(nil, "OVERLAY", S.FONT); frame.text:SetPoint("LEFT", frame.pill, "RIGHT", 8, 0); frame.text:SetPoint("RIGHT", frame, "RIGHT", -40, 0); frame.text:SetTextColor(.84, .86, .92); frame.text:SetWordWrap(false); frame.text:SetJustifyH("LEFT")   -- fills whatever the pill leaves (the joined PICK UP > TURN IN pill is wider)
+        frame.time = frame:CreateFontString(nil, "OVERLAY", S.FONT); frame.time:SetPoint("RIGHT", -4, 0); frame.time:SetTextColor(.42, .46, .55)
 
         frame:EnableMouse(true)
 
@@ -604,7 +607,7 @@ local function BuildPath(page)
 
     -- Auto arrow first, where Done and Undo used to be: the arrow follows each next step by itself
     page.auto = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate"); page.auto:SetSize(22, 22); page.auto:SetPoint("BOTTOMLEFT", -2, 0)
-    page.auto.text = page.auto:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.auto.text:SetPoint("LEFT", page.auto, "RIGHT", 1, 0); page.auto.text:SetText("Auto arrow"); page.auto.text:SetTextColor(.84, .86, .92)
+    page.auto.text = page.auto:CreateFontString(nil, "OVERLAY", S.FONT); page.auto.text:SetPoint("LEFT", page.auto, "RIGHT", 1, 0); page.auto.text:SetText("Auto arrow"); page.auto.text:SetTextColor(.84, .86, .92)
 
     page.auto.text:SetWidth(70); page.auto.text:SetJustifyH("LEFT"); page.auto.text:SetWordWrap(false)
     page.auto:SetScript("OnClick", function(self)
@@ -641,11 +644,11 @@ local function BuildPath(page)
     page.b3:SetScript("OnClick", function() S.UI_ShowMap({ what = "path" }) end)
 
     page.more = Button(page, "More", 44); page.more:SetPoint("RIGHT", page.b3, "LEFT", -4, 0)
-    page.scrollHint = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.scrollHint:SetPoint("BOTTOM", page.undo, "TOP", 0, 6); page.scrollHint:SetPoint("LEFT", 0, 0); page.scrollHint:SetJustifyH("LEFT"); page.scrollHint:SetTextColor(.42, .46, .55)
+    page.scrollHint = page:CreateFontString(nil, "OVERLAY", S.FONT); page.scrollHint:SetPoint("BOTTOM", page.undo, "TOP", 0, 6); page.scrollHint:SetPoint("LEFT", 0, 0); page.scrollHint:SetJustifyH("LEFT"); page.scrollHint:SetTextColor(.42, .46, .55)
 
     page.more:SetScript("OnClick", function() QuestiesBestiesDB.opts.expanded = not S.Opt("expanded", true); S.UI_Update() end)
 
-    page.empty = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.empty:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -16); page.empty:SetWidth(330); page.empty:SetJustifyH("LEFT"); page.empty:SetTextColor(.56, .6, .7)
+    page.empty = page:CreateFontString(nil, "OVERLAY", S.FONT); page.empty:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -16); page.empty:SetWidth(330); page.empty:SetJustifyH("LEFT"); page.empty:SetTextColor(.56, .6, .7)
 end
 
 -- The Compare tab: what differs between your log and a partner's
@@ -699,7 +702,7 @@ local function Check(parent, label, key, default, y, onchange, get)
 
     checkbox:SetPoint("TOPLEFT", 0, y); checkbox:SetSize(24, 24)
 
-    checkbox.text = checkbox:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); checkbox.text:SetPoint("LEFT", checkbox, "RIGHT", 2, 0); checkbox.text:SetText(label); checkbox.text:SetTextColor(.84, .86, .92)
+    checkbox.text = checkbox:CreateFontString(nil, "OVERLAY", S.FONT); checkbox.text:SetPoint("LEFT", checkbox, "RIGHT", 2, 0); checkbox.text:SetText(label); checkbox.text:SetTextColor(.84, .86, .92)
 
     -- Reads the value again: something else (a /qb command, the "hide" on Catch-up's Not available heading) may have changed it
     checkbox.Sync = function()
@@ -764,11 +767,11 @@ local function buildProfile()
 
     -- Profile: how you appear on everyone's map
     local prof = S.Profile()
-    local pt = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); pt:SetPoint("TOPLEFT", 2, y); pt:SetWidth(310); pt:SetJustifyH("LEFT"); pt:SetTextColor(.6, .64, .74)
+    local pt = page:CreateFontString(nil, "OVERLAY", S.FONT); pt:SetPoint("TOPLEFT", 2, y); pt:SetWidth(310); pt:SetJustifyH("LEFT"); pt:SetTextColor(.6, .64, .74)
 
     pt:SetText("How you look to your partners: your name in their Sync list and status lines, and your face and colour on their map.")
 
-    y = y - 34
+    y = y - math.max(28, math.ceil(pt:GetStringHeight() or 28)) - 8
 
     -- preview + name
     ui.preview = CreateFrame("Frame", nil, page); ui.preview:SetSize(30, 30); ui.preview:SetPoint("TOPLEFT", 6, y)
@@ -776,7 +779,7 @@ local function buildProfile()
     ui.preview.back = ui.preview:CreateTexture(nil, "BORDER", nil, 1); ui.preview.back:SetAllPoints(); ui.preview.back:SetColorTexture(.05, .05, .08, 1)
     ui.preview.face = ui.preview:CreateTexture(nil, "ARTWORK"); ui.preview.face:SetPoint("TOPLEFT", 1, -1); ui.preview.face:SetPoint("BOTTOMRIGHT", -1, 1)
 
-    local nl = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); nl:SetPoint("LEFT", ui.preview, "RIGHT", 12, 6); nl:SetText("Display name"); nl:SetTextColor(.84, .86, .92)
+    local nl = page:CreateFontString(nil, "OVERLAY", S.FONT); nl:SetPoint("LEFT", ui.preview, "RIGHT", 12, 6); nl:SetText("Display name"); nl:SetTextColor(.84, .86, .92)
 
     ui.nameBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate"); ui.nameBox:SetSize(150, 20); ui.nameBox:SetPoint("TOPLEFT", nl, "BOTTOMLEFT", 6, -2); ui.nameBox:SetAutoFocus(false); ui.nameBox:SetMaxLetters(16)
 
@@ -909,21 +912,21 @@ local function BuildSync(page)
 
     card.refresh:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    card.sub = card:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); card.sub:SetPoint("TOPLEFT", 10, -30); card.sub:SetPoint("RIGHT", -8, 0); card.sub:SetJustifyH("LEFT"); card.sub:SetTextColor(.7, .74, .84); card.sub:SetWordWrap(false)
+    card.sub = card:CreateFontString(nil, "OVERLAY", S.FONT); card.sub:SetPoint("TOPLEFT", 10, -30); card.sub:SetPoint("RIGHT", -8, 0); card.sub:SetJustifyH("LEFT"); card.sub:SetTextColor(.7, .74, .84); card.sub:SetWordWrap(false)
     page.card = card
     y = y - 56
 
     -- you: how you look to partners (no sync box or eye: you can't sync with yourself)
-    local me = Box(page); me:SetPoint("TOPLEFT", 0, y); me:SetPoint("RIGHT", 0, 0); me:SetHeight(32)
+    local me = Box(page); me:SetPoint("TOPLEFT", 0, y); me:SetPoint("RIGHT", 0, 0); me:SetHeight(36)
 
     me:SetBackdropColor(1, 1, 1, .03); me:SetBackdropBorderColor(.23, .27, .37, 1)
 
-    me.youTag = me:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); me.youTag:SetPoint("LEFT", 10, 0); me.youTag:SetText("You"); me.youTag:SetTextColor(S.LabelColor())
+    me.youTag = me:CreateFontString(nil, "OVERLAY", "GameFontNormal"); me.youTag:SetPoint("LEFT", 10, 0); me.youTag:SetText("You"); me.youTag:SetTextColor(S.LabelColor())
     me.faceBack = me:CreateTexture(nil, "BORDER"); me.faceBack:SetSize(20, 20); me.faceBack:SetPoint("LEFT", 52, 0); me.faceBack:SetColorTexture(.05, .05, .08, 1)
     me.faceEdge = me:CreateTexture(nil, "BACKGROUND", nil, 2); me.faceEdge:SetPoint("TOPLEFT", me.faceBack, -1, 1); me.faceEdge:SetPoint("BOTTOMRIGHT", me.faceBack, 1, -1)
     me.face = me:CreateTexture(nil, "ARTWORK"); me.face:SetPoint("TOPLEFT", me.faceBack, 1, -1); me.face:SetPoint("BOTTOMRIGHT", me.faceBack, -1, 1)
-    me.name = me:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); me.name:SetPoint("TOPLEFT", 80, -4); me.name:SetPoint("RIGHT", -60, 0); me.name:SetJustifyH("LEFT"); me.name:SetWordWrap(false)
-    me.st = me:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); me.st:SetPoint("TOPLEFT", 80, -17); me.st:SetPoint("RIGHT", -60, 0); me.st:SetJustifyH("LEFT"); me.st:SetTextColor(.6, .64, .74); me.st:SetWordWrap(false)
+    me.name = me:CreateFontString(nil, "OVERLAY", S.FONT); me.name:SetPoint("TOPLEFT", 80, -4); me.name:SetPoint("RIGHT", -60, 0); me.name:SetJustifyH("LEFT"); me.name:SetWordWrap(false)
+    me.st = me:CreateFontString(nil, "OVERLAY", S.FONT); me.st:SetPoint("TOPLEFT", 80, -19); me.st:SetPoint("RIGHT", -60, 0); me.st:SetJustifyH("LEFT"); me.st:SetTextColor(.6, .64, .74); me.st:SetWordWrap(false)
     me.edit = Button(me, "Edit", 48); me.edit:SetPoint("RIGHT", -6, 0); me.edit:SetScript("OnClick", function() S.UI_Profile() end)
 
     me:EnableMouse(true)
@@ -936,11 +939,11 @@ local function BuildSync(page)
     me:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     page.me = me
-    y = y - 38
+    y = y - 42
 
     -- partners header with the Add button on the right
     -- two lines: "Partners 2/10", then the hint under it
-    local pl = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); pl:SetPoint("TOPLEFT", 4, y + 1); pl:SetTextColor(.84, .86, .92)
+    local pl = page:CreateFontString(nil, "OVERLAY", S.FONT); pl:SetPoint("TOPLEFT", 4, y + 1); pl:SetTextColor(.84, .86, .92)
 
     pl:SetText("Partners")
 
@@ -949,7 +952,7 @@ local function BuildSync(page)
 
     pl:SetPoint("RIGHT", page.add, "LEFT", -6, 0); pl:SetJustifyH("LEFT"); pl:SetWordWrap(false)   -- never runs under the button
 
-    local ph = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); ph:SetPoint("TOPLEFT", 4, y - 12); ph:SetPoint("RIGHT", page.add, "LEFT", -6, 0)
+    local ph = page:CreateFontString(nil, "OVERLAY", S.FONT); ph:SetPoint("TOPLEFT", 4, y - 14); ph:SetPoint("RIGHT", page.add, "LEFT", -6, 0)
 
     ph:SetJustifyH("LEFT"); ph:SetWordWrap(false); ph:SetTextColor(.54, .58, .66)
 
@@ -960,10 +963,10 @@ local function BuildSync(page)
 
     page.add:SetScript("OnClick", function() S.UI_AddPartner() end)
 
-    y = y - 26
+    y = y - 30
 
     -- partners list in a box; four rows show, wheel for the rest
-    local ROWH = 30
+    local ROWH = 34
 
     page.rows = {}; page.STD_ROWS = 6; page.VISIBLE = page.STD_ROWS; page.ROWH = ROWH; page.offset = 0
     page.listBox = Box(page); page.listBox:SetPoint("TOPLEFT", 0, y); page.listBox:SetPoint("RIGHT", 0, 0); page.listBox:SetHeight(page.VISIBLE * ROWH + 4)
@@ -979,7 +982,7 @@ local function BuildSync(page)
         S.UI_Update()
     end)
 
-    page.empty = page.listBox:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.empty:SetPoint("CENTER"); page.empty:SetWidth(300); page.empty:SetTextColor(.5, .55, .65)
+    page.empty = page.listBox:CreateFontString(nil, "OVERLAY", S.FONT); page.empty:SetPoint("CENTER"); page.empty:SetWidth(300); page.empty:SetTextColor(.5, .55, .65)
 
     page.empty:SetText("No partners yet. Click + Add and enter a friend's character name.")
 
@@ -987,7 +990,7 @@ local function BuildSync(page)
 
     page.sb:SetPoint("TOPRIGHT", page.listBox, "TOPRIGHT", -1, -2); page.sb:SetPoint("BOTTOMRIGHT", page.listBox, "BOTTOMRIGHT", -1, 2)
 
-    page.more = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.more:SetPoint("TOPRIGHT", page.listBox, "BOTTOMRIGHT", -2, -1); page.more:SetTextColor(.5, .55, .65)   -- under the list, clear of + Add
+    page.more = page:CreateFontString(nil, "OVERLAY", S.FONT); page.more:SetPoint("TOPRIGHT", page.listBox, "BOTTOMRIGHT", -2, -1); page.more:SetTextColor(.5, .55, .65)   -- under the list, clear of + Add
 
     -- A partner row, made when first needed
     page.Row = function(i)
@@ -1080,14 +1083,14 @@ local function BuildSync(page)
         end
 
         -- right column: status word on top, sync age (or "Sync disabled") under it
-        row.stat = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.stat:SetPoint("TOPRIGHT", -4, -3); row.stat:SetJustifyH("RIGHT"); row.stat:SetWordWrap(false)
-        row.last = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.last:SetPoint("TOPRIGHT", -4, -16); row.last:SetJustifyH("RIGHT"); row.last:SetWordWrap(false)
+        row.stat = row:CreateFontString(nil, "OVERLAY", S.FONT); row.stat:SetPoint("TOPRIGHT", -4, -3); row.stat:SetJustifyH("RIGHT"); row.stat:SetWordWrap(false)
+        row.last = row:CreateFontString(nil, "OVERLAY", S.FONT); row.last:SetPoint("TOPRIGHT", -4, -18); row.last:SetJustifyH("RIGHT"); row.last:SetWordWrap(false)
 
         -- left column: name, then character · level · version
         -- their version, just left of the status word (amber "Outdated" / red when they can't sync)
-        row.ver = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.ver:SetPoint("TOPRIGHT", row.stat, "TOPLEFT", -8, 0); row.ver:SetJustifyH("RIGHT"); row.ver:SetWordWrap(false)
-        row.name = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.name:SetPoint("TOPLEFT", 58, -3); row.name:SetPoint("RIGHT", row.ver, "LEFT", -8, 0); row.name:SetJustifyH("LEFT"); row.name:SetWordWrap(false)
-        row.st = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.st:SetPoint("TOPLEFT", 58, -16); row.st:SetPoint("RIGHT", row.last, "LEFT", -8, 0); row.st:SetJustifyH("LEFT"); row.st:SetTextColor(.6, .64, .74); row.st:SetWordWrap(false)
+        row.ver = row:CreateFontString(nil, "OVERLAY", S.FONT); row.ver:SetPoint("TOPRIGHT", row.stat, "TOPLEFT", -8, 0); row.ver:SetJustifyH("RIGHT"); row.ver:SetWordWrap(false)
+        row.name = row:CreateFontString(nil, "OVERLAY", S.FONT); row.name:SetPoint("TOPLEFT", 58, -3); row.name:SetPoint("RIGHT", row.ver, "LEFT", -8, 0); row.name:SetJustifyH("LEFT"); row.name:SetWordWrap(false)
+        row.st = row:CreateFontString(nil, "OVERLAY", S.FONT); row.st:SetPoint("TOPLEFT", 58, -18); row.st:SetPoint("RIGHT", row.last, "LEFT", -8, 0); row.st:SetJustifyH("LEFT"); row.st:SetTextColor(.6, .64, .74); row.st:SetWordWrap(false)
 
         -- click: select; right-click: menu (sync on/off, compare, details...)
         row.hit = CreateFrame("Button", nil, row); row.hit:SetPoint("TOPLEFT", 26, 0); row.hit:SetPoint("BOTTOMRIGHT", 0, 0)
@@ -1120,10 +1123,10 @@ local function BuildSync(page)
 
     -- One label and value in the This session stats
     local function cell(label, col, row)
-        local x = col == 1 and 4 or 176
-        local yy = -20 - (row - 1) * 16
-        local l = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); l:SetPoint("TOPLEFT", x, yy); l:SetText(label); l:SetTextColor(S.LabelColor())
-        local v = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); v:SetPoint("TOPLEFT", x + 62, yy); v:SetPoint("RIGHT", col == 1 and -174 or -4, 0); v:SetJustifyH("LEFT"); v:SetTextColor(.9, .92, 1); v:SetWordWrap(false)
+        local x = col == 1 and 4 or 196
+        local yy = -20 - (row - 1) * 17
+        local l = frame:CreateFontString(nil, "OVERLAY", S.FONT); l:SetPoint("TOPLEFT", x, yy); l:SetText(label); l:SetTextColor(S.LabelColor())
+        local v = frame:CreateFontString(nil, "OVERLAY", S.FONT); v:SetPoint("TOPLEFT", x + 72, yy); v:SetPoint("RIGHT", frame, col == 1 and "LEFT" or "RIGHT", col == 1 and 190 or -4, 0); v:SetJustifyH("LEFT"); v:SetTextColor(.9, .92, 1); v:SetWordWrap(false)
 
         return v
     end
@@ -1131,9 +1134,9 @@ local function BuildSync(page)
     page.v.syncs = cell("Syncs", 1, 1); page.v.changes = cell("Changes", 2, 1)
     page.v.resent = cell("Resent", 1, 2); page.v.msgs = cell("Messages", 2, 2)
 
-    local ll = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); ll:SetPoint("TOPLEFT", 4, -52); ll:SetText("Last"); ll:SetTextColor(S.LabelColor())
+    local ll = frame:CreateFontString(nil, "OVERLAY", S.FONT); ll:SetPoint("TOPLEFT", 4, -54); ll:SetText("Last"); ll:SetTextColor(S.LabelColor())
 
-    page.v.last = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.v.last:SetPoint("TOPLEFT", 66, -52); page.v.last:SetPoint("RIGHT", -4, 0); page.v.last:SetJustifyH("LEFT"); page.v.last:SetWordWrap(false)
+    page.v.last = frame:CreateFontString(nil, "OVERLAY", S.FONT); page.v.last:SetPoint("TOPLEFT", 76, -54); page.v.last:SetPoint("RIGHT", -4, 0); page.v.last:SetJustifyH("LEFT"); page.v.last:SetWordWrap(false)
 
     page.progBg = frame:CreateTexture(nil, "ARTWORK"); page.progBg:SetPoint("TOPLEFT", page.v.last, "BOTTOMLEFT", 0, -1); page.progBg:SetPoint("RIGHT", -4, 0); page.progBg:SetHeight(2); page.progBg:SetColorTexture(.2, .18, .14, 1); page.progBg:Hide()
     page.prog = frame:CreateTexture(nil, "OVERLAY"); page.prog:SetPoint("TOPLEFT", page.progBg, "TOPLEFT", 0, 0); page.prog:SetHeight(2); page.prog:SetColorTexture(.49, .89, .64, 1); page.prog:Hide()
@@ -1150,7 +1153,7 @@ local function BuildSync(page)
 
     page.syncAll:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    page.autoNote = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.autoNote:SetPoint("BOTTOMLEFT", 4, 26); page.autoNote:SetPoint("RIGHT", -4, 0); page.autoNote:SetJustifyH("LEFT"); page.autoNote:SetJustifyV("BOTTOM"); page.autoNote:SetTextColor(.5, .55, .65); page.autoNote:SetWordWrap(true)
+    page.autoNote = page:CreateFontString(nil, "OVERLAY", S.FONT); page.autoNote:SetPoint("BOTTOMLEFT", 4, 26); page.autoNote:SetPoint("RIGHT", -4, 0); page.autoNote:SetJustifyH("LEFT"); page.autoNote:SetJustifyV("BOTTOM"); page.autoNote:SetTextColor(.5, .55, .65); page.autoNote:SetWordWrap(true)
 end
 
 -- Hover card for a partner: every name they go by, plus their addon version.
@@ -1487,9 +1490,9 @@ function S.UI_PartnerInfo(name)
 
         if not l then
             l = {}
-            l[1] = info:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); l[1]:SetPoint("TOPLEFT", 14, y); l[1]:SetTextColor(S.LabelColor()); l[1]:SetWidth(112); l[1]:SetJustifyH("LEFT"); l[1]:SetWordWrap(false)
-            l[2] = info:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); l[2]:SetPoint("TOPLEFT", 130, y); l[2]:SetWidth(124); l[2]:SetJustifyH("LEFT"); l[2]:SetWordWrap(false)
-            l[3] = info:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); l[3]:SetPoint("TOPLEFT", 260, y); l[3]:SetWidth(126); l[3]:SetJustifyH("LEFT"); l[3]:SetWordWrap(false)
+            l[1] = info:CreateFontString(nil, "OVERLAY", S.FONT); l[1]:SetPoint("TOPLEFT", 14, y); l[1]:SetTextColor(S.LabelColor()); l[1]:SetWidth(112); l[1]:SetJustifyH("LEFT"); l[1]:SetWordWrap(false)
+            l[2] = info:CreateFontString(nil, "OVERLAY", S.FONT); l[2]:SetPoint("TOPLEFT", 130, y); l[2]:SetWidth(124); l[2]:SetJustifyH("LEFT"); l[2]:SetWordWrap(false)
+            l[3] = info:CreateFontString(nil, "OVERLAY", S.FONT); l[3]:SetPoint("TOPLEFT", 260, y); l[3]:SetWidth(126); l[3]:SetJustifyH("LEFT"); l[3]:SetWordWrap(false)
             info.lines[i] = l
         end
 
@@ -1627,7 +1630,7 @@ local function BuildOptions(outer)
 
     -- A grey note under an option
     local function Note(text)
-        local n = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); n:SetPoint("TOPLEFT", 26, y + 3); n:SetWidth(OPT_W - 40); n:SetJustifyH("LEFT"); n:SetTextColor(.6, .64, .74); n:SetText(text)
+        local n = page:CreateFontString(nil, "OVERLAY", S.FONT); n:SetPoint("TOPLEFT", 26, y + 3); n:SetWidth(OPT_W - 40); n:SetJustifyH("LEFT"); n:SetTextColor(.6, .64, .74); n:SetText(text)
 
         y = y - math.max(12, n:GetStringHeight() or 12) - 5
 
@@ -1650,7 +1653,7 @@ local function BuildOptions(outer)
     -- a button that steps through choices; labelFn() gives its current text
     -- label on the left, dropdown on the right. list = { {value, text}, ... }
     local function Choice(label, list, get, set)
-        local l = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); l:SetPoint("TOPLEFT", 4, y - 5); l:SetText(label); l:SetTextColor(.84, .86, .92)
+        local l = page:CreateFontString(nil, "OVERLAY", S.FONT); l:SetPoint("TOPLEFT", 4, y - 5); l:SetText(label); l:SetTextColor(.84, .86, .92)
 
         local function textOf(v) for _, c in ipairs(list) do if c[1] == v then return c[2] end end return tostring(v) end
 
@@ -1684,7 +1687,7 @@ local function BuildOptions(outer)
 
     y = y - 6
 
-    local lbl = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); lbl:SetPoint("TOPLEFT", 4, y); lbl:SetTextColor(.84, .86, .92)
+    local lbl = page:CreateFontString(nil, "OVERLAY", S.FONT); lbl:SetPoint("TOPLEFT", 4, y); lbl:SetTextColor(.84, .86, .92)
     local sl = CreateFrame("Slider", "QuestiesBestiesScaleSlider", page, "OptionsSliderTemplate")
 
     sl:SetPoint("TOPLEFT", 4, y - 18); sl:SetWidth(200); sl:SetHeight(16)
@@ -1735,7 +1738,7 @@ local function BuildOptions(outer)
 
     -- A slider for an opacity, 20% to 100%: whole windows, with their frame, text and buttons
     local function Opacity(name, label, key, default)
-        local head = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); head:SetPoint("TOPLEFT", 4, y); head:SetTextColor(.84, .86, .92)
+        local head = page:CreateFontString(nil, "OVERLAY", S.FONT); head:SetPoint("TOPLEFT", 4, y); head:SetTextColor(.84, .86, .92)
         local slider = CreateFrame("Slider", name, page, "OptionsSliderTemplate")
 
         slider:SetPoint("TOPLEFT", 4, y - 18); slider:SetWidth(200); slider:SetHeight(16)
@@ -1793,9 +1796,9 @@ local function BuildOptions(outer)
     Row("Chat line when someone in my party can sync", "partyNote", true, nil, "Once per person per session, with a link to invite them.")
 
     do
-        local kept = Button(page, "Allow again", 90); kept:SetPoint("TOPLEFT", 196, y); outer.kept = kept
+        local kept = Button(page, "Allow again", 90); outer.kept = kept
 
-        kept.label = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); kept.label:SetPoint("TOPLEFT", 4, y - 5); kept.label:SetTextColor(.84, .86, .92)
+        kept.label = page:CreateFontString(nil, "OVERLAY", S.FONT); kept.label:SetPoint("TOPLEFT", 4, y - 5); kept.label:SetTextColor(.84, .86, .92); kept:SetPoint("LEFT", kept.label, "RIGHT", 12, 0)
 
         local function upd() local n = #S.KeptOut(); kept.label:SetText("Removed or hidden people: " .. n); kept:SetEnabled(n > 0) end
 
@@ -1875,7 +1878,7 @@ local function BuildOptions(outer)
     Row("Show progress like 3/8", "statusProgress", true, refresh)
     Row("Only people in my group right now", "statusGroupOnly", false, refresh, "Off: everyone with the eye on.")
 
-    preview = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); preview:SetPoint("TOPLEFT", 4, y); preview:SetWidth(OPT_W - 14); preview:SetJustifyH("LEFT"); preview:SetTextColor(.6, .64, .74)
+    preview = page:CreateFontString(nil, "OVERLAY", S.FONT); preview:SetPoint("TOPLEFT", 4, y); preview:SetWidth(OPT_W - 14); preview:SetJustifyH("LEFT"); preview:SetTextColor(.6, .64, .74)
     y = y - 58
 
     -- Appearance: presets, colour swatches and a live preview of the quest log block
@@ -1999,7 +2002,7 @@ local function BuildOptions(outer)
         if button.SetBackdrop then button:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }); button:SetBackdropColor(0, 0, 0, 1); button:SetBackdropBorderColor(.8, .7, .5, 1) end
 
         button.fill = button:CreateTexture(nil, "ARTWORK"); button.fill:SetPoint("TOPLEFT", 2, -2); button.fill:SetPoint("BOTTOMRIGHT", -2, 2)
-        button.label = button:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); button.label:SetPoint("LEFT", button, "RIGHT", 6, 0); button.label:SetText(label); button.label:SetTextColor(.84, .86, .92)
+        button.label = button:CreateFontString(nil, "OVERLAY", S.FONT); button.label:SetPoint("LEFT", button, "RIGHT", 6, 0); button.label:SetText(label); button.label:SetTextColor(.84, .86, .92)
 
         button:SetScript("OnClick", function() pick(key, hasAlpha) end)
         button:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(label); GameTooltip:AddLine("Click to pick a colour.", 1, 1, 1, true); GameTooltip:Show() end)
@@ -2020,7 +2023,7 @@ local function BuildOptions(outer)
 
         checkbox:SetPoint("TOPLEFT", (col - 1) * 150, y); checkbox:SetSize(24, 24)
 
-        checkbox.text = checkbox:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); checkbox.text:SetPoint("LEFT", checkbox, "RIGHT", 2, 0); checkbox.text:SetText(label); checkbox.text:SetTextColor(.84, .86, .92)
+        checkbox.text = checkbox:CreateFontString(nil, "OVERLAY", S.FONT); checkbox.text:SetPoint("LEFT", checkbox, "RIGHT", 2, 0); checkbox.text:SetText(label); checkbox.text:SetTextColor(.84, .86, .92)
 
         checkbox:SetScript("OnClick", function(self)
             local c = S.TipCustom()
@@ -2135,8 +2138,11 @@ function S.UI_SetScale(v)
     end
 end
 
--- The room for the + or - at the end of a row
-local FOLD_W = 18
+-- What a row keeps free at its end for the + or -, with some air in front of it
+local FOLD_W = 34
+
+-- Where the number of quests or steps behind a zone's name starts, in both lists: a column, unless the name is longer
+local COUNT_X = 215
 
 -- Where a row's text starts: clear of the edge of the bar behind a row that opens
 local TEXT_X = 8
@@ -2148,7 +2154,7 @@ local function addFold(row, height, onClick)
 
     for _, texture in ipairs({ row.bar, row.barGlow }) do texture:SetPoint("TOPLEFT", 0, -1); texture:SetPoint("BOTTOMRIGHT", 0, 1); texture:Hide() end
 
-    row.fold = CreateFrame("Button", nil, row); row.fold:SetPoint("RIGHT", 0, 0); row.fold:SetSize(FOLD_W + 4, height); row.fold:Hide()
+    row.fold = CreateFrame("Button", nil, row); row.fold:SetPoint("RIGHT", 0, 0); row.fold:SetSize(FOLD_W - 4, height); row.fold:Hide()
     row.fold.icon = row.fold:CreateTexture(nil, "ARTWORK"); row.fold.icon:SetPoint("CENTER", 0, 0)
     row.fold.glow = row.fold:CreateTexture(nil, "HIGHLIGHT"); row.fold.glow:SetAllPoints(row.fold.icon); row.fold.glow:SetBlendMode("ADD"); row.fold.glow:SetAlpha(.4)
 
@@ -2160,7 +2166,7 @@ local function addFold(row, height, onClick)
 end
 
 -- Where a line of chips under a quest starts, the space between two, and the least a quest's name keeps with chips on its line
-local CHIP_X, CHIP_GAP, NAME_ROOM = 18, 3, 150
+local CHIP_X, CHIP_GAP, NAME_ROOM = 18, 3, 200
 
 -- How far somebody is with a quest, in colours: what their chip is filled with, and its edge
 local STATE_COLOR =
@@ -2210,14 +2216,19 @@ local function partnerLine(name, qid)
     return S.InClassColor(name, S.PartnerLabel(name)) .. ": " .. TEXT[state] .. (more and (state == "cannot" and ": " or ", ") .. more or "")
 end
 
--- A zone's name with the levels of its quests behind it, "Westfall (10-18)", in the difficulty colour of the one nearest your level
-local function zoneLabel(zone)
-    local levels = zone.levels
+-- The levels of a zone's quests, "10-18", in the difficulty colour of the one nearest your level. nil without any.
+local function spanText(levels)
     local color = levels and S.QuestLevelColor(levels.near)
 
-    if not color then return zone.name end
+    return color and color .. (levels.low == levels.high and levels.low or levels.low .. "-" .. levels.high) .. "|r" or nil
+end
 
-    local span = color .. (levels.low == levels.high and levels.low or levels.low .. "-" .. levels.high) .. "|r"
+-- A zone's name with those levels behind it, "Westfall (10-18)"
+local function zoneLabel(zone)
+    local span = spanText(zone.levels)
+
+    if not span then return zone.name end
+
     local dungeon = zone.name:match("^(.-) %(dungeon%)$")
 
     return dungeon and (dungeon .. " (dungeon, " .. span .. ")") or (zone.name .. " (" .. span .. ")")
@@ -2229,7 +2240,7 @@ end
 local function BuildCatchup(page)
     local y = 0
 
-    page.whoLabel = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.whoLabel:SetPoint("TOPLEFT", 4, y - 5); page.whoLabel:SetText("Catch up to"); page.whoLabel:SetTextColor(S.LabelColor())
+    page.whoLabel = page:CreateFontString(nil, "OVERLAY", S.FONT); page.whoLabel:SetPoint("TOPLEFT", 4, y - 5); page.whoLabel:SetText("Catch up to"); page.whoLabel:SetTextColor(S.LabelColor())
 
     -- Ticks a partner or takes the tick off; somebody stays ticked
     local function tick(name)
@@ -2269,7 +2280,7 @@ local function BuildCatchup(page)
     page.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     page.search:SetScript("OnEnterPressed", function(self) self:ClearFocus(); if page.firstZone then page.zone = page.firstZone; page.manual = true; S.UI_Update() end end)
 
-    page.searchHint = page.search:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.searchHint:SetPoint("LEFT", 4, 0); page.searchHint:SetText("type to find a zone"); page.searchHint:SetTextColor(.42, .46, .55)
+    page.searchHint = page.search:CreateFontString(nil, "OVERLAY", S.FONT); page.searchHint:SetPoint("LEFT", 4, 0); page.searchHint:SetText("type to find a zone"); page.searchHint:SetTextColor(.42, .46, .55)
     y = y - 28
 
     -- Opening the tab starts on the zone you're standing in. A zone you pick yourself stays until you
@@ -2279,7 +2290,7 @@ local function BuildCatchup(page)
     page:HookScript("OnShow", function() page.follow = true; page.manual = nil end)
 
     -- zone list: 5 rows (more in a taller window), wheel or scroll bar for the rest
-    local ZH, ZN = 18, 5
+    local ZH, ZN = ROW, 5
 
     page.ZH, page.ZN, page.zoneVisible = ZH, ZN, ZN
 
@@ -2302,8 +2313,8 @@ local function BuildCatchup(page)
 
         button.hl = button:CreateTexture(nil, "HIGHLIGHT"); button.hl:SetAllPoints(); button.hl:SetColorTexture(S.AR, S.AG, S.AB, .15)
         button.sel = button:CreateTexture(nil, "BACKGROUND"); button.sel:SetAllPoints(); button.sel:SetColorTexture(S.AR, S.AG, S.AB, .18); button.sel:Hide()
-        button.text = button:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); button.text:SetPoint("LEFT", 6, 0); button.text:SetJustifyH("LEFT")
-        button.n = button:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); button.n:SetPoint("RIGHT", -6, 0); button.n:SetTextColor(.56, .6, .7)
+        button.text = button:CreateFontString(nil, "OVERLAY", S.FONT); button.text:SetPoint("LEFT", 6, 0); button.text:SetJustifyH("LEFT")
+        button.n = button:CreateFontString(nil, "OVERLAY", S.FONT); button.n:SetTextColor(.56, .6, .7)
 
         button:SetScript("OnClick", function() if button.key then page.zone = button.key; page.manual = true; page.offset = 0; S.UI_Update() end end)
 
@@ -2312,11 +2323,11 @@ local function BuildCatchup(page)
         return button
     end
 
-    page.zoneEmpty = page.zoneBox:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.zoneEmpty:SetPoint("CENTER"); page.zoneEmpty:SetWidth(310); page.zoneEmpty:SetTextColor(.5, .55, .65)
+    page.zoneEmpty = page.zoneBox:CreateFontString(nil, "OVERLAY", S.FONT); page.zoneEmpty:SetPoint("CENTER"); page.zoneEmpty:SetWidth(310); page.zoneEmpty:SetTextColor(.5, .55, .65)
 
     -- without a synced partner: a link to the Sync tab under that text
     page.toSync = CreateFrame("Button", nil, page.zoneBox); page.toSync:SetPoint("TOP", page.zoneEmpty, "BOTTOM", 0, -4); page.toSync:SetHeight(18)
-    page.toSync.label = page.toSync:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.toSync.label:SetPoint("CENTER"); page.toSync.label:SetText("Go to the Sync tab"); page.toSync.label:SetTextColor(1, .82, 0)
+    page.toSync.label = page.toSync:CreateFontString(nil, "OVERLAY", S.FONT); page.toSync.label:SetPoint("CENTER"); page.toSync.label:SetText("Go to the Sync tab"); page.toSync.label:SetTextColor(1, .82, 0)
 
     page.toSync:SetWidth((page.toSync.label:GetStringWidth() or 100) + 12); page.toSync:Hide()
     page.toSync:SetScript("OnClick", function() S.UI_Tab("sync") end)
@@ -2324,19 +2335,13 @@ local function BuildCatchup(page)
     page.toSync:SetScript("OnLeave", function(self) self.label:SetTextColor(1, .82, 0) end)
 
     -- everything under the zone list hangs off it, so it moves along when the list gets taller
-    page.summary = page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.summary:SetPoint("TOPLEFT", page.zoneBox, "BOTTOMLEFT", 4, -6); page.summary:SetPoint("RIGHT", -4, 0); page.summary:SetJustifyH("LEFT"); page.summary:SetTextColor(.7, .74, .84); page.summary:SetWordWrap(false)
+    page.summary = page:CreateFontString(nil, "OVERLAY", S.FONT); page.summary:SetPoint("TOPLEFT", page.zoneBox, "BOTTOMLEFT", 4, -6); page.summary:SetPoint("RIGHT", -4, 0); page.summary:SetJustifyH("LEFT"); page.summary:SetTextColor(.7, .74, .84); page.summary:SetWordWrap(false)
 
-    -- column headers so the right-hand side reads at a glance
-    page.hdr = CreateFrame("Frame", nil, page); page.hdr:SetPoint("TOPLEFT", page.zoneBox, "BOTTOMLEFT", 0, -24); page.hdr:SetPoint("RIGHT", 0, 0); page.hdr:SetHeight(14)
+    -- hovering it says what the marks and colours on the chips mean
+    page.legend = CreateFrame("Frame", nil, page); page.legend:SetAllPoints(page.summary)
 
-    local h1 = page.hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); h1:SetPoint("LEFT", 4, 0); h1:SetText("Quest"); h1:SetTextColor(S.Accent())
-    local h3 = page.hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); h3:SetPoint("RIGHT", -14 - FOLD_W, 0); h3:SetWidth(34); h3:SetJustifyH("RIGHT"); h3:SetText("Lvl"); h3:SetTextColor(S.Accent())
-
-    page.hdrLvl = h3
-
-    -- hovering the heads says what the marks and colours mean
-    page.hdr:EnableMouse(true)
-    page.hdr:SetScript("OnEnter", function(self)
+    page.legend:EnableMouse(true)
+    page.legend:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine("How far everyone is", 1, 1, 1)
 
         for _, mark in ipairs(LEGEND) do local c = STATE_COLOR[mark[3]].edge; GameTooltip:AddDoubleLine(mark[1], mark[2], c[1], c[2], c[3], c[1], c[2], c[3]) end
@@ -2344,14 +2349,12 @@ local function BuildCatchup(page)
         GameTooltip:Show()
     end)
 
-    page.hdr:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    page.hdrLine = page.hdr:CreateTexture(nil, "ARTWORK"); page.hdrLine:SetPoint("BOTTOMLEFT", 2, -1); page.hdrLine:SetPoint("BOTTOMRIGHT", -12, -1); page.hdrLine:SetHeight(1); page.hdrLine:SetColorTexture(S.AR, S.AG, S.AB, .35)
+    page.legend:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- plan list
-    local PH = 18
+    local PH = ROW
 
-    page.plan = CreateFrame("Frame", nil, page); page.plan:SetPoint("TOPLEFT", page.zoneBox, "BOTTOMLEFT", 0, -42); page.plan:SetPoint("BOTTOMRIGHT", 0, 30)
+    page.plan = CreateFrame("Frame", nil, page); page.plan:SetPoint("TOPLEFT", page.zoneBox, "BOTTOMLEFT", 0, -26); page.plan:SetPoint("BOTTOMRIGHT", 0, 30)
 
     page.plan:EnableMouseWheel(true)
     page.plan:SetScript("OnMouseWheel", function(_, d) page.offset = math.max(0, (page.offset or 0) - d * 3); S.UI_Update() end)
@@ -2383,17 +2386,19 @@ local function BuildCatchup(page)
             S.UI_Update()
         end)
 
-        -- three columns: quest (takes what it needs, capped), starts at (the rest), level (fixed)
-        row.text = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.text:SetPoint("LEFT", 4, 0); row.text:SetJustifyH("LEFT"); row.text:SetWordWrap(false)
-        row.lvl = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.lvl:SetPoint("RIGHT", -4 - FOLD_W, 0); row.lvl:SetWidth(34); row.lvl:SetJustifyH("RIGHT"); row.lvl:SetWordWrap(false)
-        row.meta = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.meta:SetPoint("LEFT", row.text, "RIGHT", 8, 0); row.meta:SetPoint("RIGHT", row.lvl, "LEFT", -8, 0); row.meta:SetJustifyH("RIGHT"); row.meta:SetWordWrap(false); row.meta:SetTextColor(.7, .74, .84)
-        row.step = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.step:SetPoint("LEFT", row.text, "RIGHT", 6, 0); row.step:SetWordWrap(false); row.step:SetTextColor(.54, .58, .66)
+        -- from the left: the quest or stop, its level, the step of its chain, and why you can't take it or how many steps a stop has
+        row.text = row:CreateFontString(nil, "OVERLAY", S.FONT); row.text:SetPoint("LEFT", 4, 0)
+        row.lvl = row:CreateFontString(nil, "OVERLAY", S.FONT); row.lvl:SetPoint("LEFT", row.text, "RIGHT", 5, 0)
+        row.step = row:CreateFontString(nil, "OVERLAY", S.FONT); row.step:SetTextColor(.54, .58, .66)
+        row.meta = row:CreateFontString(nil, "OVERLAY", S.FONT); row.meta:SetTextColor(.7, .74, .84)
+
+        for _, text in ipairs({ row.text, row.lvl, row.step, row.meta }) do text:SetJustifyH("LEFT"); text:SetWordWrap(false) end
 
         row.chips = {}
 
         -- a small "(hide)" right after the "Not available to you (N)" heading: turns on Options > Sync > hide unavailable quests
         row.hide = CreateFrame("Button", nil, row); row.hide:SetPoint("LEFT", row.text, "RIGHT", 4, 0); row.hide:SetHeight(PH)
-        row.hide.label = row.hide:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.hide.label:SetPoint("LEFT", 0, 0); row.hide.label:SetText("(hide)"); row.hide.label:SetTextColor(.54, .58, .66)
+        row.hide.label = row.hide:CreateFontString(nil, "OVERLAY", S.FONT); row.hide.label:SetPoint("LEFT", 0, 0); row.hide.label:SetText("(hide)"); row.hide.label:SetTextColor(.54, .58, .66)
 
         row.hide:SetWidth((row.hide.label:GetStringWidth() or 22) + 4); row.hide:Hide()
         row.hide:SetScript("OnClick", function()
@@ -2462,7 +2467,7 @@ local function BuildCatchup(page)
         return row
     end
 
-    page.planEmpty = page.plan:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); page.planEmpty:SetPoint("TOP", 0, -30); page.planEmpty:SetWidth(300); page.planEmpty:SetJustifyH("CENTER"); page.planEmpty:SetTextColor(.5, .55, .65)
+    page.planEmpty = page.plan:CreateFontString(nil, "OVERLAY", S.FONT); page.planEmpty:SetPoint("TOP", 0, -30); page.planEmpty:SetWidth(300); page.planEmpty:SetJustifyH("CENTER"); page.planEmpty:SetTextColor(.5, .55, .65)
 
     -- buttons
     page.start = Button(page, "Start path", 86); page.start:SetPoint("BOTTOMLEFT", 0, 0)   -- same spot and spacing as the Path row
@@ -2492,12 +2497,12 @@ local function BuildCatchup(page)
     page.stop:SetScript("OnClick", function() S.StopFollowing(); S.UI_Update() end)
 end
 
--- The room on a row for what's in front of its level
-local function rowRoom(page) return page.plan:GetWidth() - 10 - 34 - 4 - FOLD_W - 8 end
+-- The room on a row for everything in front of its +
+local function rowRoom(page) return page.plan:GetWidth() - 10 - FOLD_W end
 
 -- What chips for these partners say and need: their names on them, how wide yours is ("12/20" fits), and theirs at least ("3/8" fits)
 local function chipParts(parent, names)
-    local measure = parent.chipMeasure or parent:CreateFontString(nil, "OVERLAY", S.FONT_SMALL)
+    local measure = parent.chipMeasure or parent:CreateFontString(nil, "OVERLAY", S.FONT)
     local heads, count, widest = {}, {}, 0
 
     parent.chipMeasure = measure
@@ -2554,7 +2559,7 @@ end
 
 -- Makes those regions
 local function newMark(parent)
-    local mark = { text = parent:CreateFontString(nil, "OVERLAY", S.FONT_SMALL), tick = parent:CreateTexture(nil, "OVERLAY") }
+    local mark = { text = parent:CreateFontString(nil, "OVERLAY", S.FONT), tick = parent:CreateTexture(nil, "OVERLAY") }
 
     mark.text:SetWordWrap(false); mark.tick:SetSize(14, 14); mark.tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check"); mark.tick:SetDesaturated(true)
 
@@ -2588,9 +2593,9 @@ end
 local function newChip(parent)
     local chip = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 
-    S.SkinBox(chip, true); chip:SetHeight(14)
+    S.SkinBox(chip, true); chip:SetHeight(16)
 
-    chip.name = chip:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); chip.name:SetPoint("LEFT", 4, 0); chip.name:SetJustifyH("LEFT"); chip.name:SetWordWrap(false)
+    chip.name = chip:CreateFontString(nil, "OVERLAY", S.FONT); chip.name:SetPoint("LEFT", 4, 0); chip.name:SetJustifyH("LEFT"); chip.name:SetWordWrap(false)
     chip.mark = newMark(chip); chip.mark.text:SetPoint("RIGHT", -4, 0); chip.mark.text:SetJustifyH("RIGHT"); chip.mark.tick:SetPoint("RIGHT", -2, 0)
 
     return chip
@@ -2630,7 +2635,7 @@ local function fillChips(r, columns, item, from)
 
         chip:ClearAllPoints()
 
-        if columns.most then chip:SetPoint("LEFT", CHIP_X + x, 0) else chip:SetPoint("LEFT", r.lvl, "LEFT", x - columns.width + 4, 0) end
+        if columns.most then chip:SetPoint("LEFT", CHIP_X + x, 0) else chip:SetPoint("LEFT", r, "RIGHT", x + 8 - columns.width - FOLD_W, 0) end
 
         setChip(chip, name, name and columns.heads[n - 1] or "You", item, name and columns.chip or columns.you)
     end
@@ -2679,28 +2684,33 @@ local function setFold(r, open)
     end
 end
 
--- Shares a row's width between the quest's name, "step 2 of 4" and the reason you can't take it. The step gets shorter,
--- "2 of 4", or is left out when they need the room; it's in the tooltip too. columns: what the marks take, or nil without them.
-local function fitRow(page, r, columns, x, name, step, meta)
+-- Puts a row's texts behind each other: the name, its level, "step 2 of 4" and why you can't take the quest, or for a stop how
+-- many steps it has, in a column. The step gets shorter, "2 of 4", or is left out when the others need the room (it's in the
+-- tooltip too), then the name and the reason are cut. columns: what the chips take, or nil without them.
+local function fitRow(page, r, columns, x, name, level, step, meta, column)
     local free = rowRoom(page) - x - (columns and columns.width or 0)
 
     r.text:SetPoint("LEFT", x, 0); r.text:SetText(name); r.text:SetWidth(0)
-    r.step:SetText(step or ""); r.meta:SetText(meta or "")
+    r.lvl:SetText((level or "") ~= "" and "(" .. level .. ")" or ""); r.step:SetText(step or ""); r.meta:SetText(meta or "")
 
-    local wide = math.ceil(r.text:GetStringWidth() or 200) + 1
-    local metaW = (meta or "") ~= "" and math.ceil(r.meta:GetStringWidth()) + 9 or 0
-    local stepW = 0
+    -- How wide a text is with the space before it, or 0 without one
+    local function wide(text, gap) return (text:GetText() or "") ~= "" and math.ceil(text:GetStringWidth()) + gap or 0 end
+
+    local nameW, levelW, metaW, stepW = wide(r.text, 1), wide(r.lvl, 5), wide(r.meta, 9), 0
 
     for _, text in ipairs(step and { step, (step:gsub("^step ", "")), "" } or {}) do
-        r.step:SetText(text)
+        r.step:SetText(text); stepW = wide(r.step, 8)
 
-        stepW = text ~= "" and math.ceil(r.step:GetStringWidth()) + 7 or 0
-
-        if wide + stepW + metaW <= free then break end
+        if nameW + levelW + stepW + metaW <= free then break end
     end
 
-    r.text:SetWidth(math.max(20, math.min(wide, free - stepW - math.min(metaW, free * .45))))
-    r.meta:SetPoint("LEFT", r.text, "RIGHT", 8 + stepW, 0); r.meta:SetPoint("RIGHT", r.lvl, "LEFT", -8 - (columns and columns.width or 0), 0)
+    nameW = math.max(20, math.min(nameW, free - levelW - stepW - math.min(metaW, free * .45)))
+
+    local at = x + nameW + levelW
+
+    r.text:SetWidth(nameW)
+    r.step:SetPoint("LEFT", at + 8, 0)
+    r.meta:SetPoint("LEFT", math.max(at + stepW + 8, column or 0), 0); r.meta:SetPoint("RIGHT", -FOLD_W - (columns and columns.width or 0), 0)
 end
 
 -- A quest's level in the game's difficulty colour, like the quest log; one that scales with you shows the level it needs, red
@@ -2821,8 +2831,12 @@ local function UpdateCatchup(page)
         if zone then
             r.key = zone.key; r.text:SetText(zoneLabel(zone)); r.n:SetText(zone.count .. " to catch up")
 
+            local left = math.max(COUNT_X, 6 + math.ceil(r.text:GetStringWidth()) + 10)
+
+            r.n:SetPoint("LEFT", left, 0)
+
             -- a long name at a big font: only the number
-            if r:GetWidth() > 0 and r.text:GetStringWidth() + r.n:GetStringWidth() + 20 > r:GetWidth() then r.n:SetText(zone.count) end
+            if r:GetWidth() > 0 and left + r.n:GetStringWidth() + 4 > r:GetWidth() then r.n:SetText(zone.count) end
 
             r.sel:SetShown(page.zone == zone.key)
 
@@ -2922,27 +2936,24 @@ local function UpdateCatchup(page)
         r.hl:SetAlpha(row.header and 0 or 1)
         setFold(r, nil)
 
-        if row.chips then fitRow(page, r, nil, 4, ""); r.lvl:SetText("")
+        if row.chips then fitRow(page, r, nil, 4, "")
         elseif row.header then
-            fitRow(page, r, nil, 4, "|cffffd100" .. row.header.title .. " (" .. #row.header.items .. ")|r"); r.lvl:SetText("")
+            fitRow(page, r, nil, 4, "|cffffd100" .. row.header.title .. " (" .. #row.header.items .. ")|r")
         elseif row.leg then
             local leg = row.leg
 
-            fitRow(page, r, nil, TEXT_X, row.n .. ".  |cfff3c56b" .. leg.title .. "|r", nil, ("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"))
-            r.lvl:SetText(leg.low and (leg.low == leg.high and tostring(leg.low) or (leg.low .. "-" .. leg.high)) or ""); setFold(r, row.stop.open)
+            fitRow(page, r, nil, TEXT_X, row.n .. ".  |cfff3c56b" .. leg.title .. "|r", spanText(leg.levels), nil, ("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"), COUNT_X)
+            setFold(r, row.stop.open)
         elseif row.step then
             -- a step of an open chain, with its zone when that's another one
-            fitRow(page, r, columns, row.x, S.TEXT_HEX .. row.step .. ".  " .. item.name .. "|r", nil, item.zone and item.zone ~= plan.zone.name and item.zone or nil)
-            r.lvl:SetText(levelText(item))
+            fitRow(page, r, columns, row.x, S.TEXT_HEX .. row.step .. ".  " .. item.name .. "|r", levelText(item), nil, item.zone and item.zone ~= plan.zone.name and item.zone or nil)
         elseif row.atStop then
-            fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r")
-            r.lvl:SetText("")
+            fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r", levelText(item))
         else
             local chain = item.state ~= "other" and S.CatchupChain(who, item.qid, item.chain)
             local why = item.state ~= "ready" and item.state ~= "inlog" and item.why or nil
 
-            fitRow(page, r, columns, row.x, S.TEXT_HEX .. row.n .. ".  " .. item.name .. "|r", chain and ("step %d of %d"):format(chain.at, #chain) or nil, why)
-            r.lvl:SetText(levelText(item))
+            fitRow(page, r, columns, row.x, S.TEXT_HEX .. row.n .. ".  " .. item.name .. "|r", levelText(item), chain and ("step %d of %d"):format(chain.at, #chain) or nil, why)
 
             if row.open or chain and stepsAhead(columns.names, chain) then setFold(r, row.open ~= nil) end
         end
@@ -3150,7 +3161,7 @@ local function buildDetails()
 
     -- A paragraph of the window
     local function text(r, g, b)
-        local line = details:CreateFontString(nil, "OVERLAY", S.FONT_SMALL)
+        local line = details:CreateFontString(nil, "OVERLAY", S.FONT)
 
         line:SetWidth(DETAILS_W - 24); line:SetJustifyH("LEFT"); line:SetTextColor(r, g, b)
 
@@ -3168,18 +3179,18 @@ local function buildDetails()
     -- Opens or closes it; it stays that way for the next quest
     local function toggle() details.open = not details.open; S.UI_Update() end
 
-    local more = CreateFrame("Button", nil, details); more:SetSize(DETAILS_W - 24, 18)
+    local more = CreateFrame("Button", nil, details); more:SetSize(DETAILS_W - 24, ROW)
 
     more.hl = more:CreateTexture(nil, "HIGHLIGHT"); more.hl:SetAllPoints(); more.hl:SetColorTexture(S.AR, S.AG, S.AB, .1)
 
-    addFold(more, 18, toggle); more:SetScript("OnClick", toggle)
+    addFold(more, ROW, toggle); more:SetScript("OnClick", toggle)
 
-    more.text = more:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); more.text:SetPoint("LEFT", TEXT_X, 0); more.text:SetText("Full text"); more.text:SetTextColor(1, .82, 0)
+    more.text = more:CreateFontString(nil, "OVERLAY", S.FONT); more.text:SetPoint("LEFT", TEXT_X, 0); more.text:SetText("Full text"); more.text:SetTextColor(1, .82, 0)
 
     local body = CreateFrame("ScrollFrame", nil, details); body:SetWidth(DETAILS_W - 24)
 
     body.page = CreateFrame("Frame", nil, body); body.page:SetSize(DETAILS_W - 24, 10); body:SetScrollChild(body.page)
-    body.text = body.page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); body.text:SetPoint("TOPLEFT", TEXT_X, 0); body.text:SetWidth(DETAILS_W - 24 - TEXT_X - 12); body.text:SetJustifyH("LEFT"); body.text:SetTextColor(.84, .86, .92)
+    body.text = body.page:CreateFontString(nil, "OVERLAY", S.FONT); body.text:SetPoint("TOPLEFT", TEXT_X, 0); body.text:SetWidth(DETAILS_W - 24 - TEXT_X - 12); body.text:SetJustifyH("LEFT"); body.text:SetTextColor(.84, .86, .92)
     body.offset = 0
 
     -- Scrolls the text to a spot, in pixels from its top
@@ -3203,7 +3214,7 @@ local function buildDetails()
 
         block.head = CreateFrame("Button", nil, block); block.head:SetPoint("TOPLEFT", 0, 0); block.head:SetPoint("RIGHT", 0, 0); block.head:SetHeight(18)
         block.hl = block.head:CreateTexture(nil, "HIGHLIGHT"); block.hl:SetAllPoints(); block.hl:SetColorTexture(S.AR, S.AG, S.AB, .14)
-        block.text = block.head:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); block.text:SetPoint("TOPLEFT", 2, -2); block.text:SetWidth(DETAILS_W - 28)
+        block.text = block.head:CreateFontString(nil, "OVERLAY", S.FONT); block.text:SetPoint("TOPLEFT", 2, -2); block.text:SetWidth(DETAILS_W - 28)
 
         block.text:SetJustifyH("LEFT"); block.text:SetTextColor(.84, .86, .92)
 
@@ -3233,7 +3244,7 @@ local function rewardItem(i)
 
     button = CreateFrame("Button", nil, details); button:SetSize((DETAILS_W - 30) / 2, 20)
     button.icon = button:CreateTexture(nil, "ARTWORK"); button.icon:SetSize(18, 18); button.icon:SetPoint("LEFT", 0, 0)
-    button.text = button:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); button.text:SetPoint("LEFT", button.icon, "RIGHT", 5, 0); button.text:SetPoint("RIGHT", 0, 0); button.text:SetJustifyH("LEFT"); button.text:SetWordWrap(false)
+    button.text = button:CreateFontString(nil, "OVERLAY", S.FONT); button.text:SetPoint("LEFT", button.icon, "RIGHT", 5, 0); button.text:SetPoint("RIGHT", 0, 0); button.text:SetJustifyH("LEFT"); button.text:SetWordWrap(false)
     button.hl = button:CreateTexture(nil, "HIGHLIGHT"); button.hl:SetAllPoints(); button.hl:SetColorTexture(S.AR, S.AG, S.AB, .14)
 
     button:SetScript("OnEnter", function(self)
@@ -3522,7 +3533,7 @@ local function buildShare()
     share:SetFrameStrata("HIGH")
 
     share.rows = {}
-    share.whoLabel = share:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); share.whoLabel:SetPoint("TOPLEFT", 12, -41); share.whoLabel:SetText("With"); share.whoLabel:SetTextColor(S.LabelColor())
+    share.whoLabel = share:CreateFontString(nil, "OVERLAY", S.FONT); share.whoLabel:SetPoint("TOPLEFT", 12, -41); share.whoLabel:SetText("With"); share.whoLabel:SetTextColor(S.LabelColor())
     share.who = Dropdown(share, 150, function() return share.name and S.PartnerLabel(share.name) or "nobody in your group" end, function()
         local items = {}
 
@@ -3537,7 +3548,7 @@ local function buildShare()
 
     share.refresh:SetScript("OnClick", function() if share.name then S.RequestPartner(share.name) end; S.UI_ShareWindow(share.name) end)
 
-    share.note = share:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); share.note:SetPoint("BOTTOMLEFT", 10, 8); share.note:SetPoint("RIGHT", -10, 0); share.note:SetJustifyH("LEFT"); share.note:SetTextColor(.5, .55, .65)
+    share.note = share:CreateFontString(nil, "OVERLAY", S.FONT); share.note:SetPoint("BOTTOMLEFT", 10, 8); share.note:SetPoint("RIGHT", -10, 0); share.note:SetJustifyH("LEFT"); share.note:SetTextColor(.5, .55, .65)
 
     -- A Quest sharing row, made when first needed
     share.Row = function(i)
@@ -3546,7 +3557,7 @@ local function buildShare()
         if row then return row end
 
         row = CreateFrame("Frame", nil, share); row:SetHeight(20); row:SetPoint("LEFT", 10, 0); row:SetPoint("RIGHT", -10, 0)
-        row.text = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.text:SetPoint("LEFT", 0, 0); row.text:SetPoint("RIGHT", -70, 0); row.text:SetJustifyH("LEFT"); row.text:SetWordWrap(false)
+        row.text = row:CreateFontString(nil, "OVERLAY", S.FONT); row.text:SetPoint("LEFT", 0, 0); row.text:SetPoint("RIGHT", -70, 0); row.text:SetJustifyH("LEFT"); row.text:SetWordWrap(false)
         row.btn = Button(row, "", 60); row.btn:SetPoint("RIGHT", 0, 0)
         row.hit = CreateFrame("Frame", nil, row); row.hit:SetPoint("TOPLEFT"); row.hit:SetPoint("BOTTOMRIGHT", -70, 0)
 
@@ -3684,7 +3695,7 @@ local function showAsk()
 
         ask:SetFrameStrata("DIALOG")
 
-        ask.text = ask:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); ask.text:SetPoint("TOPLEFT", 14, -38); ask.text:SetPoint("RIGHT", -14, 0); ask.text:SetJustifyH("LEFT")
+        ask.text = ask:CreateFontString(nil, "OVERLAY", S.FONT); ask.text:SetPoint("TOPLEFT", 14, -38); ask.text:SetPoint("RIGHT", -14, 0); ask.text:SetJustifyH("LEFT")
         ask.yes = Button(ask, "Share", 76); ask.no = Button(ask, "Not now", 76)
 
         ask.yes:SetPoint("BOTTOMRIGHT", ask, "BOTTOM", -3, 10); ask.no:SetPoint("BOTTOMLEFT", ask, "BOTTOM", 3, 10)   -- centred pair, same as the invite prompt
@@ -3755,7 +3766,7 @@ function S.UI_AddPartner()
 
         frame.go:SetScript("OnClick", addTyped); frame.eb:SetScript("OnEnterPressed", addTyped); frame.eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
-        frame.hint = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.hint:SetPoint("TOPLEFT", 14, -66); frame.hint:SetPoint("RIGHT", -14, 0); frame.hint:SetJustifyH("LEFT"); frame.hint:SetTextColor(.6, .64, .74)
+        frame.hint = frame:CreateFontString(nil, "OVERLAY", S.FONT); frame.hint:SetPoint("TOPLEFT", 14, -66); frame.hint:SetPoint("RIGHT", -14, 0); frame.hint:SetJustifyH("LEFT"); frame.hint:SetTextColor(.6, .64, .74)
 
         frame.hint:SetText("Adds them on your side and sends an invite. They need to accept, unless you're already on their list.")
 
@@ -3768,8 +3779,8 @@ function S.UI_AddPartner()
 
             r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints(); r.bg:SetColorTexture(1, 1, 1, .04)
             r.dot = r:CreateTexture(nil, "ARTWORK"); r.dot:SetSize(8, 8); r.dot:SetPoint("LEFT", 6, 0)
-            r.name = r:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); r.name:SetPoint("LEFT", 20, 0); r.name:SetJustifyH("LEFT")
-            r.meta = r:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); r.meta:SetPoint("LEFT", r.name, "RIGHT", 8, 0); r.meta:SetTextColor(.6, .62, .7); r.meta:SetPoint("RIGHT", -92, 0); r.meta:SetJustifyH("LEFT"); r.meta:SetWordWrap(false)
+            r.name = r:CreateFontString(nil, "OVERLAY", S.FONT); r.name:SetPoint("LEFT", 20, 0); r.name:SetJustifyH("LEFT")
+            r.meta = r:CreateFontString(nil, "OVERLAY", S.FONT); r.meta:SetPoint("LEFT", r.name, "RIGHT", 8, 0); r.meta:SetTextColor(.6, .62, .7); r.meta:SetPoint("RIGHT", -92, 0); r.meta:SetJustifyH("LEFT"); r.meta:SetWordWrap(false)
             r.inv = Button(r, "Invite", 58); r.inv:SetPoint("RIGHT", -24, 0)
             r.x = CreateFrame("Button", nil, r); r.x:SetSize(18, 18); r.x:SetPoint("RIGHT", -2, 0)
             r.x.t = r.x:CreateFontString(nil, "OVERLAY", "GameFontNormal"); r.x.t:SetPoint("CENTER"); r.x.t:SetText("x"); r.x.t:SetTextColor(.6, .62, .7)
@@ -3778,15 +3789,15 @@ function S.UI_AddPartner()
             r.x:SetScript("OnLeave", function(self) self.t:SetTextColor(.6, .62, .7); GameTooltip:Hide() end)
             r.x:SetScript("OnClick", function() if r.who then S.Block(r.who); frame.refresh() end end)
 
-            r.head = r:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); r.head:SetPoint("LEFT", 4, -2); r.head:SetTextColor(.6, .64, .74)
+            r.head = r:CreateFontString(nil, "OVERLAY", S.FONT); r.head:SetPoint("LEFT", 4, -2); r.head:SetTextColor(.6, .64, .74)
             frame.rows[i] = r
         end
 
-        frame.empty = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.empty:SetPoint("TOPLEFT", 14, -118); frame.empty:SetPoint("RIGHT", -14, 0); frame.empty:SetJustifyH("LEFT"); frame.empty:SetTextColor(.6, .64, .74)
+        frame.empty = frame:CreateFontString(nil, "OVERLAY", S.FONT); frame.empty:SetPoint("TOPLEFT", 14, -118); frame.empty:SetPoint("RIGHT", -14, 0); frame.empty:SetJustifyH("LEFT"); frame.empty:SetTextColor(.6, .64, .74)
 
         frame.empty:SetText("No one yet. QuestiesBesties says a quiet hello to your party, guild and online friends; anyone who has it shows up here, and so do people with Sterling Quest Sync.")
 
-        frame.more = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.more:SetPoint("BOTTOMLEFT", 14, 10); frame.more:SetTextColor(.6, .64, .74)
+        frame.more = frame:CreateFontString(nil, "OVERLAY", S.FONT); frame.more:SetPoint("BOTTOMLEFT", 14, 10); frame.more:SetTextColor(.6, .64, .74)
 
         -- Fills the list of people found nearby
         frame.refresh = function()
@@ -3874,7 +3885,7 @@ local function showInvite()
 
         invWin:SetFrameStrata("DIALOG")
 
-        invWin.text = invWin:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); invWin.text:SetPoint("TOPLEFT", 14, -38); invWin.text:SetPoint("RIGHT", -14, 0); invWin.text:SetJustifyH("LEFT")
+        invWin.text = invWin:CreateFontString(nil, "OVERLAY", S.FONT); invWin.text:SetPoint("TOPLEFT", 14, -38); invWin.text:SetPoint("RIGHT", -14, 0); invWin.text:SetJustifyH("LEFT")
         invWin.yes = Button(invWin, "Accept", 76); invWin.no = Button(invWin, "Not now", 76)
 
         invWin.yes:SetPoint("BOTTOMRIGHT", invWin, "BOTTOM", -3, 10); invWin.no:SetPoint("BOTTOMLEFT", invWin, "BOTTOM", 3, 10)
@@ -4025,7 +4036,7 @@ local function BuildMain()
     buildGrip()
 
     -- the version sits beside the title in the small font, so the title row has room for Options and Help
-    main.ver = main.head:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); main.ver:SetText("v" .. ver); main.ver:SetTextColor(.53, .57, .65)
+    main.ver = main.head:CreateFontString(nil, "OVERLAY", S.FONT); main.ver:SetText("v" .. ver); main.ver:SetTextColor(.53, .57, .65)
 
     -- tabs: Blizzard's bottom tabs, hanging under the window
     main.Tabs = {}
@@ -4056,7 +4067,7 @@ local function BuildMain()
 
     main.notice:SetBackdropColor(.45, .12, .12, .95); main.notice:SetBackdropBorderColor(1, .4, .4, .6)
 
-    main.notice.text = main.notice:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); main.notice.text:SetPoint("LEFT", 10, 0); main.notice.text:SetPoint("RIGHT", -10, 0); main.notice.text:SetJustifyH("LEFT"); main.notice.text:SetTextColor(1, .85, .85); main.notice.text:SetWordWrap(false)
+    main.notice.text = main.notice:CreateFontString(nil, "OVERLAY", S.FONT); main.notice.text:SetPoint("LEFT", 10, 0); main.notice.text:SetPoint("RIGHT", -10, 0); main.notice.text:SetJustifyH("LEFT"); main.notice.text:SetTextColor(1, .85, .85); main.notice.text:SetWordWrap(false)
 
     main.notice:Hide()
 
@@ -4211,7 +4222,7 @@ local function UpdatePath(page)
     fitWindow(compact and 38 + 20 + 58 + 8 + 21 + 12)
 
     local maxRows = S.Opt("expanded", true) and pathRowsFit(page) or SHOW_SMALL
-    local gap = not compact and (page.rowGap or 18) or 18
+    local gap = not compact and (page.rowGap or ROW) or ROW
 
     if page.lastGap ~= gap then
         page.lastGap = gap
@@ -4219,7 +4230,7 @@ local function UpdatePath(page)
         for i, row in ipairs(page.rows) do row:ClearAllPoints(); row:SetPoint("TOPLEFT", page.card, "BOTTOMLEFT", 14, -16 - (i - 1) * gap); row:SetPoint("RIGHT", page, "RIGHT", -12, 0) end
     end
 
-    page.listArea:SetHeight(math.max(18, maxRows * gap))
+    page.listArea:SetHeight(math.max(ROW, maxRows * gap))
     page.more:SetText(compact and "More" or "Less")
 
     -- list window: by default the steps after the current one; wheel to look back at done steps
@@ -4261,14 +4272,14 @@ local function UpdatePath(page)
 
     -- the "earlier / more" line is gone: the scroll bar shows it, and the follow line says "step x of y"
     page.scrollHint:SetText("")
-    page.tlline:SetHeight(math.max(1, shown * (page.lastGap or 18) - 6))
+    page.tlline:SetHeight(math.max(1, shown * (page.lastGap or ROW) - 6))
 end
 
 -- The next free line in the Compare tab
 local function Line(page, idx)
     local l = page.lines[idx]
 
-    if not l then l = page.content:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); l:SetWidth(300); l:SetJustifyH("LEFT"); page.lines[idx] = l end
+    if not l then l = page.content:CreateFontString(nil, "OVERLAY", S.FONT); l:SetWidth(300); l:SetJustifyH("LEFT"); page.lines[idx] = l end
 
     l:Show(); return l
 end
@@ -4513,7 +4524,7 @@ function S.UI_Everyone()
         every.head.bg = every.head:CreateTexture(nil, "BACKGROUND"); every.head.bg:SetAllPoints(); every.head.bg:SetColorTexture(.24, .2, .13)
         every.head.cols = {}
         every.rows = {}
-        every.legend = every:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); every.legend:SetPoint("BOTTOMLEFT", 14, 10); every.legend:SetPoint("RIGHT", -14, 0); every.legend:SetJustifyH("LEFT"); every.legend:SetTextColor(.56, .6, .7)
+        every.legend = every:CreateFontString(nil, "OVERLAY", S.FONT); every.legend:SetPoint("BOTTOMLEFT", 14, 10); every.legend:SetPoint("RIGHT", -14, 0); every.legend:SetJustifyH("LEFT"); every.legend:SetTextColor(.56, .6, .7)
 
         every.legend:SetText("|cff7ee2a2done|r  |cfff3c56bready|r (complete, not turned in)  |cff8ab8ff3/8|r in log  |cff737a88-|r never had it.   Rows: |cffff9b92red|r = someone finished it and you haven't,  |cfff3c56byellow|r = you finished it and someone hasn't.  Dim columns are logs older than a day.")
 
@@ -4613,7 +4624,7 @@ function S.UI_Everyone()
     for i, person in ipairs(people) do
         local c = every.head.cols[i]
 
-        if not c then c = every.head:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); every.head.cols[i] = c end
+        if not c then c = every.head:CreateFontString(nil, "OVERLAY", "GameFontNormal"); every.head.cols[i] = c end
 
         c:ClearAllPoints(); c:SetPoint("LEFT", every.head, "LEFT", nameW + (i - 1) * COLW, 0); c:SetWidth(COLW); c:SetJustifyH("CENTER"); c:SetWordWrap(false)
         c:SetText(person.me and "You" or (S.PartnerLabel(person.name) .. (person.stale and "\n|cff8891a5" .. agoShort(person.snap.at) .. "|r" or ""))); c:SetTextColor(S.TR, S.TG, S.TB); c:Show()
@@ -4630,9 +4641,9 @@ function S.UI_Everyone()
         local r = every.rows[n]
 
         if not r then
-            r = CreateFrame("Frame", nil, every.content); r:SetHeight(18)
+            r = CreateFrame("Frame", nil, every.content); r:SetHeight(ROW)
             r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
-            r.title = r:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); r.title:SetPoint("LEFT", 4, 0); r.title:SetJustifyH("LEFT"); r.title:SetWordWrap(false)
+            r.title = r:CreateFontString(nil, "OVERLAY", S.FONT); r.title:SetPoint("LEFT", 4, 0); r.title:SetJustifyH("LEFT"); r.title:SetWordWrap(false)
             r.cells = {}
             every.rows[n] = r
         end
@@ -4646,7 +4657,7 @@ function S.UI_Everyone()
         for i = 1, #people do
             local cell = r.cells[i]
 
-            if not cell then cell = r:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); r.cells[i] = cell end
+            if not cell then cell = r:CreateFontString(nil, "OVERLAY", S.FONT); r.cells[i] = cell end
 
             cell:ClearAllPoints(); cell:SetPoint("LEFT", r, "LEFT", nameW + (i - 1) * COLW, 0); cell:SetWidth(COLW); cell:SetJustifyH("CENTER")
 
@@ -4661,7 +4672,7 @@ function S.UI_Everyone()
 
         r:Show()
 
-        y = y + 19
+        y = y + ROW + 1
     end
 
     every.content:SetHeight(math.max(y, 10))
@@ -4725,10 +4736,10 @@ function S.ShowMenu(items, anchor, level)
         local row = m.rows[i]
 
         if not row then
-            row = CreateFrame("Button", nil, m); row:SetHeight(18)
+            row = CreateFrame("Button", nil, m); row:SetHeight(ROW)
             row.hl = row:CreateTexture(nil, "HIGHLIGHT"); row.hl:SetAllPoints(); row.hl:SetColorTexture(S.AR, S.AG, S.AB, .18)
-            row.text = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.text:SetPoint("LEFT", 10, 0); row.text:SetJustifyH("LEFT")
-            row.arrow = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.arrow:SetPoint("RIGHT", -8, 0); row.arrow:SetText(">"); row.arrow:SetTextColor(.56, .6, .7)
+            row.text = row:CreateFontString(nil, "OVERLAY", S.FONT); row.text:SetPoint("LEFT", 10, 0); row.text:SetJustifyH("LEFT")
+            row.arrow = row:CreateFontString(nil, "OVERLAY", S.FONT); row.arrow:SetPoint("RIGHT", -8, 0); row.arrow:SetText(">"); row.arrow:SetTextColor(.56, .6, .7)
             row.check = row:CreateTexture(nil, "ARTWORK"); row.check:SetSize(14, 14); row.check:SetPoint("RIGHT", -6, 0); row.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
             row.box = row:CreateTexture(nil, "BORDER"); row.box:SetSize(18, 18); row.box:SetPoint("CENTER", row.check); row.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
             m.rows[i] = row
@@ -4736,7 +4747,7 @@ function S.ShowMenu(items, anchor, level)
 
         local pad = 7
 
-        row:ClearAllPoints(); row:SetPoint("TOPLEFT", pad, -pad - (i - 1) * 18); row:SetPoint("RIGHT", m, "RIGHT", -pad, 0)
+        row:ClearAllPoints(); row:SetPoint("TOPLEFT", pad, -pad - (i - 1) * ROW); row:SetPoint("RIGHT", m, "RIGHT", -pad, 0)
         row.text:SetText(item.text or "")
 
         if item.isTitle then row.text:SetTextColor(S.AR, S.AG, S.AB)
@@ -4773,7 +4784,7 @@ function S.ShowMenu(items, anchor, level)
 
     local pad2 = 14
 
-    m:SetSize(math.min(w, 320) + pad2, #items * 18 + pad2)
+    m:SetSize(math.min(w, 320) + pad2, #items * ROW + pad2)
     m:ClearAllPoints()
 
     if level > 1 then m:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, 4)
@@ -4795,7 +4806,7 @@ local function BuildSave()
 
     save:SetFrameStrata("DIALOG")
 
-    save.meta = save:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); save.meta:SetPoint("TOPLEFT", 14, -38); save.meta:SetTextColor(.56, .6, .7); save.meta:SetWidth(222); save.meta:SetJustifyH("LEFT")
+    save.meta = save:CreateFontString(nil, "OVERLAY", S.FONT); save.meta:SetPoint("TOPLEFT", 14, -38); save.meta:SetTextColor(.56, .6, .7); save.meta:SetWidth(222); save.meta:SetJustifyH("LEFT")
     save.eb = CreateFrame("EditBox", nil, save, "InputBoxTemplate"); save.eb:SetSize(216, 22); save.eb:SetPoint("TOPLEFT", 19, -60); save.eb:SetAutoFocus(true)
     save.ok = Button(save, "Save", 60); save.ok:SetPoint("BOTTOMLEFT", 12, 10)
     save.no = Button(save, "Discard", 64); save.no:SetPoint("LEFT", save.ok, "RIGHT", 4, 0)
@@ -4887,7 +4898,7 @@ local function BuildBox()
     if editBox.SetBlinkSpeed then editBox:SetBlinkSpeed(0.5) end
 
     -- the field lights up while it has focus and shows a placeholder when empty, so there's never any doubt it's active
-    box.placeholder = editBox:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); box.placeholder:SetPoint("TOPLEFT", 6, -5); box.placeholder:SetTextColor(.45, .5, .6); box.placeholder:SetText("Ctrl+V to paste here")
+    box.placeholder = editBox:CreateFontString(nil, "OVERLAY", S.FONT); box.placeholder:SetPoint("TOPLEFT", 6, -5); box.placeholder:SetTextColor(.45, .5, .6); box.placeholder:SetText("Ctrl+V to paste here")
 
     editBox:SetScript("OnEditFocusGained", function(self) if box.field then box.field:SetBackdropBorderColor(S.AR, S.AG, S.AB, 1); box.field:SetBackdropColor(0, 0, 0, .5) end; if self:GetText() == "" then box.placeholder:SetText("|cff8ab8ff|  |rCtrl+V to paste here") end end)
     editBox:SetScript("OnEditFocusLost", function(self) if box.field then box.field:SetBackdropBorderColor(.3, .35, .48, 1); box.field:SetBackdropColor(0, 0, 0, .35) end; box.placeholder:SetText("Ctrl+V to paste here") end)
@@ -4901,7 +4912,7 @@ local function BuildBox()
     editBox:SetScript("OnTextChanged", function(self) local height = sf:GetHeight(); if self:GetHeight() < height then self:SetHeight(height) end; box.placeholder:SetShown(self:GetText() == "" and box.ok:IsShown()) end)
     editBox:SetHeight(150)
 
-    box.hint = box:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); box.hint:SetPoint("TOPLEFT", 14, -38); box.hint:SetWidth(432); box.hint:SetJustifyH("LEFT"); box.hint:SetWordWrap(false); box.hint:SetTextColor(.72, .76, .85)
+    box.hint = box:CreateFontString(nil, "OVERLAY", S.FONT); box.hint:SetPoint("TOPLEFT", 14, -38); box.hint:SetWidth(432); box.hint:SetJustifyH("LEFT"); box.hint:SetWordWrap(false); box.hint:SetTextColor(.72, .76, .85)
     box.ok = Button(box, "Import", 80); box.ok:SetPoint("BOTTOMRIGHT", -14, 10)
 
     box.ok:SetScript("OnClick", function() S.ImportString(box.eb:GetText()); box:Hide() end)
@@ -4940,7 +4951,7 @@ local function TextField(parent, scrollName, placeholder)
     editBox:SetWidth(380); editBox:SetTextInsets(4, 4, 4, 4); editBox:SetTextColor(S.TR, S.TG, S.TB); editBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     sf:SetScrollChild(editBox)
 
-    local ph = editBox:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); ph:SetPoint("TOPLEFT", 6, -5); ph:SetTextColor(.45, .5, .6); ph:SetText(placeholder or "")
+    local ph = editBox:CreateFontString(nil, "OVERLAY", S.FONT); ph:SetPoint("TOPLEFT", 6, -5); ph:SetTextColor(.45, .5, .6); ph:SetText(placeholder or "")
 
     editBox:SetScript("OnEditFocusGained", function() field:SetBackdropBorderColor(S.AR, S.AG, S.AB, 1); field:SetBackdropColor(0, 0, 0, .5) end)
     editBox:SetScript("OnEditFocusLost", function() field:SetBackdropBorderColor(.3, .35, .48, 1); field:SetBackdropColor(0, 0, 0, .35) end)
@@ -5061,9 +5072,9 @@ function S.UI_Offline(name, text)
 
         frame:SetFrameStrata("DIALOG")
 
-        frame.hint = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.hint:SetPoint("TOPLEFT", 14, -38); frame.hint:SetJustifyH("LEFT"); frame.hint:SetTextColor(.72, .76, .85); frame.hint:SetWordWrap(false)
+        frame.hint = frame:CreateFontString(nil, "OVERLAY", S.FONT); frame.hint:SetPoint("TOPLEFT", 14, -38); frame.hint:SetJustifyH("LEFT"); frame.hint:SetTextColor(.72, .76, .85); frame.hint:SetWordWrap(false)
 
-        frame.hint:SetText("Sync without being online together: send your string, paste theirs.")
+        frame.hint:SetText("Not online together? Swap strings.")
 
         frame.pick = Dropdown(frame, 130, function() return frame.who and S.PartnerLabel(frame.who) or "pick a partner" end, function()
             local items = {}
@@ -5080,11 +5091,11 @@ function S.UI_Offline(name, text)
         frame.pick:SetPoint("TOPRIGHT", -14, -34)
         frame.hint:SetPoint("RIGHT", frame.pick, "LEFT", -8, 0)
 
-        frame.keyLine = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.keyLine:SetPoint("TOPLEFT", 14, -62); frame.keyLine:SetPoint("RIGHT", -14, 0); frame.keyLine:SetJustifyH("LEFT"); frame.keyLine:SetHeight(24); frame.keyLine:SetJustifyV("TOP")
+        frame.keyLine = frame:CreateFontString(nil, "OVERLAY", S.FONT); frame.keyLine:SetPoint("TOPLEFT", 14, -62); frame.keyLine:SetPoint("RIGHT", -14, 0); frame.keyLine:SetJustifyH("LEFT"); frame.keyLine:SetHeight(24); frame.keyLine:SetJustifyV("TOP")
 
         -- your string
         frame.outHead = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal"); frame.outHead:SetPoint("TOPLEFT", 14, -94); frame.outHead:SetText("Your string"); frame.outHead:SetTextColor(S.LabelColor())
-        frame.outInfo = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.outInfo:SetPoint("TOPLEFT", frame.outHead, "TOPRIGHT", 10, -1); frame.outInfo:SetPoint("RIGHT", -14, 0); frame.outInfo:SetJustifyH("RIGHT"); frame.outInfo:SetTextColor(.56, .6, .7); frame.outInfo:SetWordWrap(false)
+        frame.outInfo = frame:CreateFontString(nil, "OVERLAY", S.FONT); frame.outInfo:SetPoint("TOPLEFT", frame.outHead, "TOPRIGHT", 10, -1); frame.outInfo:SetPoint("RIGHT", -14, 0); frame.outInfo:SetJustifyH("RIGHT"); frame.outInfo:SetTextColor(.56, .6, .7); frame.outInfo:SetWordWrap(false)
         frame.out = TextField(frame, "QuestiesBestiesOfflineOut", "Press Make string")
 
         frame.out.sf:SetPoint("TOPLEFT", 18, -116); frame.out.sf:SetPoint("TOPRIGHT", -36, -116); frame.out.sf:SetHeight(72)
@@ -5116,7 +5127,7 @@ function S.UI_Offline(name, text)
         frame.inn.sf:SetPoint("TOPLEFT", 18, -256); frame.inn.sf:SetPoint("TOPRIGHT", -36, -256); frame.inn.sf:SetHeight(72)
         frame.inn.eb:SetScript("OnTextChanged", function(self) frame.inn.placeholder:SetShown(self:GetText() == "") end)
 
-        frame.result = frame:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.result:SetPoint("TOPLEFT", 14, -338); frame.result:SetPoint("RIGHT", -14, 0); frame.result:SetJustifyH("LEFT"); frame.result:SetJustifyV("TOP"); frame.result:SetHeight(48)
+        frame.result = frame:CreateFontString(nil, "OVERLAY", S.FONT); frame.result:SetPoint("TOPLEFT", 14, -338); frame.result:SetPoint("RIGHT", -14, 0); frame.result:SetJustifyH("LEFT"); frame.result:SetJustifyV("TOP"); frame.result:SetHeight(48)
         frame.imp = Button(frame, "Import", 80); frame.imp:SetPoint("BOTTOMRIGHT", -14, 10)
 
         frame.imp:SetScript("OnClick", function() offlineImport(frame) end)

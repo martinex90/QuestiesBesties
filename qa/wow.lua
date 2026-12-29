@@ -8,7 +8,7 @@ FRAMES = {}          -- frames only (kept for the older scenario files)
 
 local FONT =
 {       -- average glyph width, line height
-    GameFontNormalSmall = { 5.7, 12 }, GameFontHighlightSmall = { 5.7, 12 }, QuestiesBestiesFontSmall = { 5.7, 12 },
+    GameFontNormalSmall = { 5.7, 12 }, GameFontHighlightSmall = { 5.7, 12 },
     GameFontNormal = { 6.7, 14 }, GameFontHighlight = { 6.7, 14 }, QuestiesBestiesFont = { 6.7, 14 },
     GameFontNormalLarge = { 8.8, 18 }, ChatFontSmall = { 6.2, 13 }, QuestTitleFont = { 9, 20 }, QuestFont = { 6.9, 15 },
 }

@@ -186,8 +186,8 @@ check("hovering an item shows it", do('return SHOWN') == 801)
 do('S.snaps["Brannoc Ashvale"].completed[90] = nil; S.snaps["Brannoc Ashvale"].log[90] = { title = "Long Road", objs = { "2/5 Shiny Scales" } }; S.snaps["Brannoc Ashvale"].seq = 9; S.UI_Update()')
 check("the chips keep up while it's open", chips()[1] == ("Brannoc", "log"), chips())
 do('S.snaps["Brannoc Ashvale"].completed[90] = true; S.snaps["Brannoc Ashvale"].log[90] = nil; S.snaps["Brannoc Ashvale"].seq = 10')
-do('UIParent.GetHeight = function() return 520 end; S.UI_Update()')
-check("a low screen: lower maps, so it still fits", do('return QuestiesBestiesDetails:GetHeight()') <= 520 or do('return QuestiesBestiesDetails.blocks[1].map:GetHeight()') == 90, (do('return QuestiesBestiesDetails:GetHeight()'), do('return QuestiesBestiesDetails.blocks[1].map:GetHeight()')))
+do('UIParent.GetHeight = function() return 570 end; S.UI_Update()')
+check("a low screen: lower maps, so it still fits", do('return QuestiesBestiesDetails:GetHeight()') <= 570 or do('return QuestiesBestiesDetails.blocks[1].map:GetHeight()') == 90, (do('return QuestiesBestiesDetails:GetHeight()'), do('return QuestiesBestiesDetails.blocks[1].map:GetHeight()')))
 do('UIParent.GetHeight = nil; S.UI_Update(); S.UI_QuestDetails(90)')
 
 # --- the full text folds out

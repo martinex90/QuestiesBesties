@@ -1,4 +1,4 @@
-# The main window's corner grip: drag it for a bigger window (860 x 510 at first, 380 to 1300 wide, never more than the screen), and every tab
+# The main window's corner grip: drag it for a bigger window (920 x 560 at first, 380 to 1300 wide, never more than the screen), and every tab
 # fills the room with more rows. The size is remembered, a double-click puts the standard size back, "Less" on Path still
 # shrinks it, and a locked window has no grip. At the standard size nothing looks different.
 import sim, re
@@ -52,7 +52,7 @@ end
 return table.concat(bad, " ")''')
 
 base = counts()
-check("standard size at first", size() == (860, 510), size())
+check("standard size at first", size() == (920, 560), size())
 check("the rows it always had", base["zones"] == 5 and base["sync"] == 6, base)
 check("the grip is there", do('return QuestiesBestiesFrame.grip:IsShown()'))
 do('S.UI_Tab("catchup"); S.UI_Update()')
@@ -92,7 +92,7 @@ do('QuestiesBestiesDB.opts.lock = false; S.UI_ApplyOptions()')
 check("unlocked: it's back", do('return QuestiesBestiesFrame.grip:IsShown()'))
 sim.pump(1)
 do('S.UI_Tab("catchup"); local g = QuestiesBestiesFrame.grip; g._scripts.OnMouseDown(g, "LeftButton"); g._scripts.OnMouseUp(g, "LeftButton"); g._scripts.OnMouseDown(g, "LeftButton"); g._scripts.OnMouseUp(g, "LeftButton")')
-check("double-click: the standard size", size() == (860, 510) and do('return QuestiesBestiesDB.opts.size') is None, size())
+check("double-click: the standard size", size() == (920, 560) and do('return QuestiesBestiesDB.opts.size') is None, size())
 check("with the rows it always had", counts() == base, (counts(), base))
 check("no errors", P.errors() == 0, P.errors())
 
@@ -101,10 +101,10 @@ P = player("size = { 9000, 3000 }"); L, S = P.L, P.S
 do(SETUP)
 check("a saved size is kept within the screen", size() == (1300, 768), size())
 do('QuestiesBestiesDB.opts.scale = 1.5; S.UI_ApplyOptions()')
-check("and shrinks with a bigger Window size setting", size()[1] < 768 and size()[1] >= 510, size())
+check("and shrinks with a bigger Window size setting", size()[1] < 768 and size()[1] >= 560, size())
 P = player("mainW = 370, mainH = 640"); L, S = P.L, P.S
 do(SETUP)
-check("a size from before the map moved in: the standard one", size() == (860, 510), size())
+check("a size from before the map moved in: the standard one", size() == (920, 560), size())
 P = player("size = { 480, 640 }"); L, S = P.L, P.S
 do(SETUP)
 check("your size is back after a relog", size() == (480, 640), size())

@@ -584,12 +584,16 @@ local function isGrey(qid, myLevel, range)
     return type(level) == "number" and level > 0 and myLevel - level > range
 end
 
--- The levels of these quests: the lowest, the highest and the one nearest yours. nil when Questie knows none (or they all scale).
-local function levelSpan(quests, myLevel)
+-- A quest's level, as Questie has it
+local function paperLevel(qid) return Q(qid, "questLevel") end
+
+-- The levels of these quests, which levelFor gives for one: the lowest, the highest and the one nearest yours. nil when none is
+-- known (or they all scale).
+local function levelSpan(quests, levelFor, myLevel)
     local low, high, near
 
-    for _, qid in ipairs(quests) do
-        local level = Q(qid, "questLevel")
+    for _, quest in ipairs(quests) do
+        local level = levelFor(quest)
 
         if type(level) == "number" and level > 0 then
             low, high = math.min(low or level, level), math.max(high or level, level)
@@ -713,7 +717,7 @@ function S.CatchupZones(partner)
 
         table.sort(list)
 
-        zones[#zones + 1] = { key = area, map = map, name = S.CatchupZoneName(area), quests = list, count = #list, levels = levelSpan(list, myLevel) }
+        zones[#zones + 1] = { key = area, map = map, name = S.CatchupZoneName(area), quests = list, count = #list, levels = levelSpan(list, paperLevel, myLevel) }
     end
 
     table.sort(zones, function(a, b) return a.name < b.name end)
@@ -2319,12 +2323,10 @@ local function legsFrom(visits, from)
         leg.quests = {}
 
         for _, stop in ipairs(visit.stops) do
-            local level = levelOf(stop.it)
-
             if not seen[stop.it.qid] then seen[stop.it.qid] = true; leg.quests[#leg.quests + 1] = stop.it end
-
-            if level > 0 then leg.low, leg.high = math.min(leg.low or level, level), math.max(leg.high or level, level) end
         end
+
+        leg.levels = levelSpan(leg.quests, levelOf, UnitLevel("player") or 0)
 
         legs[#legs + 1] = leg
     end

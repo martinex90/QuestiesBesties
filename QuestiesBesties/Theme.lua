@@ -15,17 +15,17 @@ function S.Accent() return S.AR, S.AG, S.AB end
 -- Body text: Blizzard's pure white hurts on dark panels, so this is a warm off-white.
 S.TR, S.TG, S.TB, S.TEXT_HEX = .9, .87, .8, "|cffe6deca"
 
--- Our own font objects (same fonts as the game's, our text colour). Fall back to the game's names.
-S.FONT_SMALL, S.FONT = "GameFontHighlightSmall", "GameFontHighlight"
+-- Our own font object: what the game's windows use, in our text colour. Falls back to the game's name for it.
+S.FONT = "GameFontHighlight"
 
 do
-    local ok1, f1 = pcall(CreateFont, "QuestiesBestiesFontSmall")
-    local ok2, f2 = pcall(CreateFont, "QuestiesBestiesFont")
+    local ok, font = pcall(CreateFont, "QuestiesBestiesFont")
 
-    if ok1 and type(f1) == "table" and f1.SetFontObject then f1:SetFontObject("GameFontHighlightSmall"); S.FONT_SMALL = "QuestiesBestiesFontSmall"; S.fontSmall = f1 end
-    if ok2 and type(f2) == "table" and f2.SetFontObject then f2:SetFontObject("GameFontHighlight"); S.FONT = "QuestiesBestiesFont"; S.font = f2 end
-    if S.fontSmall then pcall(S.fontSmall.SetTextColor, S.fontSmall, S.TR, S.TG, S.TB) end
-    if S.font then pcall(S.font.SetTextColor, S.font, S.TR, S.TG, S.TB) end
+    if ok and type(font) == "table" and font.SetFontObject then
+        font:SetFontObject("GameFontHighlight"); pcall(font.SetTextColor, font, S.TR, S.TG, S.TB)
+
+        S.FONT = "QuestiesBestiesFont"
+    end
 end
 
 -- Label colour: gold, like "Health:"
@@ -166,7 +166,7 @@ function S.TitleBar(frame, title)
 
     frame.title:SetTextColor(1, .82, 0)
 
-    frame.right = head:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.right:SetPoint("RIGHT", head, "RIGHT", -34, 0); frame.right:SetTextColor(.65, .7, .8)
+    frame.right = head:CreateFontString(nil, "OVERLAY", S.FONT); frame.right:SetPoint("RIGHT", head, "RIGHT", -34, 0); frame.right:SetTextColor(.65, .7, .8)
 
     -- a long title is cut short instead of running under whatever sits on the right of the title bar
     frame.title:SetPoint("RIGHT", frame.right, "LEFT", -8, 0); frame.title:SetJustifyH("LEFT"); frame.title:SetWordWrap(false)

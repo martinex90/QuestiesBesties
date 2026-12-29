@@ -178,7 +178,7 @@ def boxes(w, h):
 for _, c in ipairs(page._children) do if c._scripts and c._scripts.OnMouseWheel then view = c elseif rawget(c, "empty") then list = c end end
 local out = {}; for i, o in ipairs({ page, view, list }) do local r = GEOM.rect(o); out[i] = { r[1], r[2], r[3], r[4] } end return out''')
     return [tuple(x.values()) for x in r.values()]
-for w, h in ((860, 510), (380, 510), (620, 760), (1200, 760)):
+for w, h in ((920, 560), (380, 560), (620, 760), (1200, 760)):
     page, view, listed = boxes(w, h)
     lo, hi = (min(view[0], view[2]), min(view[1], view[3])), (max(view[0], view[2]), max(view[1], view[3]))
     pl, ph = (min(page[0], page[2]), min(page[1], page[3])), (max(page[0], page[2]), max(page[1], page[3]))

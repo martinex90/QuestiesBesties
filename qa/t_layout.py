@@ -56,7 +56,7 @@ for tab in ["catchup", "path", "sync"]:
     do(f'S.UI_Tab("{tab}"); S.UI_Update()')
     audit("QuestiesBestiesFrame", "main/" + tab)
 # the same tabs in a window dragged as big and as narrow as it goes
-for name, w, h in (("big", 760, 768), ("narrow", 380, 510)):
+for name, w, h in (("big", 760, 768), ("narrow", 380, 560)):
     do(f'QuestiesBestiesDB.opts.size = {{ {w}, {h} }}')
     for tab in ["catchup", "path", "map", "sync"]:
         do(f'S.UI_Tab("{tab}"); S.UI_Update(); S.UI_Update()'); sim.pump(1)
