@@ -98,6 +98,9 @@ can = lambda who, qid: tuple(do('return { S.CatchupCan("%s", %d) }' % (who, qid)
 check("they can't: it says why", can(YSO, 73) == (False, "needs lvl 50") and can(YSO, 64) == (False, "Warrior only") and can(YSO, 66)[1] == "after Right Branch", [can(YSO, q) for q in (73, 64, 66)])
 do('QUESTIE_Q[72].requiredRaces = 4; S.FindPartner("%s").race = "Dwarf"' % YSO); dwarf = can(YSO, 72)[0]
 do('S.FindPartner("%s").race = "Gnome"' % YSO); gnome = can(YSO, 72)[0]
+elf = []
+for flag, race in ((8, "Night Elf"), (16, "Night Elf"), (16, "Undead"), (4294967296, "Skyborne"), (8, "Skyborne")): do('QUESTIE_Q[72].requiredRaces = %d; S.snaps["%s"].seq = S.snaps["%s"].seq + 1; S.FindPartner("%s").race = "%s"' % (flag, YSO, YSO, YSO, race)); elf.append(can(YSO, 72)[0])
+check("a race by the name partners send it", elf == [True, False, True, True, False], elf)
 do('S.FindPartner("%s").race = nil' % YSO); check("another race can't; one we don't know may", (dwarf, gnome, can(YSO, 72)[0]) == (True, False, True), (dwarf, gnome))
 do('QUESTIE_Q[72].requiredRaces = nil')
 do('QUESTIE_Q[96] = { name = "Swapped", zoneOrSort = 500, requiredLevel = 30, exclusiveTo = { 70 } }; QUESTIE_Q[97] = { name = "After Swapped", zoneOrSort = 500, requiredLevel = 30, preQuestGroup = { 96 } }')

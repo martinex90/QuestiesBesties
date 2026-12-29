@@ -2647,9 +2647,14 @@ end
 local RACE_FLAGS = { Human = { 1 }, Orc = { 2 }, Dwarf = { 4 }, NightElf = { 8 }, Scourge = { 16 }, Tauren = { 32 }, Gnome = { 64 }, Troll = { 128 },
     SkyborneElf = { 4294967296, 8589934592 } }
 
--- Can a character of this race take the quest? Yes when the quest has no race limit or the race is unknown.
-local function theirRaceOK(qid, raceToken)
-    local flags, bits = Q(qid, "requiredRaces"), raceToken and RACE_FLAGS[raceToken]
+-- Can a character of this race take the quest? Yes when the quest has no race limit or the race is unknown. Partners send their
+-- race by its name, "Night Elf", not by the token.
+local function theirRaceOK(qid, race)
+    local flags, token = Q(qid, "requiredRaces"), S.NormRace(race)
+
+    for one, raceName in pairs(S.RACE_NAME) do if raceName == race then token = one end end
+
+    local bits = token and RACE_FLAGS[token]
 
     if type(flags) ~= "number" or flags <= 0 or not bits then return true end
 
