@@ -300,9 +300,9 @@ plan = lambda: [(str(r.text.GetText(r.text)), str(r.meta.GetText(r.meta)), str(r
 check("picked: it says it's working on it", "Working out the path" in g.do('return S.UI_Page("catchup").planEmpty:GetText()'))
 g.wait(); p = plan()
 check("then the zones in path order, with steps and levels", [t[0][:2] for t in p if ".  |cfff3c56b" in t[0]] == ["1.", "2.", "3.", "4."] and "Riverglades" in p[0][0] and "Stranglethorn Vale" in p[-1][0] and p[0][1:] == ("4 steps", "36"), p)
-check("the first stop shows its quests and what you do for them", "Chain One" in p[1][0] and p[1][1] == "pick up" and "Loner Here" in p[2][0] and p[2][1] == "pick up, do, turn in" and "Riverpaw Hollow" in p[3][0], p)
+check("the first stop shows its quests, only by name", "Chain One" in p[1][0] and p[1][1] == "" and "Loner Here" in p[2][0] and p[2][1] == "" and "Riverpaw Hollow" in p[3][0], p)
 click = lambda text: g.do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.text:GetText():find("%s", 1, true) then r:GetScript("OnClick")(r) return true end end' % text)
-click("Riverpaw Hollow"); p = plan(); check("a click on a stop shows its quests", len(p) == 9 and "Chain One" in p[4][0] and p[4][1] == "turn in" and "Chain Two" in p[5][0], p)
+click("Riverpaw Hollow"); p = plan(); check("a click on a stop shows its quests", len(p) == 9 and "Chain One" in p[4][0] and p[4][1] == "" and "Chain Two" in p[5][0], p)
 click("1.  "); click("Riverpaw Hollow"); check("another click hides them", len(plan()) == 4, plan())
 click("Stranglethorn Vale"); check("the last one too", len(plan()) == 5 and "Loner Far" in plan()[4][0], plan())
 click("Loner Far"); check("a click on a quest under a stop opens its details", g.do('return QuestiesBestiesDetails ~= nil and QuestiesBestiesDetails:IsShown() and QuestiesBestiesDetails.qid') == 55)
@@ -379,7 +379,7 @@ g = Game({ q: dict(name="Many %d" % q, zone=random.Random(q).choice([HERE, THERE
 g.do('S.UI_Toggle(true); S.UI_Tab("catchup"); S.UI_Page("catchup").zone = "all"; S.UI_Update()'); g.wait(5)
 g.do('S.CatchupPick("%s"); S.UI_Update()' % both); g.wait(5); g.do('S.CatchupPick("%s"); S.UI_Update()' % BRAN); g.wait(5); g.do('S.CatchupPick("%s"); S.UI_Update()' % both)
 g.wait(3000); legs = g.do('return S.CatchupOverview("%s").legs' % both)
-check("ticks while it's working: the list for the last ones", legs is not None and len({ int(q.it.qid) for l in legs.values() for q in l.quests.values() }) == 120 and "120 quests" in g.do('return S.UI_Page("catchup").summary:GetText()'), g.do('return S.UI_Page("catchup").summary:GetText()'))
+check("ticks while it's working: the list for the last ones", legs is not None and len({ int(q.qid) for l in legs.values() for q in l.quests.values() }) == 120 and "120 quests" in g.do('return S.UI_Page("catchup").summary:GetText()'), g.do('return S.UI_Page("catchup").summary:GetText()'))
 check("no errors", g.P.errors() == 0)
 
 # for any two partners: the same path as for one who did it all

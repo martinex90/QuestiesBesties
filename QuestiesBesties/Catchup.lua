@@ -2304,10 +2304,7 @@ local function measure(visit)
     return learned
 end
 
--- What you do for a quest at a stop, in the list
-local WHAT = { pickup = "pick up", ["do"] = "do", turnin = "turn in" }
-
--- Path legs from visits, starting at the given one. leg.quests = the quests at that stop: { { it =, what = "pick up, do" } }
+-- Path legs from visits, starting at the given one. leg.quests = the quests at that stop
 local function legsFrom(visits, from)
     local legs = {}
 
@@ -2315,7 +2312,7 @@ local function legsFrom(visits, from)
         local visit = visits[i]
         local leg = { n = i, title = visit.map > 0 and S.MapName(visit.map) or visit.map < 0 and S.CatchupZoneName(-visit.map) or "Elsewhere", sub = "", time = "", steps = {}, map = visit.map }
 
-        local quests = {}
+        local seen = {}
 
         emitAll(leg, visit.stops)
 
@@ -2324,11 +2321,7 @@ local function legsFrom(visits, from)
         for _, stop in ipairs(visit.stops) do
             local level = levelOf(stop.it)
 
-            local quest = quests[stop.it.qid]
-
-            if not quest then quest = { it = stop.it }; quests[stop.it.qid] = quest; leg.quests[#leg.quests + 1] = quest end
-
-            quest.what = (quest.what and quest.what .. ", " or "") .. WHAT[stop.kind]
+            if not seen[stop.it.qid] then seen[stop.it.qid] = true; leg.quests[#leg.quests + 1] = stop.it end
 
             if level > 0 then leg.low, leg.high = math.min(leg.low or level, level), math.max(leg.high or level, level) end
         end

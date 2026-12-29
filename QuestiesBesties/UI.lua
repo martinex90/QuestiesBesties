@@ -2899,7 +2899,7 @@ local function UpdateCatchup(page)
 
         flat[#flat + 1] = { leg = leg, n = i, stop = stop }
 
-        if stop.open then for _, quest in ipairs(leg.quests or {}) do put({ it = quest.it, what = quest.what, x = 20 }) end end
+        if stop.open then for _, item in ipairs(leg.quests or {}) do put({ it = item, atStop = true, x = 20 }) end end
     end
 
     local visible = math.floor((page.plan:GetHeight() or 200) / page.PH)
@@ -2934,9 +2934,8 @@ local function UpdateCatchup(page)
             -- a step of an open chain, with its zone when that's another one
             fitRow(page, r, columns, row.x, S.TEXT_HEX .. row.step .. ".  " .. item.name .. "|r", nil, item.zone and item.zone ~= plan.zone.name and item.zone or nil)
             r.lvl:SetText(levelText(item))
-        elseif row.what then
-            -- a quest under its stop: what you do for it there
-            fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r", nil, row.what)
+        elseif row.atStop then
+            fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r")
             r.lvl:SetText("")
         else
             local chain = item.state ~= "other" and S.CatchupChain(who, item.qid, item.chain)
