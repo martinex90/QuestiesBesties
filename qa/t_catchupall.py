@@ -299,7 +299,7 @@ g.do('local page = S.UI_Page("catchup"); page.zoneRows[1]:GetScript("OnClick")(p
 plan = lambda: [(str(r.text.GetText(r.text)), str(r.meta.GetText(r.meta)), str(r.lvl.GetText(r.lvl))) for r in g.do('return S.UI_Page("catchup").planRows').values() if r.IsShown(r)]
 check("picked: it says it's working on it", "Working out the path" in g.do('return S.UI_Page("catchup").planEmpty:GetText()'))
 g.wait(); p = plan()
-check("then the zones in path order, with steps and levels", [t[0].split("|r ")[1][:2] for t in p if ".  |c" in t[0]] == ["1.", "2.", "3.", "4."] and "Riverglades" in p[0][0] and "Stranglethorn Vale" in p[-1][0] and p[0][1:] == ("4 steps", "36"), p)
+check("then the zones in path order, with steps and levels", [t[0][:2] for t in p if ".  |cfff3c56b" in t[0]] == ["1.", "2.", "3.", "4."] and "Riverglades" in p[0][0] and "Stranglethorn Vale" in p[-1][0] and p[0][1:] == ("4 steps", "36"), p)
 check("the first stop shows its quests and what you do for them", "Chain One" in p[1][0] and p[1][1] == "pick up" and "Loner Here" in p[2][0] and p[2][1] == "pick up, do, turn in" and "Riverpaw Hollow" in p[3][0], p)
 click = lambda text: g.do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.text:GetText():find("%s", 1, true) then r:GetScript("OnClick")(r) return true end end' % text)
 click("Riverpaw Hollow"); p = plan(); check("a click on a stop shows its quests", len(p) == 9 and "Chain One" in p[4][0] and p[4][1] == "turn in" and "Chain Two" in p[5][0], p)

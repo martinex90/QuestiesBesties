@@ -2009,6 +2009,9 @@ local WHO_MOST = 4
 -- The narrowest column there: room for "12/20"
 local MARK_W = 32
 
+-- The room for the + or - at the end of a row
+local FOLD_W = 18
+
 -- What the marks in those columns mean
 local LEGEND = { { "|TInterface\\Buttons\\UI-CheckBox-Check:14|t", "turned in" }, { "?", "ready to turn in" }, { "3/8", "in the log, 3 of 8 done" }, { "!", "you can pick it up" }, { "-", "not started" } }
 
@@ -2160,7 +2163,7 @@ local function BuildCatchup(page)
     page.hdr = CreateFrame("Frame", nil, page); page.hdr:SetPoint("TOPLEFT", page.zoneBox, "BOTTOMLEFT", 0, -24); page.hdr:SetPoint("RIGHT", 0, 0); page.hdr:SetHeight(14)
 
     local h1 = page.hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); h1:SetPoint("LEFT", 4, 0); h1:SetText("Quest"); h1:SetTextColor(S.Accent())
-    local h3 = page.hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); h3:SetPoint("RIGHT", -14, 0); h3:SetWidth(34); h3:SetJustifyH("RIGHT"); h3:SetText("Lvl"); h3:SetTextColor(S.Accent())
+    local h3 = page.hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); h3:SetPoint("RIGHT", -14 - FOLD_W, 0); h3:SetWidth(34); h3:SetJustifyH("RIGHT"); h3:SetText("Lvl"); h3:SetTextColor(S.Accent())
 
     page.hdrLvl = h3
 
@@ -2210,20 +2213,24 @@ local function BuildCatchup(page)
 
         -- three columns: quest (takes what it needs, capped), starts at (the rest), level (fixed)
         row.text = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.text:SetPoint("LEFT", 4, 0); row.text:SetJustifyH("LEFT"); row.text:SetWordWrap(false)
-        row.lvl = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.lvl:SetPoint("RIGHT", -4, 0); row.lvl:SetWidth(34); row.lvl:SetJustifyH("RIGHT"); row.lvl:SetWordWrap(false)
+        row.lvl = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.lvl:SetPoint("RIGHT", -4 - FOLD_W, 0); row.lvl:SetWidth(34); row.lvl:SetJustifyH("RIGHT"); row.lvl:SetWordWrap(false)
         row.meta = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.meta:SetPoint("LEFT", row.text, "RIGHT", 8, 0); row.meta:SetPoint("RIGHT", row.lvl, "LEFT", -8, 0); row.meta:SetJustifyH("RIGHT"); row.meta:SetWordWrap(false); row.meta:SetTextColor(.7, .74, .84)
         row.step = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.step:SetPoint("LEFT", row.text, "RIGHT", 6, 0); row.step:SetWordWrap(false); row.step:SetTextColor(.54, .58, .66)
         row.here = row:CreateTexture(nil, "BACKGROUND"); row.here:SetAllPoints(); row.here:SetColorTexture(1, 1, 1, .06); row.here:Hide()
 
         row.marks = {}
 
-        -- the + in front of a quest that's part of a chain opens it, the - closes it
-        row.fold = CreateFrame("Button", nil, row); row.fold:SetPoint("LEFT", 0, 0); row.fold:SetSize(28, PH); row.fold:Hide()
-        row.fold.label = row.fold:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.fold.label:SetPoint("LEFT", 4, 0); row.fold.label:SetTextColor(1, .82, 0)
+        -- the + at the end opens a quest's chain or a stop of the path, the - closes it: the ones the game's own lists have
+        row.fold = CreateFrame("Button", nil, row); row.fold:SetPoint("RIGHT", 0, 0); row.fold:SetSize(FOLD_W + 4, PH); row.fold:Hide()
+        row.fold.icon = row.fold:CreateTexture(nil, "ARTWORK"); row.fold.icon:SetPoint("CENTER", 0, 0)
+        row.fold.glow = row.fold:CreateTexture(nil, "HIGHLIGHT"); row.fold.glow:SetAllPoints(row.fold.icon); row.fold.glow:SetBlendMode("ADD"); row.fold.glow:SetAlpha(.4)
 
-        row.fold:SetScript("OnClick", function() if not row.it then return end; page.openChains[row.it.qid] = not page.openChains[row.it.qid] or nil; S.UI_Update() end)
-        row.fold:SetScript("OnEnter", function(self) self.label:SetTextColor(1, 1, 1) end)
-        row.fold:SetScript("OnLeave", function(self) self.label:SetTextColor(1, .82, 0) end)
+        row.fold:SetScript("OnClick", function()
+            if row.leg then page.unfolded[row.leg.key] = not row.leg.open
+            elseif row.it then page.openChains[row.it.qid] = not page.openChains[row.it.qid] or nil end
+
+            S.UI_Update()
+        end)
 
         -- a small "(hide)" right after the "Not available to you (N)" heading: turns on Options > Sync > hide unavailable quests
         row.hide = CreateFrame("Button", nil, row); row.hide:SetPoint("LEFT", row.text, "RIGHT", 4, 0); row.hide:SetHeight(PH)
@@ -2278,6 +2285,10 @@ local function BuildCatchup(page)
 
                 if sp then GameTooltip:AddDoubleLine("Prerequisite starts at", S.SpotText(sp), .56, .6, .7, .9, .92, 1) end
             end
+
+            local chain = item.state and item.state ~= "other" and S.CatchupChain(S.catchupWho, item.qid, item.chain)
+
+            if chain then GameTooltip:AddLine(("Step %d of %d of its chain"):format(chain.at, #chain), .56, .6, .7) end
 
             for _, line in ipairs(partnerLines(S.catchupWho, item.qid)) do GameTooltip:AddLine(line, .7, .74, .84) end
 
@@ -2434,19 +2445,44 @@ local function fillMarks(r, columns, qid, canTake)
     end
 end
 
--- Shares a row's width between the quest's name, "step 2 of 4" and the reason you can't take it. The step is left out when
--- the reason needs the room. columns: what the marks take, or nil without them.
+-- Shows a row's + (closed) or - (open), or neither for nil
+local function setFold(r, open)
+    r.fold:SetShown(open ~= nil)
+
+    if open == nil then return end
+
+    local atlas = C_Texture and C_Texture.GetAtlasInfo
+    local plus, own = atlas and atlas("common-button-list-plus"), atlas and atlas("common-button-list-" .. (open and "minus" or "plus"))
+
+    for _, texture in ipairs({ r.fold.icon, r.fold.glow }) do
+        if plus and own and texture:SetAtlas(open and "common-button-list-minus" or "common-button-list-plus") ~= false then
+            -- both by the size of the +, so the - keeps its shape
+            local scale = 14 / math.max(plus.width, plus.height)
+
+            texture:SetSize(own.width * scale, own.height * scale)
+        else texture:SetTexture("Interface\\Buttons\\UI-" .. (open and "Minus" or "Plus") .. "Button-Up"); texture:SetSize(14, 14) end
+    end
+end
+
+-- Shares a row's width between the quest's name, "step 2 of 4" and the reason you can't take it. The step gets shorter,
+-- "2 of 4", or is left out when they need the room; it's in the tooltip too. columns: what the marks take, or nil without them.
 local function fitRow(page, r, columns, x, name, step, meta)
-    local free = page.plan:GetWidth() - 10 - x - 34 - 4 - 8 - (columns and columns.width or 0)
+    local free = page.plan:GetWidth() - 10 - x - 34 - 4 - FOLD_W - 8 - (columns and columns.width or 0)
 
     r.text:SetPoint("LEFT", x, 0); r.text:SetText(name); r.text:SetWidth(0)
     r.step:SetText(step or ""); r.meta:SetText(meta or "")
 
     local wide = math.ceil(r.text:GetStringWidth() or 200) + 1
-    local stepW = step and math.ceil(r.step:GetStringWidth()) + 7 or 0
     local metaW = (meta or "") ~= "" and math.ceil(r.meta:GetStringWidth()) + 9 or 0
+    local stepW = 0
 
-    if stepW > 0 and metaW > 0 and wide + stepW + metaW > free then stepW = 0; r.step:SetText("") end
+    for _, text in ipairs(step and { step, (step:gsub("^step ", "")), "" } or {}) do
+        r.step:SetText(text)
+
+        stepW = text ~= "" and math.ceil(r.step:GetStringWidth()) + 7 or 0
+
+        if wide + stepW + metaW <= free then break end
+    end
 
     r.text:SetWidth(math.max(20, math.min(wide, free - stepW - math.min(metaW, free * .45))))
     r.meta:SetPoint("LEFT", r.text, "RIGHT", 8 + stepW, 0); r.meta:SetPoint("RIGHT", r.lvl, "LEFT", -8 - (columns and columns.width or 0), 0)
@@ -2661,7 +2697,7 @@ local function UpdateCatchup(page)
         r.chainStep = row.step
 
         r.hide:SetShown(row.header ~= nil and row.header.key == "other")
-        r.here:SetShown(row.here or false); r.fold:Hide()
+        r.here:SetShown(row.here or false); setFold(r, nil)
         r.hl:SetAlpha(row.header and 0 or 1)
 
         if row.header then
@@ -2669,13 +2705,13 @@ local function UpdateCatchup(page)
         elseif row.leg then
             local leg = row.leg
 
-            fitRow(page, r, nil, 4, " |cff8a93a8" .. (row.stop.open and "-" or "+") .. "|r " .. row.n .. ".  |cfff3c56b" .. leg.title .. "|r", nil, ("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"))
-            r.lvl:SetText(leg.low and (leg.low == leg.high and tostring(leg.low) or (leg.low .. "-" .. leg.high)) or "")
+            fitRow(page, r, nil, 4, row.n .. ".  |cfff3c56b" .. leg.title .. "|r", nil, ("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"))
+            r.lvl:SetText(leg.low and (leg.low == leg.high and tostring(leg.low) or (leg.low .. "-" .. leg.high)) or ""); setFold(r, row.stop.open)
         elseif row.step then
             -- a step of an open chain: grey once you've done it, with its zone when that's another one
             local done = S.IsFlaggedDone(item.qid)
 
-            fitRow(page, r, columns, 30 + math.min(item.depth, 4) * 10, (done and "|cff8a93a8" or S.TEXT_HEX) .. row.step .. ".  " .. item.name .. "|r", nil, item.zone and item.zone ~= plan.zone.name and item.zone or nil)
+            fitRow(page, r, columns, 20 + math.min(item.depth, 4) * 10, (done and "|cff8a93a8" or S.TEXT_HEX) .. row.step .. ".  " .. item.name .. "|r", nil, item.zone and item.zone ~= plan.zone.name and item.zone or nil)
             r.lvl:SetText(levelText(item))
         elseif row.what then
             -- a quest under its stop: what you do for it there
@@ -2685,8 +2721,10 @@ local function UpdateCatchup(page)
             local chain = item.state ~= "other" and (row.chain or S.CatchupChain(who, item.qid, item.chain))
             local why = item.state ~= "ready" and item.state ~= "inlog" and item.why or nil
 
-            fitRow(page, r, columns, 14, S.TEXT_HEX .. row.n .. ".  " .. item.name .. "|r", chain and ("step %d of %d"):format(chain.at, #chain) or nil, why)
-            r.lvl:SetText(levelText(item)); r.fold:SetShown(chain and true or false); r.fold.label:SetText(row.chain and "-" or "+")
+            fitRow(page, r, columns, 4, S.TEXT_HEX .. row.n .. ".  " .. item.name .. "|r", chain and ("step %d of %d"):format(chain.at, #chain) or nil, why)
+            r.lvl:SetText(levelText(item))
+
+            if chain then setFold(r, row.chain ~= nil) end
         end
 
         fillMarks(r, columns, item and item.qid, item and (item.canTake or item.state == "ready" and not S.log[item.qid]))

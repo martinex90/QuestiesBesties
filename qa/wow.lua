@@ -267,6 +267,9 @@ function methods.SetTexture(self, v) self._tex = v; return true end
 function methods.GetTexture(self) return self._tex end
 function methods.SetColorTexture(self, r, g, b, a) self._tex = "color"; self._color = { r, g, b, a } end
 function methods.SetAtlas(self, v) self._atlas = v end
+
+C_Texture = { GetAtlasInfo = function(name) return name:find("^common%-button%-list") and { width = 20, height = name:find("minus") and 6 or 20 } or nil end }
+
 function methods.GetAtlas(self) return self._atlas end
 function methods.SetBackdrop(self, b) self._backdrop = b end
 function methods.SetBackdropColor(self, r, g, b, a) self._bg = { r, g, b, a } end

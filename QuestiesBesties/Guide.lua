@@ -447,7 +447,7 @@ local HELP =
                 "|cffffd100!|r you can pick it up",
                 "|cffffd100-|r not started" } },
         { h = "Chains" },
-        { p = "\"Step 2 of 4\" means the quest is part of a chain. Click the + in front of it to see every step, also those in another zone and those you've done. Where a chain splits, the branches are indented." },
+        { p = "\"Step 2 of 4\" means the quest is part of a chain. Click the + at the end of the line to see every step, also those in another zone and those you've done. Where a chain splits, the branches are indented." },
         { h = "Several partners" },
         { p = "Tick more than one in Catch up to. The list then has every quest at least one of them did, and each of them has a column." },
         { h = "Path order" },

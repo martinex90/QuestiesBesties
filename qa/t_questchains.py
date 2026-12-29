@@ -31,6 +31,8 @@ quest(67, "Side Errand", { zoneOrSort = 600, startedBy = { { 12 } } })
 quest(66, "Both Roads", { preQuestGroup = { 65, 67 } })
 quest(75, "Lost Record", { preQuestSingle = { 999 }, zoneOrSort = 600 })     -- 999: one Questie doesn't have
 quest(70, "Boar Trouble")
+quest(94, "Assessing the Threat of the Hills", { zoneOrSort = 600 })
+quest(95, "The Threat Assessed", { preQuestSingle = { 94 }, zoneOrSort = 600 })
 quest(90, "Opener", { zoneOrSort = 600 })
 quest(91, "Needs Both", { preQuestGroup = { 90, 92 }, zoneOrSort = 600 })
 quest(92, "Shared", { preQuestSingle = { 90 }, zoneOrSort = 600 })
@@ -58,7 +60,7 @@ local function snap(name, done, log)
     local all = {}; for _, id in ipairs(done) do all[id] = true end
     S.snaps[name] = { log = log, completed = all, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = name }
 end
-snap("%s", { 60, 61, 62, 63, 70, 71, 72, 73, 74 }, { [65] = { title = "Right Branch", complete = false, objs = { "4/9 Gnolls" } } })
+snap("%s", { 60, 61, 62, 63, 70, 71, 72, 73, 74, 94 }, { [65] = { title = "Right Branch", complete = false, objs = { "4/9 Gnolls" } } })
 snap("%s", { 60, 70 }, { [61] = { title = "Back to Tal", complete = true, objs = {} }, [71] = { title = "Two Things", complete = false, objs = {} } })
 S.catchupWho = S.CatchupJoin({ "%s", "%s" })
 S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; p.manual = true; S.UI_Update()
@@ -76,7 +78,7 @@ def row(text, among=None): return next((r for r in (among or rows()) if text in 
 def fold(qid): return do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == %d and r.fold:IsShown() then r.fold:GetScript("OnClick")(r.fold); return true end end return false' % qid)
 
 # --- before Questie's quests have all been read: what the list itself knows
-check("right away: the chain as far as the list knows it", row("Back to Tal")[1] == "step 2 of 3" and row("Left Branch") is None, rows())
+check("right away: the chain as far as the list knows it", row("Back to Tal")[1] == "2 of 3" and row("Left Branch") is None, rows())
 sim.pump(1); r = rows()
 
 # --- the groups and the marks
@@ -93,9 +95,12 @@ marks = do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() 
 check("a partner's mark is in their class colour", [round(float(v), 2) for v in list(marks[1].values())[:3]] == [.78, .61, .43] and [round(float(v), 2) for v in list(marks[2].values())[:3]] == [.25, .78, .92], [list(m.values()) for m in marks.values()])
 
 # --- chains
-check("a quest in a chain says which step it is", row("Back to Tal")[1] == "step 2 of 7" and row("On Its Own")[1] == "", (row("Back to Tal"), row("On Its Own")))
+check("a quest in a chain says which step it is", row("Back to Tal")[1] == "2 of 7" and row("On Its Own")[1] == "", (row("Back to Tal"), row("On Its Own")))
 check("closed to begin with", row("Worn Shoes") is None)
-check("a + in front of it, and none for a quest on its own", not fold(72) and fold(61))
+icons = lambda: { int(r.it.qid): str(r.fold.icon.GetAtlas(r.fold.icon)).rsplit("-", 1)[-1] for r in do('return S.UI_Page("catchup").planRows').values() if r.IsShown(r) and r.it and not r.chainStep and r.fold.IsShown(r.fold) }
+check("it has the game's own +, a quest on its own has none", icons() == { 61: "plus", 73: "plus" }, icons())
+check("at the end of the row, after the level", do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 61 then return r.fold.icon:GetLeft() >= r.lvl:GetRight() and r.fold.icon:GetRight() <= r:GetRight() end end'))
+check("a click on it", not fold(72) and fold(61) and icons()[61] == "minus", icons())
 r = rows(); at = next(i for i, t in enumerate(r) if "Back to Tal" in t[0]); steps = r[at + 1:at + 8]
 check("the + opens every step in order: what it needs first, what comes after, what else that needs", [t[0] for t in steps] == ["1.  Worn Shoes", "2.  Back to Tal", "3.  Baying Gnolls", "4.  Left Branch", "5.  Right Branch", "6.  Side Errand", "7.  Both Roads"], steps)
 check("steps you've done have a tick, steps nobody has done are there too", steps[0][3] == ["ok", "ok", "ok"] and steps[6][3] == ["-", "-", "-"], steps)
@@ -110,6 +115,8 @@ check("the row you opened it from is lit up", [bool(left[i][2]) for i in range(1
 check("the numbers of the quests themselves stay as they are on the map", row("On Its Own", r)[0].startswith("2."), row("On Its Own", r))
 
 # --- a step's hover and details
+tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 61 and not r.chainStep then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
+check("hover the quest: its place in the chain", "Step 2 of 7 of its chain" in tip, tip)
 tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 3 then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
 check("hover a step: where it starts, and how far everyone is", any(t.startswith("Starts at  Far Guy") for t in tip) and "Brannoc: turned in" in tip and "Ysolde: not started" in tip, tip)
 do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 5 then r:GetScript("OnClick")(r) end end')
@@ -119,9 +126,15 @@ do('QuestiesBestiesDetails:Hide()')
 check("the - closes it again", fold(61) and row("Worn Shoes") is None, rows())
 check("nothing opened by that", not do('return QuestiesBestiesDetails:IsShown()'))
 
+# --- a long name comes before the step, and a wider window has room for all of it
+do('S.UI_Page("catchup").zone = 600; S.UI_Update()'); long = row("Assessing")
+check("a long name isn't cut off for the step", long[1] == "" and icons().get(94) == "plus", rows())
+do('QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = 560, 510; S.UI_Update(); S.UI_Update()'); check("a wider window: 'step 1 of 2'", row("Assessing")[1] == "step 1 of 2", (do('return QuestiesBestiesFrame:GetWidth()'), rows()))
+do('QuestiesBestiesDB.opts.mainW, QuestiesBestiesDB.opts.mainH = nil, nil; S.UI_Update(); S.UI_Update()')
+
 # --- it keeps up
 do('S.ReadCompleted = function() return { [60] = true, [61] = true } end; S.snaps["%s"].seq = 4; S.snaps["%s"].completed[61] = true; S.UI_Page("catchup").zone = 600; S.UI_Update()' % (YSO, YSO)); sim.pump(1)
-check("after handing it in, the next step is yours", row("Baying Gnolls")[1:3] in (("step 3 of 7", "needs lvl 45"), ("", "needs lvl 45")) and row("Baying Gnolls")[3] == ["-", "ok", "-"], rows())
+check("after handing it in, the next step is yours", row("Baying Gnolls")[2] == "needs lvl 45" and row("Baying Gnolls")[3] == ["-", "ok", "-"], rows())
 check("no errors", P.errors() == 0 and not any("snag" in str(t) for t in P.chat()), P.chat())
 
 # --- a step that another one needs as well keeps what it leads to
