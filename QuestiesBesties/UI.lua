@@ -2003,20 +2003,43 @@ function S.UI_SetScale(v)
     end
 end
 
--- Partners with a column of their own on the Catch-up tab; with more of them it's a count
-local WHO_MOST = 4
-
--- The narrowest column there: room for "12/20"
+-- Your own column on the Catch-up tab: room for "12/20"
 local MARK_W = 32
 
 -- The room for the + or - at the end of a row
 local FOLD_W = 18
 
--- What the marks in those columns mean
-local LEGEND = { { "|TInterface\\Buttons\\UI-CheckBox-Check:14|t", "turned in" }, { "?", "ready to turn in" }, { "3/8", "in the log, 3 of 8 done" }, { "!", "you can pick it up" }, { "-", "not started" } }
+-- Where the partners' chips under a quest start, and the space between two
+local CHIP_X, CHIP_GAP = 18, 3
 
--- The mark for a state S.CatchupState gives (a tick for "done" is a picture)
-local function markText(state, progress) return state == "ready" and "?" or state == "log" and (progress or "log") or "-" end
+-- How far somebody is with a quest, in colours: what a partner's chip is filled with, and its edge (also your own mark)
+local STATE_COLOR =
+{
+    done = { fill = { .06, .18, .1 }, edge = { .3, .7, .42 } },
+    log = { fill = { .06, .14, .29 }, edge = { .36, .58, .95 } },
+    can = { fill = { .23, .17, .02 }, edge = { .85, .66, .12 } },
+    cannot = { fill = { .12, .13, .17 }, edge = { .36, .39, .47 } }
+}
+
+STATE_COLOR.ready = STATE_COLOR.log
+
+-- What the marks mean
+local LEGEND = { { "|TInterface\\Buttons\\UI-CheckBox-Check:14|t", "turned in", "done" }, { "3/8", "in the log, 3 of 8 done", "log" }, { "?", "in the log, ready to turn in", "ready" },
+    { "!", "can be picked up", "can" }, { "-", "can't be picked up yet", "cannot" } }
+
+-- The mark for a state (a tick for "done" is a picture)
+local function markText(state, progress) return state == "ready" and "?" or state == "log" and (progress or "log") or state == "can" and "!" or state == "done" and "" or "-" end
+
+-- How far a partner is: S.CatchupState, with "can" or "cannot" pick it up instead of "none". Second: their progress, or why they can't.
+local function partnerState(name, qid)
+    local state, progress = S.CatchupState(name, qid)
+
+    if state ~= "none" then return state, progress end
+
+    local ok, why = S.CatchupCan(name, qid)
+
+    return ok and "can" or "cannot", why
+end
 
 -- Text in a partner's class colour
 function S.InClassColor(name, text)
@@ -2032,12 +2055,12 @@ end
 -- How far each of these partners is with a quest, a line each: "Bran: in their log, 3/8"
 local function partnerLines(who, qid)
     local lines = {}
+    local TEXT = { done = "turned in", ready = "ready to turn in", log = "in their log", can = "can pick it up", cannot = "can't pick it up" }
 
     for _, one in ipairs(S.CatchupMembers(who)) do
-        local state, progress = S.CatchupState(one, qid)
-        local text = state == "done" and "turned in" or state == "ready" and "ready to turn in" or state == "log" and "in their log" .. (progress and ", " .. progress or "") or "not started"
+        local state, more = partnerState(one, qid)
 
-        lines[#lines + 1] = S.InClassColor(one, S.PartnerLabel(one)) .. ": " .. text
+        lines[#lines + 1] = S.InClassColor(one, S.PartnerLabel(one)) .. ": " .. TEXT[state] .. (more and (state == "cannot" and ": " or ", ") .. more or "")
     end
 
     return lines
@@ -2167,20 +2190,19 @@ local function BuildCatchup(page)
 
     page.hdrLvl = h3
 
-    -- how far you and each partner are; hovering says who is who and what the marks mean
-    page.hdr.marks = {}
-    page.hdr.hit = CreateFrame("Frame", nil, page.hdr); page.hdr.hit:SetPoint("RIGHT", h3, "LEFT", -4, 0); page.hdr.hit:SetHeight(14); page.hdr.hit:SetWidth(1); page.hdr.hit:EnableMouse(true)
+    page.hdrYou = page.hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); page.hdrYou:SetPoint("RIGHT", h3, "LEFT", -4, 0); page.hdrYou:SetWidth(MARK_W); page.hdrYou:SetJustifyH("CENTER"); page.hdrYou:SetText("You"); page.hdrYou:SetTextColor(S.Accent())
 
-    page.hdr.hit:SetScript("OnEnter", function(self)
+    -- hovering the heads says what the marks and colours mean
+    page.hdr:EnableMouse(true)
+    page.hdr:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine("How far everyone is", 1, 1, 1)
 
-        for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do GameTooltip:AddLine(S.InClassColor(one, S.PartnerLabel(one)), .7, .74, .84) end
-        for _, mark in ipairs(LEGEND) do GameTooltip:AddDoubleLine(mark[1], mark[2], 1, .82, 0, .7, .74, .84) end
+        for _, mark in ipairs(LEGEND) do local c = STATE_COLOR[mark[3]].edge; GameTooltip:AddDoubleLine(mark[1], mark[2], c[1], c[2], c[3], c[1], c[2], c[3]) end
 
         GameTooltip:Show()
     end)
 
-    page.hdr.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    page.hdr:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     page.hdrLine = page.hdr:CreateTexture(nil, "ARTWORK"); page.hdrLine:SetPoint("BOTTOMLEFT", 2, -1); page.hdrLine:SetPoint("BOTTOMRIGHT", -12, -1); page.hdrLine:SetHeight(1); page.hdrLine:SetColorTexture(S.AR, S.AG, S.AB, .35)
 
@@ -2216,9 +2238,8 @@ local function BuildCatchup(page)
         row.lvl = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.lvl:SetPoint("RIGHT", -4 - FOLD_W, 0); row.lvl:SetWidth(34); row.lvl:SetJustifyH("RIGHT"); row.lvl:SetWordWrap(false)
         row.meta = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.meta:SetPoint("LEFT", row.text, "RIGHT", 8, 0); row.meta:SetPoint("RIGHT", row.lvl, "LEFT", -8, 0); row.meta:SetJustifyH("RIGHT"); row.meta:SetWordWrap(false); row.meta:SetTextColor(.7, .74, .84)
         row.step = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.step:SetPoint("LEFT", row.text, "RIGHT", 6, 0); row.step:SetWordWrap(false); row.step:SetTextColor(.54, .58, .66)
-        row.here = row:CreateTexture(nil, "BACKGROUND"); row.here:SetAllPoints(); row.here:SetColorTexture(1, 1, 1, .06); row.here:Hide()
 
-        row.marks = {}
+        row.chips = {}
 
         -- the + at the end opens a quest's chain or a stop of the path, the - closes it: the ones the game's own lists have
         row.fold = CreateFrame("Button", nil, row); row.fold:SetPoint("RIGHT", 0, 0); row.fold:SetSize(FOLD_W + 4, PH); row.fold:Hide()
@@ -2335,113 +2356,118 @@ local function BuildCatchup(page)
     page.stop:SetScript("OnClick", function() S.StopFollowing(); S.UI_Update() end)
 end
 
--- The columns that say how far everyone is: you, and each partner you've ticked. Their names when there's room, else their
--- initials; from five partners on it's one column with how many of them turned the quest in.
--- Returns { names =, count = is it that one column?, slot = the width of one, width = of all }
-local function statusColumns(page)
+-- Measures the chips that say how far each partner is. They're all as wide, so a partner is in the same place under every quest.
+-- One partner's chip is on the quest's own line; with more they get lines of their own under it.
+-- Returns { names =, heads = the names on the chips, chip = the width of one, most = how many on a line,
+-- width = what the quest's own line loses to marks }
+local function chipSizes(page)
     local names = S.CatchupMembers(S.catchupWho)
-    local columns = { names = names, count = #names > WHO_MOST, slot = 0 }
-    local measure = page.whoMeasure or page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    local room = 96 + extraSize() / 3
-    local heads, same = {}, {}
+    local columns = { names = names, heads = {}, chip = 0 }
+    local measure = page.chipMeasure or page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL)
+    local count = {}
 
-    page.whoMeasure = measure
+    page.chipMeasure = measure
 
     measure:Hide()
 
-    -- The widest of these
-    local function widest(texts)
-        local width = 0
+    -- first names; a letter of the second one where two have the same
+    for i, one in ipairs(names) do local first = S.PartnerLabel(one):match("^%S+") or "?"; columns.heads[i] = first; count[first] = (count[first] or 0) + 1 end
+    for i, one in ipairs(names) do
+        local more = count[columns.heads[i]] > 1 and S.PartnerLabel(one):match("^%S+%s+([%z\1-\127\194-\244][\128-\191]*)")
 
-        for _, text in ipairs(texts) do measure:SetText(text); width = math.max(width, math.ceil(measure:GetStringWidth()) + 6) end
+        if more then columns.heads[i] = columns.heads[i] .. " " .. more end
 
-        return math.max(width, MARK_W)
+        measure:SetText(columns.heads[i]); columns.chip = math.max(columns.chip, math.ceil(measure:GetStringWidth()))
     end
 
-    if columns.count then heads[1] = "Partners"
-    else
-        for i, one in ipairs(names) do
-            heads[i] = S.PartnerLabel(one):match("^%S+") or "?"
-            columns.short = columns.short or same[heads[i]]; same[heads[i]] = true
-        end
+    measure:SetText("3/8")
 
-        if columns.short or #heads * widest(heads) > room then
-            local initials = S.CatchupInitials(S.catchupWho)
+    -- as many on a line as fit, then a bit wider if there's room left: that's for "12/20"
+    local least = math.min(columns.chip, 74) + math.ceil(measure:GetStringWidth()) + 12
+    local room = page.plan:GetWidth() - 10 - CHIP_X - 4 + CHIP_GAP
 
-            for i, one in ipairs(names) do heads[i] = initials[one] end
-        end
-    end
-
-    columns.slot = widest(heads)
-    columns.width = MARK_W + #heads * columns.slot
-
-    -- the heads, over the marks
-    for i = 0, math.max(#heads, #page.hdr.marks) do
-        local head = page.hdr.marks[i]
-
-        if not head then head = page.hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); head:SetJustifyH("CENTER"); head:SetWordWrap(false); page.hdr.marks[i] = head end
-
-        head:SetShown(i <= #heads)
-
-        if i <= #heads then
-            head:SetPoint("RIGHT", page.hdrLvl, "LEFT", -4 - (#heads - i) * columns.slot, 0); head:SetWidth(i == 0 and MARK_W or columns.slot)
-            head:SetText(i == 0 and "You" or columns.count and heads[i] or S.InClassColor(names[i], heads[i]))
-        end
-    end
-
-    page.hdr.hit:SetWidth(columns.width)
+    columns.most = math.max(1, math.floor(room / (least + CHIP_GAP)))
+    columns.chip = math.min(least + 12, math.floor(room / columns.most) - CHIP_GAP)
+    columns.width = MARK_W + (#names == 1 and columns.chip + 8 or 0)
 
     return columns
 end
 
--- Puts one mark in a row: a tick, or a short text. i = 0 is your own column. color: { r, g, b }, or nil for grey.
-local function setMark(r, i, offset, width, state, text, color)
-    local mark = r.marks[i]
-
-    if not mark then
-        mark = { text = r:CreateFontString(nil, "OVERLAY", S.FONT_SMALL), tick = r:CreateTexture(nil, "OVERLAY") }
-
-        mark.text:SetJustifyH("CENTER"); mark.text:SetWordWrap(false)
-        mark.tick:SetSize(14, 14); mark.tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check"); mark.tick:SetDesaturated(true)
-
-        r.marks[i] = mark
-    end
-
-    color = color or { .54, .58, .66 }
-
-    mark.text:SetPoint("RIGHT", r.lvl, "LEFT", offset, 0); mark.text:SetWidth(width); mark.text:SetTextColor(color[1], color[2], color[3])
-    mark.tick:SetPoint("CENTER", r.lvl, "LEFT", offset - width / 2, 0); mark.tick:SetVertexColor(color[1], color[2], color[3])
-    mark.text:SetText(state == "done" and "" or text); mark.text:Show(); mark.tick:SetShown(state == "done")
+-- A tick or a short text for a state, as a pair of regions. Colour: { r, g, b }.
+local function setMark(mark, state, progress, color)
+    mark.text:SetText(markText(state, progress)); mark.text:SetTextColor(color[1], color[2], color[3])
+    mark.tick:SetShown(state == "done"); mark.tick:SetVertexColor(color[1], color[2], color[3])
 end
 
--- Fills a row's columns for a quest; empties them without one. canTake: can you pick it up now?
-local function fillMarks(r, columns, qid, canTake)
-    for _, mark in pairs(r.marks) do mark.text:Hide(); mark.tick:Hide() end
+-- Makes those regions, their middle or right end at a point
+local function newMark(parent)
+    local mark = { text = parent:CreateFontString(nil, "OVERLAY", S.FONT_SMALL), tick = parent:CreateTexture(nil, "OVERLAY") }
 
-    if not qid then return end
+    mark.text:SetWordWrap(false); mark.tick:SetSize(14, 14); mark.tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check"); mark.tick:SetDesaturated(true)
 
-    local slots = columns.count and 1 or #columns.names
-    local state, progress = S.CatchupState(nil, qid)
-    local gold = (state == "ready" or canTake) and { 1, .82, 0 } or state ~= "none" and { .84, .86, .92 } or nil
+    return mark
+end
 
-    setMark(r, 0, -4 - slots * columns.slot, MARK_W, state, state == "none" and canTake and "!" or markText(state, progress), gold)
+-- Your own column in a row: how far you are with the quest, or nothing without one. canTake: can you pick it up now?
+local function fillMine(r, qid, canTake)
+    if not r.mine then
+        r.mine = newMark(r)
 
-    if columns.count then
-        local count = 0
-
-        for _, one in ipairs(columns.names) do if S.CatchupState(one, qid) == "done" then count = count + 1 end end
-
-        setMark(r, 1, -4, columns.slot, "count", count .. "/" .. #columns.names, count > 0 and { .84, .86, .92 } or nil)
-
-        return
+        r.mine.text:SetPoint("RIGHT", r.lvl, "LEFT", -4, 0); r.mine.text:SetWidth(MARK_W); r.mine.text:SetJustifyH("CENTER")
+        r.mine.tick:SetPoint("CENTER", r.lvl, "LEFT", -4 - MARK_W / 2, 0)
     end
 
-    for i, one in ipairs(columns.names) do
-        local partner = S.FindPartner(one)
+    if not qid then r.mine.text:SetText(""); r.mine.tick:Hide() return end
 
-        state, progress = S.CatchupState(one, qid)
+    local state, progress = S.CatchupState(nil, qid)
 
-        setMark(r, i, -4 - (slots - i) * columns.slot, columns.slot, state, markText(state, progress), state ~= "none" and (partner and partner.class and { S.ClassRGB(partner.class) } or { .84, .86, .92 }) or nil)
+    if state == "none" then state = canTake and "can" or "cannot" end
+
+    setMark(r.mine, state, progress, STATE_COLOR[state].edge)
+end
+
+-- A partner's class colour, a dark one (Shaman) lighter so it reads on a chip
+local function chipColor(name)
+    local partner = S.FindPartner(name)
+
+    if not (partner and partner.class) then return { .84, .86, .92 } end
+
+    local r, g, b = S.ClassRGB(partner.class)
+
+    if .21 * r + .72 * g + .07 * b < .45 then r, g, b = r + (1 - r) * .3, g + (1 - g) * .3, b + (1 - b) * .3 end
+
+    return { r, g, b }
+end
+
+-- Puts chips in a row for the partners from number `from` on, as many as fit; the only one goes before your column
+local function fillChips(r, columns, qid, from)
+    for _, chip in ipairs(r.chips) do chip:Hide() end
+
+    for i = 1, qid and math.min(columns.most, #columns.names - from + 1) or 0 do
+        local name, chip = columns.names[from + i - 1], r.chips[i]
+
+        if not chip then
+            chip = CreateFrame("Frame", nil, r, BackdropTemplateMixin and "BackdropTemplate" or nil); S.SkinBox(chip, true); chip:SetHeight(14)
+            chip.name = chip:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); chip.name:SetPoint("LEFT", 4, 0); chip.name:SetJustifyH("LEFT"); chip.name:SetWordWrap(false)
+            chip.mark = newMark(chip); chip.mark.text:SetPoint("RIGHT", -4, 0); chip.mark.text:SetJustifyH("RIGHT"); chip.mark.tick:SetPoint("RIGHT", -2, 0)
+
+            r.chips[i] = chip
+        end
+
+        local state, progress = partnerState(name, qid)
+        local color, look = chipColor(name), STATE_COLOR[state]
+
+        chip:ClearAllPoints(); chip:SetWidth(columns.chip)
+
+        if #columns.names > 1 then chip:SetPoint("LEFT", CHIP_X + (i - 1) * (columns.chip + CHIP_GAP), 0) else chip:SetPoint("RIGHT", r.lvl, "LEFT", -8 - MARK_W, 0) end
+
+        chip:SetBackdropColor(look.fill[1], look.fill[2], look.fill[3], 1); chip:SetBackdropBorderColor(look.edge[1], look.edge[2], look.edge[3], 1)
+        setMark(chip.mark, state, state == "log" and progress or nil, color)
+
+        chip.name:SetText(columns.heads[from + i - 1]); chip.name:SetTextColor(color[1], color[2], color[3])
+        chip.name:SetWidth(columns.chip - 8 - (state == "done" and 12 or math.ceil(chip.mark.text:GetStringWidth()) + 2))
+
+        chip.state = state; chip:Show()
     end
 end
 
@@ -2513,7 +2539,7 @@ local function UpdateCatchup(page)
     end
 
     local who = S.catchupWho
-    local columns = statusColumns(page)
+    local columns = chipSizes(page)
 
     page.who:Refresh(); page.order:Refresh()
     page.searchHint:SetShown(page.search:GetText() == "" and not page.search:HasFocus())
@@ -2646,19 +2672,26 @@ local function UpdateCatchup(page)
     local flat = {}
     local n = 0
 
+    -- Adds a quest's row, its text x from the left, and the partners' chips under it when there's more than one
+    local function put(row)
+        flat[#flat + 1] = row
+
+        if #columns.names > 1 then for from = 1, #columns.names, columns.most do flat[#flat + 1] = { it = row.it, chips = from } end end
+    end
+
     for _, group in ipairs(plan.groups) do
         flat[#flat + 1] = { header = group }
 
         for _, item in ipairs(group.items) do
-            local row = { it = item, n = n + 1 }
+            local row = { it = item, n = n + 1, x = 4 }
 
-            n = n + 1; flat[#flat + 1] = row
+            n = n + 1; put(row)
 
-            -- opened: every step of its chain under it
+            -- opened: every other step of its chain under it
             if group.key ~= "other" and page.openChains[item.qid] then
                 row.chain = S.CatchupChain(who, item.qid, item.chain)
 
-                for k, step in ipairs(row.chain or {}) do flat[#flat + 1] = { it = step, step = k, here = k == row.chain.at } end
+                for k, step in ipairs(row.chain or {}) do if k ~= row.chain.at then put({ it = step, step = k, x = 20 + math.min(step.depth, 4) * 10 }) end end
             end
         end
     end
@@ -2677,7 +2710,7 @@ local function UpdateCatchup(page)
 
         flat[#flat + 1] = { leg = leg, n = i, stop = stop }
 
-        if stop.open then for _, quest in ipairs(leg.quests or {}) do flat[#flat + 1] = { it = quest.it, n = "", what = quest.what } end end
+        if stop.open then for _, quest in ipairs(leg.quests or {}) do put({ it = quest.it, what = quest.what, x = 20 }) end end
     end
 
     local visible = math.floor((page.plan:GetHeight() or 200) / page.PH)
@@ -2694,13 +2727,14 @@ local function UpdateCatchup(page)
         local item = row.it
 
         r.it, r.leg = item, row.stop
-        r.chainStep = row.step
+        r.chainStep, r.chipLine = row.step, row.chips
 
         r.hide:SetShown(row.header ~= nil and row.header.key == "other")
-        r.here:SetShown(row.here or false); setFold(r, nil)
+        setFold(r, nil)
         r.hl:SetAlpha(row.header and 0 or 1)
 
-        if row.header then
+        if row.chips then fitRow(page, r, nil, 4, ""); r.lvl:SetText("")
+        elseif row.header then
             fitRow(page, r, nil, 4, "|cffffd100" .. row.header.title .. " (" .. #row.header.items .. ")|r"); r.lvl:SetText("")
         elseif row.leg then
             local leg = row.leg
@@ -2711,23 +2745,24 @@ local function UpdateCatchup(page)
             -- a step of an open chain: grey once you've done it, with its zone when that's another one
             local done = S.IsFlaggedDone(item.qid)
 
-            fitRow(page, r, columns, 20 + math.min(item.depth, 4) * 10, (done and "|cff8a93a8" or S.TEXT_HEX) .. row.step .. ".  " .. item.name .. "|r", nil, item.zone and item.zone ~= plan.zone.name and item.zone or nil)
+            fitRow(page, r, columns, row.x, (done and "|cff8a93a8" or S.TEXT_HEX) .. row.step .. ".  " .. item.name .. "|r", nil, item.zone and item.zone ~= plan.zone.name and item.zone or nil)
             r.lvl:SetText(levelText(item))
         elseif row.what then
             -- a quest under its stop: what you do for it there
-            fitRow(page, r, columns, 30, S.TEXT_HEX .. item.name .. "|r", nil, row.what)
+            fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r", nil, row.what)
             r.lvl:SetText("")
         else
             local chain = item.state ~= "other" and (row.chain or S.CatchupChain(who, item.qid, item.chain))
             local why = item.state ~= "ready" and item.state ~= "inlog" and item.why or nil
 
-            fitRow(page, r, columns, 4, S.TEXT_HEX .. row.n .. ".  " .. item.name .. "|r", chain and ("step %d of %d"):format(chain.at, #chain) or nil, why)
+            fitRow(page, r, columns, row.x, S.TEXT_HEX .. row.n .. ".  " .. item.name .. "|r", chain and ("step %d of %d"):format(chain.at, #chain) or nil, why)
             r.lvl:SetText(levelText(item))
 
             if chain then setFold(r, row.chain ~= nil) end
         end
 
-        fillMarks(r, columns, item and item.qid, item and (item.canTake or item.state == "ready" and not S.log[item.qid]))
+        fillMine(r, item and not row.chips and item.qid, item and (item.canTake or item.state == "ready" and not S.log[item.qid]))
+        fillChips(r, columns, item and (row.chips or #columns.names == 1) and item.qid, row.chips or 1)
 
         r:Show()
     end

@@ -3,6 +3,7 @@
 --   S.CatchupZones(partner)        zones where they finished (or hold) quests you haven't done
 --   S.CatchupPlan(partner, zone)   those quests grouped: ready / in your log / locked behind a quest / level / not for you
 --   S.CatchupState(name, quest)    how far a partner is with a quest (nil = you)
+--   S.CatchupCan(name, quest)      could a partner pick it up?
 --   S.CatchupChain(partner, quest) every step of the chain a quest is part of
 --   S.CatchupStart(partner, zone)  turns the plan into a Path (pick-ups, then turn-ins)
 --   S.CatchupNext()                where to go once that path is finished
@@ -446,43 +447,6 @@ function S.CatchupState(name, qid)
     local progress = S.QuestProgress and S.QuestProgress({ objs = objs })
 
     return "log", progress and progress:gsub("^(%d+) of (%d+) done$", "%1/%2") or nil
-end
-
--- The name of each of these partners in a letter: { [name] = "B" }. Two when they start with the same one: "Be", "Br".
-function S.CatchupInitials(who)
-    local out, same = {}, {}
-
-    for _, one in ipairs(S.CatchupMembers(who)) do
-        local letters = {}
-
-        for letter in S.PartnerLabel(one):gsub("[%s%p]", ""):gmatch("[%z\1-\127\194-\244][\128-\191]*") do letters[#letters + 1] = letter end
-
-        letters[1] = (letters[1] or "?"):upper(); letters.name = one
-        same[letters[1]] = same[letters[1]] or {}
-
-        table.insert(same[letters[1]], letters)
-    end
-
-    for first, list in pairs(same) do
-        local longest = 0
-
-        for i, letters in ipairs(list) do longest = math.max(longest, #letters); out[letters.name] = #list > 1 and first .. i or first end
-
-        -- the first letter further on that tells them all apart
-        for k = 2, #list > 1 and longest or 0 do
-            local taken, count = {}, 0
-
-            for _, letters in ipairs(list) do local letter = letters[k] or ""; if not taken[letter] then taken[letter] = true; count = count + 1 end end
-
-            if count == #list then
-                for _, letters in ipairs(list) do out[letters.name] = first .. (letters[k] or "") end
-
-                break
-            end
-        end
-    end
-
-    return out
 end
 
 -- Chooses who to catch up to on the Catch-up tab, and keeps it for the next time you log in
@@ -1373,10 +1337,11 @@ end
 function S.CatchupOrder(who) return several(who) and "route" or S.Opt("catchupOrder", "route") end
 
 -- Has this quest been replaced by one you've done? Questie then counts it as done for the quests that need it.
-local function replacedByDone(qid)
+-- completed: a partner's finished quests, to ask it for them.
+local function replacedByDone(qid, completed)
     local others = Q(qid, "exclusiveTo")
 
-    if type(others) == "table" then for _, other in ipairs(others) do if S.IsFlaggedDone(other) then return true end end end
+    if type(others) == "table" then for _, other in ipairs(others) do if completed and completed[other] or not completed and S.IsFlaggedDone(other) then return true end end end
 
     return false
 end
@@ -2678,9 +2643,38 @@ end
 ---------------------------------------------------------------------------
 -- Group hints: what a grouped partner could share with you, and you with them
 ---------------------------------------------------------------------------
--- Does a quest's requirements look met for a partner, going by their snapshot and class?
-local function theirDoable(qid, snap, classToken)
+-- Questie's race bits by the game's race token. Skyborne have one for each of their two orders.
+local RACE_FLAGS = { Human = { 1 }, Orc = { 2 }, Dwarf = { 4 }, NightElf = { 8 }, Scourge = { 16 }, Tauren = { 32 }, Gnome = { 64 }, Troll = { 128 },
+    SkyborneElf = { 4294967296, 8589934592 } }
+
+-- Can a character of this race take the quest? Yes when the quest has no race limit or the race is unknown.
+local function theirRaceOK(qid, raceToken)
+    local flags, bits = Q(qid, "requiredRaces"), raceToken and RACE_FLAGS[raceToken]
+
+    if type(flags) ~= "number" or flags <= 0 or not bits then return true end
+
+    for _, bit in ipairs(bits) do if math.floor(flags / bit) % 2 == 1 then return true end end
+
+    return false
+end
+
+-- Does a quest's requirements look met for a partner, going by their snapshot, class and race?
+local function theirDoable(qid, snap, classToken, raceToken)
     if not classOK(qid, classToken) then return false, classText(qid) or "wrong class" end
+    if not theirRaceOK(qid, raceToken) then return false, raceText(qid) or "wrong race" end
+
+    -- it's gone once they've the quest after it, or the one it only leads to
+    for _, field in ipairs({ "nextQuestInChain", "breadcrumbForQuestId" }) do
+        local later = Q(qid, field)
+
+        if later and later ~= 0 and snap.completed[later] then return false, "they already did " .. name(later) end
+        if later and later ~= 0 and snap.log[later] then return false, "they already have " .. name(later) end
+    end
+
+    -- some are only there while another quest is in the log
+    local parent = Q(qid, "parentQuest")
+
+    if parent and parent ~= 0 and not snap.log[parent] then return false, "only during " .. name(parent) end
 
     local lvl = Q(qid, "requiredLevel")
 
@@ -2696,10 +2690,15 @@ local function theirDoable(qid, snap, classToken)
         if not any then return false, "after " .. name(pre[1]) end
     end
 
-    local grp = Q(qid, "preQuestGroup")
+    -- counts only when there's no list of "one of these"; a negative number: that very quest, not one that replaced it
+    local grp = not pre and Q(qid, "preQuestGroup")
 
     if type(grp) == "table" then
-        for _, preQid in ipairs(grp) do if preQid > 0 and not snap.completed[preQid] then return false, "after " .. name(preQid) end end
+        for _, entry in ipairs(grp) do
+            local preQid = math.abs(entry)
+
+            if not snap.completed[preQid] and not (entry > 0 and replacedByDone(preQid, snap.completed)) then return false, "after " .. name(preQid) end
+        end
     end
 
     local ex = Q(qid, "exclusiveTo")
@@ -2707,6 +2706,33 @@ local function theirDoable(qid, snap, classToken)
     if type(ex) == "table" then for _, eq in ipairs(ex) do if snap.completed[eq] or snap.log[eq] then return false, "they did " .. name(eq) .. " instead" end end end
 
     return true
+end
+
+-- What S.CatchupCan found out: { [name] = { stamp =, [qid] = { ok, why } } }
+local canTake = {}
+
+-- Could this partner pick a quest up now, as far as we know? Second: why not. By their level, class, race and finished quests,
+-- and whether the quest is there for anybody (a holiday). Their professions and reputation aren't synced.
+function S.CatchupCan(who, qid)
+    local snap, partner = S.snaps[who], S.FindPartner(who)
+
+    if not (snap and S.HasQuestie()) then return true end
+
+    local class, race = partner and partner.class, partner and partner.race
+    local stamp = table.concat({ tostring(snap), snap.seq or 0, snap.level or 0, class or "", race or "" }, ":")
+    local known = canTake[who]
+
+    if not known or known.stamp ~= stamp then known = { stamp = stamp }; canTake[who] = known end
+
+    if not known[qid] then
+        local ok, why = theirDoable(qid, { level = snap.level, completed = snap.completed or {}, log = snap.log or {} }, class, race)
+
+        if ok and doable(qid) == false and briefReason((whyNot(qid))) == "event inactive" then ok, why = false, PLAIN["event inactive"] end
+
+        known[qid] = { ok, why }
+    end
+
+    return known[qid][1], known[qid][2]
 end
 
 -- Quests either of you could share with the other while grouped. Your two hide options for Catch-up count here too:
@@ -2763,7 +2789,7 @@ function S.ShareCandidates(partner)
             if can ~= false then
                 local ok, why = true, nil
 
-                if questie then ok, why = theirDoable(qid, snap, partnerClass) end
+                if questie then ok, why = theirDoable(qid, snap, partnerClass, entry and entry.race) end
 
                 add("mine", { qid = qid, name = quest.title or name(qid), ok = ok, why = why }, theirLevel, theirRange)
             end

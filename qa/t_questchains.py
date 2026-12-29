@@ -1,6 +1,6 @@
-# Catch-up's list says how far you and each partner are with every quest, and a quest that's part of a chain opens to show all
+# Catch-up's list says how far you and each partner are with every quest, in chips coloured by it, and a quest that's part of a chain opens to show all
 # of its steps: those in another zone, those you've done and those nobody has done yet, branches indented.
-import sim, re
+import sim, re, catchlist
 ok = True
 def check(name, cond, extra=""):
     global ok
@@ -67,58 +67,92 @@ S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone =
 ''' % (BRAN, YSO, BRAN, YSO, BRAN, YSO))
 
 # The list as it shows: (text, step, reason, [marks]) with "ok" for a tick
-def rows():
-    out = []
-    for r in do('return S.UI_Page("catchup").planRows').values():
-        if not r.IsShown(r): continue
-        marks = ["ok" if m.tick.IsShown(m.tick) else str(m.text.GetText(m.text)) for k, m in sorted(r.marks.items()) if m.tick.IsShown(m.tick) or m.text.IsShown(m.text)]
-        out.append((clean(r.text.GetText(r.text)).strip(), str(r.step.GetText(r.step) or ""), str(r.meta.GetText(r.meta) or ""), marks))
-    return out
+def rows(): return [(clean(r["text"]).strip(), r["step"], r["meta"], catchlist.marks(r) if r["quest"] else []) for r in catchlist.rows(do)]
+def full(qid, chain=None): return next(r for r in catchlist.rows(do) if r["qid"] == qid and r["chain"] == chain)
 def row(text, among=None): return next((r for r in (among or rows()) if text in r[0]), None)
-def fold(qid): return do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == %d and r.fold:IsShown() then r.fold:GetScript("OnClick")(r.fold); return true end end return false' % qid)
+def fold(qid): return do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == %d and not r.chainStep and r.fold:IsShown() then r.fold:GetScript("OnClick")(r.fold); return true end end return false' % qid)
 
 # --- before Questie's quests have all been read: what the list itself knows
-check("right away: the chain as far as the list knows it", row("Back to Tal")[1] == "2 of 3" and row("Left Branch") is None, rows())
+check("right away: the chain as far as the list knows it", row("Back to Tal")[1] == "step 2 of 3" and row("Left Branch") is None, rows())
 sim.pump(1); r = rows()
 
 # --- the groups and the marks
 heads = [t[0] for t in r if not t[3]]
 check("the groups say what they mean", heads == ["You can pick these up (2)", "In your log (2)", "Your level is too low (1)"], heads)
-check("you can pick it up: a !, and how far each partner is", row("Back to Tal")[3] == ["!", "ok", "?"] and row("On Its Own")[3] == ["!", "ok", "-"], r)
+check("you can pick it up: a !, and how far each partner is", row("Back to Tal")[3] == ["!", "ok", "?"] and row("On Its Own")[3] == ["!", "ok", "!"], r)
 check("in your log: what you've done of it", row("Boar Trouble")[3] == ["3/8", "ok", "ok"], row("Boar Trouble"))
 check("more than one objective: how many are finished; nothing to count: 'log'", row("Two Things")[3] == ["1/3", "ok", "log"], row("Two Things"))
 check("your level is too low: it says which you need", row("High Road")[2] == "needs lvl 50" and row("High Road")[3] == ["-", "ok", "-"], row("High Road"))
 check("what follows on it hangs off it instead of being listed too", row("Higher Road") is None, r)
 names = do('local out = {}; for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it then out[#out + 1] = r.text:GetText():match("^|c(%x%x%x%x%x%x%x%x)") end end return out')
 check("every quest's name has the same colour", len(set(names.values())) == 1, list(names.values()))
-marks = do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 70 then return { { r.marks[1].tick:GetVertexColor() }, { r.marks[2].tick:GetVertexColor() } } end end')
-check("a partner's mark is in their class colour", [round(float(v), 2) for v in list(marks[1].values())[:3]] == [.78, .61, .43] and [round(float(v), 2) for v in list(marks[2].values())[:3]] == [.25, .78, .92], [list(m.values()) for m in marks.values()])
+
+# --- the chips
+chips = full(61)["chips"]
+check("a chip has the partner's name in their class colour", [c["name"] for c in chips] == ["Brannoc", "Ysolde"] and [[round(v, 2) for v in c["color"][:3]] for c in chips] == [[.78, .61, .43], [.25, .78, .92]], chips)
+fills = { c["state"]: tuple(c["fill"][:3]) for q in (61, 72, 73) for c in full(q)["chips"] }
+check("its background says how far they are: turned in, in the log, can or can't be picked up", set(fills) == { "done", "ready", "can", "cannot" } and len(set(fills.values())) == 4, fills)
+check("in the log and ready to turn in: the same colour", tuple(full(71)["chips"][1]["fill"][:3]) == fills["ready"] and full(71)["chips"][1]["state"] == "log")
+check("two partners: a line of chips under the quest, all as wide", full(61)["lines"] == 1 and len({ round(c["right"] - c["left"], 1) for c in chips }) == 1 and all(c["over"] <= 0 for c in chips), chips)
+can = lambda who, qid: tuple(do('return { S.CatchupCan("%s", %d) }' % (who, qid)).values())
+check("they can't: it says why", can(YSO, 73) == (False, "needs lvl 50") and can(YSO, 64) == (False, "Warrior only") and can(YSO, 66)[1] == "after Right Branch", [can(YSO, q) for q in (73, 64, 66)])
+do('QUESTIE_Q[72].requiredRaces = 4; S.FindPartner("%s").race = "Dwarf"' % YSO); dwarf = can(YSO, 72)[0]
+do('S.FindPartner("%s").race = "Gnome"' % YSO); gnome = can(YSO, 72)[0]
+do('S.FindPartner("%s").race = nil' % YSO); check("another race can't; one we don't know may", (dwarf, gnome, can(YSO, 72)[0]) == (True, False, True), (dwarf, gnome))
+do('QUESTIE_Q[72].requiredRaces = nil')
+do('QUESTIE_Q[96] = { name = "Swapped", zoneOrSort = 500, requiredLevel = 30, exclusiveTo = { 70 } }; QUESTIE_Q[97] = { name = "After Swapped", zoneOrSort = 500, requiredLevel = 30, preQuestGroup = { 96 } }')
+check("an earlier quest they did the other version of counts as done", can(YSO, 97) == (True,) and can(YSO, 96)[0] is False, (can(YSO, 97), can(YSO, 96)))
+do('QUESTIE_Q[97].preQuestGroup = { -96 }'); check("unless it has to be that very one", can(YSO, 97) == (False, "after Swapped"), can(YSO, 97))
+do("""local Q = QUESTIE_Q
+Q[96] = { name = "Go See Them", zoneOrSort = 500, requiredLevel = 30, breadcrumbForQuestId = 60 }
+Q[97] = { name = "One Before", zoneOrSort = 500, requiredLevel = 30, nextQuestInChain = 61 }
+Q[98] = { name = "Along The Way", zoneOrSort = 500, requiredLevel = 30, parentQuest = 65 }
+Q[99] = { name = "Either List", zoneOrSort = 500, requiredLevel = 30, preQuestSingle = { 60 }, preQuestGroup = { 73 } }
+S.snaps["%s"].seq, S.snaps["%s"].seq = 30, 30""" % (BRAN, YSO))
+check("one that leads to a quest they did, or have, is gone for them", can(YSO, 96) == (False, "they already did Worn Shoes") and can(YSO, 97) == (False, "they already have Back to Tal"), (can(YSO, 96), can(YSO, 97)))
+check("one that's only there during another quest", can(BRAN, 98) == (True,) and can(YSO, 98) == (False, "only during Right Branch"), (can(BRAN, 98), can(YSO, 98)))
+check("'one of these' done: the other list doesn't count", can(YSO, 99) == (True,), can(YSO, 99))
+do('for id = 96, 99 do QUESTIE_Q[id] = nil end')
+do('S.CatchupPick("%s"); S.UI_Update()' % YSO); one = full(70)
+check("one partner: the chip is on the quest's own line", one["lines"] == 0 and [c["name"] for c in one["chips"]] == ["Ysolde"] and one["chips"][0]["left"] > one["left"], one)
+do('''RAID_CLASS_COLORS.SHAMAN = { r = 0, g = .44, b = .87 }
+for i = 1, 8 do
+    local name = ("Friend%s Person"):format(("abcdefgh"):sub(i, i))
+    table.insert(QuestiesBestiesDB.partners, { name = name, on = true, k1 = "a" .. i, k2 = "b" .. i, class = "SHAMAN" })
+    S.snaps[name] = { log = {}, completed = { [60] = true }, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = name }
+end
+local all = {}; for _, p in ipairs(QuestiesBestiesDB.partners) do all[#all + 1] = p.name end
+S.CatchupPick(S.CatchupJoin(all)); S.UI_Update()''')
+ten = full(61); names = [c["name"] for c in ten["chips"]]
+check("ten partners: ten chips, on as many lines as it takes", len(names) == 10 == len(set(names)) and ten["lines"] == 3 and all(c["over"] <= 0 for c in ten["chips"]), (names, ten["lines"]))
+check("a dark class colour is lighter on a chip", ten["chips"][-1]["name"] == "Ysolde" and [round(v, 2) for v in ten["chips"][2]["color"][:3]] == [.3, .61, .91], ten["chips"][2])
+do('for i = 1, 8 do table.remove(QuestiesBestiesDB.partners) end; S.CatchupPick(S.CatchupJoin({ "%s", "%s" })); S.UI_Update()' % (BRAN, YSO)); sim.pump(1)
 
 # --- chains
-check("a quest in a chain says which step it is", row("Back to Tal")[1] == "2 of 7" and row("On Its Own")[1] == "", (row("Back to Tal"), row("On Its Own")))
+check("a quest in a chain says which step it is", row("Back to Tal")[1] == "step 2 of 7" and row("On Its Own")[1] == "", (row("Back to Tal"), row("On Its Own")))
 check("closed to begin with", row("Worn Shoes") is None)
-icons = lambda: { int(r.it.qid): str(r.fold.icon.GetAtlas(r.fold.icon)).rsplit("-", 1)[-1] for r in do('return S.UI_Page("catchup").planRows').values() if r.IsShown(r) and r.it and not r.chainStep and r.fold.IsShown(r.fold) }
+icons = lambda: { r["qid"]: r["fold"].rsplit("-", 1)[-1] for r in catchlist.rows(do) if r["qid"] and r["fold"] }
 check("it has the game's own +, a quest on its own has none", icons() == { 61: "plus", 73: "plus" }, icons())
 check("at the end of the row, after the level", do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 61 then return r.fold.icon:GetLeft() >= r.lvl:GetRight() and r.fold.icon:GetRight() <= r:GetRight() end end'))
 check("a click on it", not fold(72) and fold(61) and icons()[61] == "minus", icons())
-r = rows(); at = next(i for i, t in enumerate(r) if "Back to Tal" in t[0]); steps = r[at + 1:at + 8]
-check("the + opens every step in order: what it needs first, what comes after, what else that needs", [t[0] for t in steps] == ["1.  Worn Shoes", "2.  Back to Tal", "3.  Baying Gnolls", "4.  Left Branch", "5.  Right Branch", "6.  Side Errand", "7.  Both Roads"], steps)
-check("steps you've done have a tick, steps nobody has done are there too", steps[0][3] == ["ok", "ok", "ok"] and steps[6][3] == ["-", "-", "-"], steps)
-check("the step you're at is a !", steps[1][3] == ["!", "ok", "?"], steps[1])
-check("a partner who's working on a step: how far", steps[4][3] == ["-", "4/9", "-"], steps[4])
-check("a step in another zone names it", steps[2][2] == "Riverpaw Hollow" and steps[5][2] == "Riverpaw Hollow" and steps[3][2] == "", steps)
+r = rows(); at = next(i for i, t in enumerate(r) if "Back to Tal" in t[0]); steps = r[at + 1:at + 7]
+check("the + opens every other step in order: what it needs first, what comes after, what else that needs", [t[0] for t in steps] == ["1.  Worn Shoes", "3.  Baying Gnolls", "4.  Left Branch", "5.  Right Branch", "6.  Side Errand", "7.  Both Roads"], steps)
+check("steps you've done have a tick, steps nobody has done are there too", steps[0][3] == ["ok", "ok", "ok"] and steps[5][3] == ["-", "-", "-"], steps)
+check("the quest's own step isn't there twice", sum("Back to Tal" in t[0] for t in r) == 1, r)
+check("a partner who's working on a step: how far", steps[3][3] == ["-", "4/9", "-"], steps[3])
+check("a step in another zone names it", steps[1][2] == "Riverpaw Hollow" and steps[4][2] == "Riverpaw Hollow" and steps[2][2] == "", steps)
+check("a step off to the side can be taken by who hasn't done it", steps[4][3][1:] == ["!", "!"], steps[4])
 check("the other way in isn't a step, nor is one for another class", not any("Another Way" in t[0] or "Warriors" in t[0] for t in r), r)
-left = do('local out = {}; for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep then out[r.chainStep] = { r.text:GetLeft(), r.here:IsShown() } end end return out')
-x = [round(float(left[i][1])) for i in range(1, 8)]
-check("branches are indented under the step where they split", x[0] == x[1] == x[2] < x[3] == x[4] and x[6] == x[4], x)
-check("the row you opened it from is lit up", [bool(left[i][2]) for i in range(1, 8)] == [False, True] + [False] * 5)
+x = { t["chain"]: round(t["left"]) for t in catchlist.rows(do) if t["chain"] }
+check("branches are indented under the step where they split", x[1] == x[3] < x[4] == x[5] == x[7], x)
 check("the numbers of the quests themselves stay as they are on the map", row("On Its Own", r)[0].startswith("2."), row("On Its Own", r))
 
 # --- a step's hover and details
 tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 61 and not r.chainStep then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
 check("hover the quest: its place in the chain", "Step 2 of 7 of its chain" in tip, tip)
+do('QuestiesBestiesDB.opts.mainH = 700; S.UI_Update(); S.UI_Update()')
 tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 3 then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
-check("hover a step: where it starts, and how far everyone is", any(t.startswith("Starts at  Far Guy") for t in tip) and "Brannoc: turned in" in tip and "Ysolde: not started" in tip, tip)
+check("hover a step: where it starts, and how far everyone is", any(t.startswith("Starts at  Far Guy") for t in tip) and "Brannoc: turned in" in tip and "Ysolde: can't pick it up: needs lvl 45" in tip, tip)
 do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 5 then r:GetScript("OnClick")(r) end end')
 info = clean(do('return QuestiesBestiesDetails:IsShown() and QuestiesBestiesDetails.info:GetText()'))
 check("click a step: its details, with its place in the chain and all that follows", "Step 4 of 6 of its chain" in info and "Leads to: Side Errand > Both Roads" in info and "in their log, 4/9" in info, info)

@@ -1,7 +1,7 @@
 # "All zones" on the Catch-up tab: one path through every zone, worked out in slices over several frames and again at each new
 # zone. With Shortest Path Forever (a stand-in here) its travel times pick the next zone and it leads the way there.
 import random
-import sim
+import sim, catchlist
 ok = True
 def check(name, cond, extra=""):
     global ok
@@ -338,34 +338,29 @@ g.do('S.CatchupStart("%s", 500)' % both); check("one zone works too", { q for _,
 g.do('S.RemovePartner = S.RemovePartner; S.snaps["%s"] = nil' % YSO); check("one of them removed: the other one's quests", zones(both) == zones(BRAN) and g.do('return S.CatchupLabel("%s")' % both) == g.do('return S.PartnerLabel("%s")' % BRAN), zones(both))
 check("no errors with several partners", g.P.errors() == 0)
 
-# the tab: tick boxes, initials, who did what
+# the tab: tick boxes, who did what
 g = Game(P, [100, 101], order="theirs"); g.partner(YSO, [100, 102, 103], held=[104]); g.partner(BREG, [100, 103], cls="WARRIOR")
 g.P.lua('RAID_CLASS_COLORS = { WARRIOR = { r = .78, g = .61, b = .43 }, MAGE = { r = .25, g = .78, b = .92 } }; C_ClassColor = false')
 g.do('S.UI_Toggle(true); S.UI_Tab("catchup"); S.UI_Update()'); g.wait()
 menu = lambda: [(str(r.text.GetText(r.text)), bool(r.box.IsShown(r.box)), bool(r.check.IsShown(r.check))) for r in g.do('return QuestiesBestiesMenu1.rows').values() if r.IsShown(r)] if g.do('return QuestiesBestiesMenu1 ~= nil and QuestiesBestiesMenu1:IsShown()') else None
 tick = lambda name: (g.do('for _, r in ipairs(QuestiesBestiesMenu1.rows) do if r:IsShown() and r.text:GetText():find("%s", 1, true) then r:GetScript("OnClick")(r) return end end' % name), g.wait())
 press = lambda what: g.do('local b = S.UI_Page("catchup").%s; b:GetScript("OnClick")(b)' % what)
-# { quest: [your mark, a mark for each partner] }, "ok" for a tick, and the heads above them
-def by():
-    out = {}
-    for r in g.do('return S.UI_Page("catchup").planRows').values():
-        if r.IsShown(r) and r.it: out[str(r.it.name)] = ["ok" if m.tick.IsShown(m.tick) else str(m.text.GetText(m.text)) for k, m in sorted(r.marks.items()) if m.tick.IsShown(m.tick) or m.text.IsShown(m.text)]
-    return out
-heads = lambda: [str(h.GetText(h)) for k, h in sorted(g.do('return S.UI_Page("catchup").hdr.marks').items()) if h.IsShown(h)]
+# { quest: [your mark, a mark for each partner] }, "ok" for a tick, and the names on the chips
+by = lambda: { r["quest"]: catchlist.marks(r) for r in catchlist.rows(g.do) if r["quest"] }
+heads = lambda: next([c["name"] for c in r["chips"]] for r in catchlist.rows(g.do) if r["quest"])
 press("who"); m = menu(); check("every partner has a box, the first one is ticked", len(m) == 3 and all(b for _, b, _ in m) and [t for _, _, t in m] == [True, False, False], m)
-check("one partner: a column for you and one for them", len(heads()) == 2 and heads()[0] == "You" and "Brannoc" in heads()[1] and by()["Both Did"] == ["!", "ok"], (heads(), by()))
+check("one partner: a mark for you and a chip for them", heads() == ["Brannoc"] and by()["Both Did"] == ["!", "ok"], (heads(), by()))
 tick("Ysolde"); m = menu(); check("a tick adds one and the menu stays open", m is not None and [t for _, _, t in m] == [True, True, False] and g.do('return S.catchupWho') == both, m)
-b = by(); check("a tick for who did it, a - for who didn't", b["Both Did"] == ["!", "ok", "ok"] and b["Only Bran"] == ["!", "ok", "-"] and b["Only Ysolde"] == ["!", "-", "ok"], b)
-check("the heads are in their class colours", len(heads()) == 3 and heads()[1].startswith("|cffc79c6eB") and heads()[2].startswith("|cff40c7ebY"), heads())
+b = by(); check("a tick for who did it, a ! for who still can", b["Both Did"] == ["!", "ok", "ok"] and b["Only Bran"] == ["!", "ok", "!"] and b["Only Ysolde"] == ["!", "!", "ok"], b)
+check("a chip for each, in the same order everywhere", heads() == ["Brannoc", "Ysolde"], heads())
 check("the line above speaks of all of them", "they finished 3 here" in g.do('return S.UI_Page("catchup").summary:GetText()'), g.do('return S.UI_Page("catchup").summary:GetText()'))
 check("the button says how many", g.do('return S.UI_Page("catchup").who.text:GetText()') == "2 partners")
 g.P.lua('TIPS = {}; hooksecurefunc = hooksecurefunc or function() end; local add = GameTooltip.AddLine; GameTooltip.AddLine = function(self, t, ...) TIPS[#TIPS + 1] = tostring(t); return add(self, t, ...) end')
-g.do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 100 then r:GetScript("OnEnter")(r) end end')
+g.do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 100 and not r.chipLine then r:GetScript("OnEnter")(r) end end')
 tips = [str(t) for t in g.P.ev("TIPS").values()]; check("the tooltip has their names", sum("turned in" in t for t in tips) == 2 and any("Ysolde" in t for t in tips), tips)
-tick("Bregan"); two = [t.split("|r")[0][10:] for t in heads()[1:]]
-check("no room for the names: initials, two with the same first letter get the next one that differs", sorted(two) == ["Ba", "Be", "Y"], two)
+tick("Bregan"); check("a third one gets a chip too", len(heads()) == 3 and "Bregan" in heads(), heads())
 press("order"); m = menu(); check("their order can't be chosen for several", "one partner at a time" in m[1][0] and g.do('return S.UI_Page("catchup").order.text:GetText()') == "Shortest", m)
-press("who"); tick("Bran"); tick("Bregan"); check("a tick off takes one away", g.do('return S.catchupWho') == YSO and len(heads()) == 2 and set(by()) == { "Both Did", "Only Ysolde" }, by())
+press("who"); tick("Bran"); tick("Bregan"); check("a tick off takes one away", g.do('return S.catchupWho') == YSO and heads() == ["Ysolde"] and set(by()) == { "Both Did", "Only Ysolde" }, by())
 tick("Ysolde"); check("the last one stays ticked", g.do('return S.catchupWho') == YSO)
 tick("Bran"); g.do('S.catchupWho = nil; S.UI_Update()'); check("the ticks are kept for next time", g.do('return S.catchupWho') == both)
 g.do('local page = S.UI_Page("catchup"); page.zoneRows[1]:GetScript("OnClick")(page.zoneRows[1])'); g.wait(); p = plan()
@@ -375,7 +370,7 @@ press("start"); g.wait(); check("Start path follows them all", g.do('return Ques
 g.do('S.UI_Tab("catchup"); S.UI_Update()'); check("and the button says Restart", g.do('return S.UI_Page("catchup").start:GetText()') == "Restart")
 for i in range(3): g.partner("Extra%s Person" % "abc"[i], [100, 101] if i else [101])
 for i in range(3): press("who"); tick("Extra" + "abc"[i])
-b = by(); check("more than four: how many of them", heads() == ["You", "Partners"] and b["Both Did"][1:] == ["5/6"] and b["Only Bran"][1:] == ["4/6"], (heads(), b))
+b = by(); check("six of them: a chip each, also for who hasn't done it", len(heads()) == 6 and b["Both Did"][1:].count("ok") == 5 and b["Only Bran"][1:].count("ok") == 4 and len(b["Only Bran"]) == 7, (heads(), b))
 g.do('S.UI_Toggle(false); S.CatchupPick("%s"); S.CatchupPick(S.CatchupJoin({ "%s", "%s", "Extraa Person" }))' % (BRAN, BRAN, YSO))
 check("no errors on the tab with several", g.P.errors() == 0)
 
