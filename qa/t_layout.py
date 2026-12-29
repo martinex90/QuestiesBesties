@@ -79,6 +79,8 @@ sim.pump(2); do('S.UI_Update()'); audit("QuestiesBestiesFrame", "main/catchup al
 do('local page = S.UI_Page("catchup"); for _, leg in ipairs(S.CatchupOverview("Brannoc Ashvale").legs) do page.unfolded[leg.map .. ":1"] = true end; S.UI_Update()'); audit("QuestiesBestiesFrame", "main/catchup all zones, unfolded")
 do('S.CatchupPick(S.CatchupJoin({ "Brannoc Ashvale", "Mirelle Duskwhisper", "Tovak Stoneroot" })); S.UI_Update()'); sim.pump(2); do('S.UI_Update()'); audit("QuestiesBestiesFrame", "main/catchup all zones, three partners")
 do('local page = S.UI_Page("catchup"); page.zone = page.firstZone; S.UI_Update(); page.who:GetScript("OnClick")(page.who)'); audit("QuestiesBestiesFrame", "main/catchup one zone, three partners"); audit("QuestiesBestiesMenu1", "menu/partners")
+do('QuestiesBestiesMenu1:Hide(); local page = S.UI_Page("catchup"); page.zone = 500; page.offset = 0; for _, group in ipairs(S.CatchupPlan(S.catchupWho, 500).groups) do for _, item in ipairs(group.items) do page.openChains[item.qid] = true end end; S.UI_Update()'); audit("QuestiesBestiesFrame", "main/catchup chains open, three partners")
+do('S.CatchupPick("Brannoc Ashvale"); S.UI_Update()'); audit("QuestiesBestiesFrame", "main/catchup chains open, one partner"); do('S.UI_Page("catchup").openChains = {}; S.UI_Update()')
 do('QuestiesBestiesMenu1:Hide(); S.CatchupPick("Brannoc Ashvale"); S.UI_Page("catchup").zone = "all"; S.UI_Update()')
 do('S.CatchupStart("Brannoc Ashvale", "all"); S.UI_Tab("path"); S.UI_Update()'); audit("QuestiesBestiesFrame", "main/path all zones, busy")
 sim.pump(2); do('S.UI_Update()'); audit("QuestiesBestiesFrame", "main/path all zones")

@@ -20,6 +20,7 @@ do
     local DB =
     {
         QueryQuestSingle = function(id, k) return Q[id] and Q[id][k] end,
+        QuestPointers = Q,
         QueryNPCSingle = function(id, k) return N[id] and N[id][k] end,
         QueryObjectSingle = function() return nil end,
         QueryItemSingle = function() return nil end,

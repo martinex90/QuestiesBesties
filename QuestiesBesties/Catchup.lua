@@ -2,6 +2,8 @@
 --   partner = a name, or several with a + between them (S.CatchupJoin): every quest at least one of them did
 --   S.CatchupZones(partner)        zones where they finished (or hold) quests you haven't done
 --   S.CatchupPlan(partner, zone)   those quests grouped: ready / in your log / locked behind a quest / level / not for you
+--   S.CatchupState(name, quest)    how far a partner is with a quest (nil = you)
+--   S.CatchupChain(partner, quest) every step of the chain a quest is part of
 --   S.CatchupStart(partner, zone)  turns the plan into a Path (pick-ups, then turn-ins)
 --   S.CatchupNext()                where to go once that path is finished
 --   S.ALL_ZONES as the zone        one path through every zone, worked out over a few frames
@@ -420,18 +422,30 @@ local function snapOf(who)
     return snap
 end
 
--- Which of these partners did a quest: { { name =, how = "done" or "log" }, ... }
-function S.CatchupDoers(who, qid)
-    local out = {}
+-- How far you (name = nil) or a partner are with a quest: "done" (turned in), "ready" (to turn in), "log" or "none".
+-- Second, in the log only: what's been counted, "3/8", or the objectives finished, "1/3".
+function S.CatchupState(name, qid)
+    local snap = name and S.snaps[name]
 
-    for _, one in ipairs(S.CatchupMembers(who)) do
-        local snap = S.snaps[one]
-        local how = (snap.completed and snap.completed[qid] and "done") or (snap.log and snap.log[qid] and "log") or nil
+    if name and not snap then return "none" end
+    if name and snap.completed and snap.completed[qid] or not name and S.IsFlaggedDone(qid) then return "done" end
 
-        if how then out[#out + 1] = { name = one, how = how } end
+    local quest = (name and snap.log or S.log)[qid]
+
+    if not quest then return "none" end
+    if quest.complete then return "ready" end
+
+    local objs = quest.objs
+
+    if not name then
+        objs = {}
+
+        for i, objective in ipairs(S.ObjectiveList and S.ObjectiveList(qid, quest.index) or {}) do objs[i] = objective.text or "" end
     end
 
-    return out
+    local progress = S.QuestProgress and S.QuestProgress({ objs = objs })
+
+    return "log", progress and progress:gsub("^(%d+) of (%d+) done$", "%1/%2") or nil
 end
 
 -- The name of each of these partners in a letter: { [name] = "B" }. Two when they start with the same one: "Be", "Br".
@@ -921,6 +935,173 @@ function S.CatchupUnavailable(qid, memo, myLevel)
     return not doable(qid) and firstMissing(qid) == nil
 end
 
+---------------------------------------------------------------------------
+-- Quest chains: every step, also those in another zone, those you've done and those nobody has done yet
+---------------------------------------------------------------------------
+-- Which quests need a quest first: { [qid] = { qid, ... } }. Questie only says it the other way round, so its quests are
+-- all read once, a few milliseconds per frame. nil until that's done.
+local leadsTo, reading
+
+-- Calls fn for each earlier quest Questie names under these fields
+local function eachEarlier(qid, fields, fn)
+    for _, field in ipairs(fields) do
+        local pre = Q(qid, field)
+
+        for _, preQid in ipairs(type(pre) == "table" and pre or {}) do if preQid > 0 then fn(preQid, field) end end
+    end
+end
+
+local EARLIER = { "preQuestSingle", "preQuestGroup" }
+
+-- Starts reading which quest leads to which
+local function readLeads()
+    local db = qdb()
+
+    if leadsTo or reading or not (db and type(db.QuestPointers) == "table") then return end
+
+    local ids, found, at = {}, {}, 0
+
+    for qid in pairs(db.QuestPointers) do ids[#ids + 1] = qid end
+
+    if #ids == 0 then return end
+
+    table.sort(ids)
+
+    reading = true
+
+    -- One frame's worth
+    local function slice()
+        local stop = clock() + QUIET_SLICE
+
+        repeat
+            at = at + 1
+
+            local seen = {}
+
+            eachEarlier(ids[at], EARLIER, function(preQid)
+                if seen[preQid] then return end
+
+                seen[preQid] = true; found[preQid] = found[preQid] or {}
+
+                table.insert(found[preQid], ids[at])
+            end)
+        until at >= #ids or clock() > stop
+
+        if at < #ids then C_Timer.After(0, slice) return end
+
+        leadsTo, reading = found, nil
+
+        for _, c in pairs(cache) do c.chains = nil end
+
+        S.Safe("window", S.UI_Update)
+    end
+
+    C_Timer.After(0, slice)
+end
+
+-- The earlier quests a quest needs: all of preQuestGroup and one of preQuestSingle. Of those it's the one you've done, else
+-- the one in your log, one a partner did or holds, or one you could still take.
+local function earlierOf(qid, snap, reach)
+    local out, best, rank = {}, nil, nil
+
+    eachEarlier(qid, EARLIER, function(preQid, field)
+        if not Q(preQid, "name") then return end     -- one Questie doesn't have
+        if field == "preQuestGroup" then out[#out + 1] = preQid return end
+
+        local r = S.IsFlaggedDone(preQid) and 1 or S.log[preQid] and 2 or snap.completed and snap.completed[preQid] and 3 or snap.log and snap.log[preQid] and 4
+            or not outOfReach(preQid, 0, reach) and 5 or 6
+
+        if not rank or r < rank then best, rank = preQid, r end
+    end)
+
+    if best then table.insert(out, 1, best) end
+
+    return out
+end
+
+-- The whole chain a quest is part of, in order: { at = its own place, { qid, name, depth, level, qlevel, zone, canTake }, ... }, or nil when
+-- it stands alone. First what it needs, then what it leads to: deeper (depth) under a step where the chain splits.
+-- Steps you can never take are left out. partner: whose quests decide between two ways in, or nil. follow: quests known to come after it.
+function S.CatchupChain(partner, qid, follow)
+    if not S.HasQuestie() then return nil end
+
+    readLeads()
+
+    local c = partner and cache[partner]
+    local known = c and c.chains and c.chains[qid]
+
+    if known ~= nil then return known or nil end
+
+    local snap = partner and snapOf(partner) or {}
+    local reach, steps = {}, {}
+    local seen, depths, followed = {}, {}, { [qid] = true }
+    local myLevel = UnitLevel("player") or 0
+
+    -- Adds a step
+    local function add(id, depth)
+        local level = Q(id, "requiredLevel") or 0
+
+        depths[id] = depth
+        steps[#steps + 1] = { qid = id, name = name(id), depth = depth, level = level, qlevel = Q(id, "questLevel") or 0, zone = zoneName(id),
+            canTake = level <= myLevel and not S.log[id] and not S.IsFlaggedDone(id) and doable(id) or false }
+    end
+
+    -- Adds what a quest needs first, and then the quest
+    local function before(id, depth, hops)
+        if seen[id] or hops > 40 then return end
+
+        seen[id] = true
+
+        for _, preQid in ipairs(earlierOf(id, snap, reach)) do before(preQid, depth, hops + 1) end
+
+        add(id, depth)
+    end
+
+    -- Adds what a quest leads to
+    local function after(id, depth, hops)
+        local nexts, new = {}, 0
+
+        for _, nextQid in ipairs(leadsTo and leadsTo[id] or {}) do
+            if not followed[nextQid] and (S.IsFlaggedDone(nextQid) or S.log[nextQid] or not outOfReach(nextQid, 0, reach)) then
+                nexts[#nexts + 1] = nextQid
+
+                if not seen[nextQid] then new = new + 1 end
+            end
+        end
+
+        for _, nextQid in ipairs(nexts) do
+            if not seen[nextQid] then
+                local deeper = depth + (new > 1 and 1 or 0)
+
+                seen[nextQid] = true
+
+                -- what else it needs comes before it
+                eachEarlier(nextQid, { "preQuestGroup" }, function(preQid) if Q(preQid, "name") then before(preQid, deeper, 0) end end)
+
+                add(nextQid, deeper)
+            end
+
+            -- also for one that's here already because another step needs it
+            if not followed[nextQid] and depths[nextQid] and hops < 40 then followed[nextQid] = true; after(nextQid, depths[nextQid], hops + 1) end
+        end
+    end
+
+    before(qid, 0, 0)
+
+    steps.at = #steps
+
+    after(qid, 0, 0)
+
+    -- while Questie's quests are still being read
+    for _, item in ipairs(follow or {}) do if not seen[item.qid] then seen[item.qid] = true; add(item.qid, 0) end end
+
+    local chain = #steps > 1 and steps or false
+
+    if c then c.chains = c.chains or {}; c.chains[qid] = chain end
+
+    return chain or nil
+end
+
 -- The catch-up plan for one zone: the partner's quests you haven't done, sorted into groups
 -- light = without the counts of finished quests, which only the zone's own page shows
 function S.CatchupPlan(partner, zoneKey, light)
@@ -1006,24 +1187,33 @@ function S.CatchupPlan(partner, zoneKey, light)
 
     for _, item in ipairs(items) do place(item, 0) end
 
-    -- chains: a locked quest whose prerequisite is in this list hangs off that quest instead of
+    -- chains: a quest that waits for another one in this list, whatever your level, hangs off that quest instead of
     -- taking its own row; the prerequisite gets it.chain = { next, next, ... } in order
-    local byId = {}
+    local byId, waitsFor = {}, {}
 
     for _, item in ipairs(ordered) do byId[item.qid] = item end
     for _, item in ipairs(ordered) do
-        if item.state == "locked" and item.afterId and byId[item.afterId] then
-            -- walk up to the first quest that stands on its own
-            local root, hops = byId[item.afterId], 0
+        if item.state == "locked" or item.state == "level" then
+            local up, hops = item.afterId or firstMissing(item.qid), 0
 
-            while root.state == "locked" and root.afterId and byId[root.afterId] and hops < 8 do root = byId[root.afterId]; hops = hops + 1 end
+            -- past the steps in another zone, or that no partner did
+            while up and not byId[up] and hops < 40 do up = firstMissing(up); hops = hops + 1 end
 
-            if root ~= item then root.chain = root.chain or {}; root.chain[#root.chain + 1] = item; item.inChain = true end
+            waitsFor[item] = up and byId[up] and byId[up].state ~= "other" and byId[up] or nil
         end
     end
 
+    for _, item in ipairs(ordered) do
+        -- walk up to the first quest that stands on its own
+        local root, hops = waitsFor[item], 0
+
+        while root and waitsFor[root] and hops < 40 do root = waitsFor[root]; hops = hops + 1 end
+
+        if root and hops < 40 then root.chain = root.chain or {}; root.chain[#root.chain + 1] = item; item.inChain = true end
+    end
+
     local groups = {}
-    local titles = { ready = "Ready now", inlog = "In your log", locked = "Needs another quest first", level = "Level too high", other = "Not available to you" }
+    local titles = { ready = "You can pick these up", inlog = "In your log", locked = "Needs another quest first", level = "Your level is too low", other = "Not available to you" }
 
     for _, key in ipairs({ "ready", "inlog", "locked", "level", "other" }) do
         local g = { key = key, title = titles[key], items = {} }

@@ -272,6 +272,8 @@ function methods.SetBackdrop(self, b) self._backdrop = b end
 function methods.SetBackdropColor(self, r, g, b, a) self._bg = { r, g, b, a } end
 function methods.SetBackdropBorderColor(self, r, g, b, a) self._edge = { r, g, b, a } end
 function methods.SetTextColor(self, r, g, b, a) self._tc = { r, g, b, a } end
+function methods.SetVertexColor(self, r, g, b, a) self._vc = { r, g, b, a } end
+function methods.GetVertexColor(self) return unpack(self._vc or { 1, 1, 1, 1 }) end
 function methods.SetScrollChild(self, c) self._scrollChild = c; c._scrolled = true; c._scrollOwner = self end
 function methods.GetScrollChild(self) return self._scrollChild end
 function methods.GetVerticalScrollRange(self) local c = self._scrollChild; if not c then return 0 end return math.max(0, (c._h or 0) - methods.GetHeight(self)) end

@@ -2003,6 +2003,43 @@ function S.UI_SetScale(v)
     end
 end
 
+-- Partners with a column of their own on the Catch-up tab; with more of them it's a count
+local WHO_MOST = 4
+
+-- The narrowest column there: room for "12/20"
+local MARK_W = 32
+
+-- What the marks in those columns mean
+local LEGEND = { { "|TInterface\\Buttons\\UI-CheckBox-Check:14|t", "turned in" }, { "?", "ready to turn in" }, { "3/8", "in the log, 3 of 8 done" }, { "!", "you can pick it up" }, { "-", "not started" } }
+
+-- The mark for a state S.CatchupState gives (a tick for "done" is a picture)
+local function markText(state, progress) return state == "ready" and "?" or state == "log" and (progress or "log") or "-" end
+
+-- Text in a partner's class colour
+function S.InClassColor(name, text)
+    local partner = S.FindPartner(name)
+
+    if not (partner and partner.class) then return text end
+
+    local r, g, b = S.ClassRGB(partner.class)
+
+    return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + .5), math.floor(g * 255 + .5), math.floor(b * 255 + .5), text)
+end
+
+-- How far each of these partners is with a quest, a line each: "Bran: in their log, 3/8"
+local function partnerLines(who, qid)
+    local lines = {}
+
+    for _, one in ipairs(S.CatchupMembers(who)) do
+        local state, progress = S.CatchupState(one, qid)
+        local text = state == "done" and "turned in" or state == "ready" and "ready to turn in" or state == "log" and "in their log" .. (progress and ", " .. progress or "") or "not started"
+
+        lines[#lines + 1] = S.InClassColor(one, S.PartnerLabel(one)) .. ": " .. text
+    end
+
+    return lines
+end
+
 -- A zone's name with the levels of its quests behind it, "Westfall (10-18)", in the difficulty colour of the one nearest your level
 local function zoneLabel(zone)
     local levels = zone.levels
@@ -2124,12 +2161,23 @@ local function BuildCatchup(page)
 
     local h1 = page.hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); h1:SetPoint("LEFT", 4, 0); h1:SetText("Quest"); h1:SetTextColor(S.Accent())
     local h3 = page.hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); h3:SetPoint("RIGHT", -14, 0); h3:SetWidth(34); h3:SetJustifyH("RIGHT"); h3:SetText("Lvl"); h3:SetTextColor(S.Accent())
-    local h2 = page.hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); h2:SetPoint("RIGHT", h3, "LEFT", -8, 0); h2:SetText("Details"); h2:SetTextColor(S.Accent())
 
-    page.hdrDetails, page.hdrLvl = h2, h3
+    page.hdrLvl = h3
 
-    -- with several partners: who of them did the quest, each in a place of its own
-    page.hdrWho = page.hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); page.hdrWho:SetPoint("RIGHT", h3, "LEFT", -8, 0); page.hdrWho:SetText("Who"); page.hdrWho:SetTextColor(S.Accent()); page.hdrWho:Hide()
+    -- how far you and each partner are; hovering says who is who and what the marks mean
+    page.hdr.marks = {}
+    page.hdr.hit = CreateFrame("Frame", nil, page.hdr); page.hdr.hit:SetPoint("RIGHT", h3, "LEFT", -4, 0); page.hdr.hit:SetHeight(14); page.hdr.hit:SetWidth(1); page.hdr.hit:EnableMouse(true)
+
+    page.hdr.hit:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine("How far everyone is", 1, 1, 1)
+
+        for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do GameTooltip:AddLine(S.InClassColor(one, S.PartnerLabel(one)), .7, .74, .84) end
+        for _, mark in ipairs(LEGEND) do GameTooltip:AddDoubleLine(mark[1], mark[2], 1, .82, 0, .7, .74, .84) end
+
+        GameTooltip:Show()
+    end)
+
+    page.hdr.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     page.hdrLine = page.hdr:CreateTexture(nil, "ARTWORK"); page.hdrLine:SetPoint("BOTTOMLEFT", 2, -1); page.hdrLine:SetPoint("BOTTOMRIGHT", -12, -1); page.hdrLine:SetHeight(1); page.hdrLine:SetColorTexture(S.AR, S.AG, S.AB, .35)
 
@@ -2149,6 +2197,7 @@ local function BuildCatchup(page)
 
     -- All zones: the stops you've clicked open or shut
     page.unfolded = {}
+    page.openChains = {}     -- the quests whose chain you've opened
 
     -- A Catch-up row, made when first needed
     page.PlanRow = function(i)
@@ -2163,6 +2212,18 @@ local function BuildCatchup(page)
         row.text = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.text:SetPoint("LEFT", 4, 0); row.text:SetJustifyH("LEFT"); row.text:SetWordWrap(false)
         row.lvl = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.lvl:SetPoint("RIGHT", -4, 0); row.lvl:SetWidth(34); row.lvl:SetJustifyH("RIGHT"); row.lvl:SetWordWrap(false)
         row.meta = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.meta:SetPoint("LEFT", row.text, "RIGHT", 8, 0); row.meta:SetPoint("RIGHT", row.lvl, "LEFT", -8, 0); row.meta:SetJustifyH("RIGHT"); row.meta:SetWordWrap(false); row.meta:SetTextColor(.7, .74, .84)
+        row.step = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.step:SetPoint("LEFT", row.text, "RIGHT", 6, 0); row.step:SetWordWrap(false); row.step:SetTextColor(.54, .58, .66)
+        row.here = row:CreateTexture(nil, "BACKGROUND"); row.here:SetAllPoints(); row.here:SetColorTexture(1, 1, 1, .06); row.here:Hide()
+
+        row.marks = {}
+
+        -- the + in front of a quest that's part of a chain opens it, the - closes it
+        row.fold = CreateFrame("Button", nil, row); row.fold:SetPoint("LEFT", 0, 0); row.fold:SetSize(28, PH); row.fold:Hide()
+        row.fold.label = row.fold:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.fold.label:SetPoint("LEFT", 4, 0); row.fold.label:SetTextColor(1, .82, 0)
+
+        row.fold:SetScript("OnClick", function() if not row.it then return end; page.openChains[row.it.qid] = not page.openChains[row.it.qid] or nil; S.UI_Update() end)
+        row.fold:SetScript("OnEnter", function(self) self.label:SetTextColor(1, 1, 1) end)
+        row.fold:SetScript("OnLeave", function(self) self.label:SetTextColor(1, .82, 0) end)
 
         -- a small "(hide)" right after the "Not available to you (N)" heading: turns on Options > Sync > hide unavailable quests
         row.hide = CreateFrame("Button", nil, row); row.hide:SetPoint("LEFT", row.text, "RIGHT", 4, 0); row.hide:SetHeight(PH)
@@ -2189,7 +2250,7 @@ local function BuildCatchup(page)
         row.hide:SetScript("OnLeave", function(self) self.label:SetTextColor(.54, .58, .66); GameTooltip:Hide() end)
 
         -- a click opens the quest's details beside the main window
-        row:SetScript("OnClick", function() if row.it and not row.chainRow then S.UI_QuestDetails(row.it.qid, row.it) end end)
+        row:SetScript("OnClick", function() if row.it then S.UI_QuestDetails(row.it.qid, row.it) end end)
         row:SetScript("OnEnter", function(self)
             if not row.it then return end
 
@@ -2199,25 +2260,17 @@ local function BuildCatchup(page)
 
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 
-            if row.chainRow then
-                GameTooltip:AddLine("After " .. item.name, 1, 1, 1)
-
-                for k, chainQuest in ipairs(item.chain or {}) do GameTooltip:AddDoubleLine(k .. ". " .. chainQuest.name, (chainQuest.giver and chainQuest.giver.name or "") .. (chainQuest.level and chainQuest.level > 0 and ("  lvl " .. chainQuest.level) or ""), .95, .77, .42, .7, .74, .84) end
-
-                GameTooltip:AddLine("Each one opens up when the one before it is turned in.", .56, .6, .7, true)
-                GameTooltip:Show(); return
-            end
-
             GameTooltip:AddLine(item.name, 1, 1, 1)
             GameTooltip:AddLine("Quest " .. item.qid .. (item.qlevel and item.qlevel > 0 and ("  ·  level " .. item.qlevel) or "") .. (item.level and item.level > 0 and ("  ·  needs " .. item.level) or ""), .56, .6, .7)
 
             -- where it starts and ends: the NPC, zone, town or cave and coordinates, or the item that starts it
-            local pickup = not item.giver and S.QuestLocations and S.QuestLocations(item.qid).pickup
+            local places = not (item.giver and item.turnin) and S.QuestLocations(item.qid) or {}
+            local pickup, turnin = item.giver or places.pickup, item.turnin or places.turnin
 
-            if item.giver then GameTooltip:AddDoubleLine("Starts at", S.SpotText(item.giver), .56, .6, .7, .9, .92, 1)
+            if pickup and pickup.kind ~= "item" then GameTooltip:AddDoubleLine("Starts at", S.SpotText(pickup), .56, .6, .7, .9, .92, 1)
             elseif pickup and pickup.kind == "item" then GameTooltip:AddDoubleLine("Starts from an item", pickup.name, .56, .6, .7, .9, .92, 1) end
 
-            if item.turnin then GameTooltip:AddDoubleLine("Ends at", S.SpotText(item.turnin), .56, .6, .7, .9, .92, 1) end
+            if turnin then GameTooltip:AddDoubleLine("Ends at", S.SpotText(turnin), .56, .6, .7, .9, .92, 1) end
             if item.zone and page.zone == S.ALL_ZONES then GameTooltip:AddDoubleLine("Listed under", item.zone, .56, .6, .7, .9, .92, 1) end
             if item.why then GameTooltip:AddLine(item.why, .95, .77, .42, true) end
             if item.state == "locked" and item.afterId then
@@ -2226,7 +2279,7 @@ local function BuildCatchup(page)
                 if sp then GameTooltip:AddDoubleLine("Prerequisite starts at", S.SpotText(sp), .56, .6, .7, .9, .92, 1) end
             end
 
-            for _, by in ipairs(S.CatchupDoers(S.catchupWho, item.qid)) do GameTooltip:AddLine(S.InClassColor(by.name, S.PartnerLabel(by.name)) .. ": " .. (by.how == "done" and "turned in" or "in their log"), .7, .74, .84) end
+            for _, line in ipairs(partnerLines(S.catchupWho, item.qid)) do GameTooltip:AddLine(line, .7, .74, .84) end
 
             GameTooltip:Show()
         end)
@@ -2271,85 +2324,145 @@ local function BuildCatchup(page)
     page.stop:SetScript("OnClick", function() S.StopFollowing(); S.UI_Update() end)
 end
 
-local GROUP_COLOR = { ready = "|cff7ee2a2", inlog = "|cff8ab8ff", locked = "|cfff3c56b", level = "|cffff9b92", other = "|cff8a93a8" }
-
--- Partners shown one by one in the Who column; with more of them it's a count
-local WHO_MOST = 4
-
--- Text in a partner's class colour
-function S.InClassColor(name, text)
-    local partner = S.FindPartner(name)
-
-    if not (partner and partner.class) then return text end
-
-    local r, g, b = S.ClassRGB(partner.class)
-
-    return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + .5), math.floor(g * 255 + .5), math.floor(b * 255 + .5), text)
-end
-
--- Makes room for the Who column when several partners are ticked, else hides it. Returns { names =, initials =, slot = the
--- width for one, width = of all }, or nil with one partner.
-local function whoColumn(page)
+-- The columns that say how far everyone is: you, and each partner you've ticked. Their names when there's room, else their
+-- initials; from five partners on it's one column with how many of them turned the quest in.
+-- Returns { names =, count = is it that one column?, slot = the width of one, width = of all }
+local function statusColumns(page)
     local names = S.CatchupMembers(S.catchupWho)
-    local who = #names > 1 and { names = names, initials = S.CatchupInitials(S.catchupWho), slot = 0, width = 0 } or nil
+    local columns = { names = names, count = #names > WHO_MOST, slot = 0 }
+    local measure = page.whoMeasure or page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    local room = 96 + extraSize() / 3
+    local heads, same = {}, {}
 
-    page.hdrWho:SetShown(who ~= nil)
+    page.whoMeasure = measure
 
-    if who then
-        local measure = page.whoMeasure or page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL)
+    measure:Hide()
 
-        page.whoMeasure = measure
+    -- The widest of these
+    local function widest(texts)
+        local width = 0
 
-        measure:Hide()
+        for _, text in ipairs(texts) do measure:SetText(text); width = math.max(width, math.ceil(measure:GetStringWidth()) + 6) end
 
-        for _, text in ipairs(#names > WHO_MOST and { #names .. "/" .. #names } or names) do
-            measure:SetText(who.initials[text] or text)
+        return math.max(width, MARK_W)
+    end
 
-            who.slot = math.max(who.slot, math.ceil(measure:GetStringWidth()) + 3)
+    if columns.count then heads[1] = "Partners"
+    else
+        for i, one in ipairs(names) do
+            heads[i] = S.PartnerLabel(one):match("^%S+") or "?"
+            columns.short = columns.short or same[heads[i]]; same[heads[i]] = true
         end
 
-        who.width = math.max(math.ceil(page.hdrWho:GetStringWidth()), who.slot * (#names > WHO_MOST and 1 or #names)) + 8
+        if columns.short or #heads * widest(heads) > room then
+            local initials = S.CatchupInitials(S.catchupWho)
+
+            for i, one in ipairs(names) do heads[i] = initials[one] end
+        end
     end
 
-    page.hdrDetails:SetPoint("RIGHT", page.hdrLvl, "LEFT", -8 - (who and who.width or 0), 0)
+    columns.slot = widest(heads)
+    columns.width = MARK_W + #heads * columns.slot
 
-    return who
+    -- the heads, over the marks
+    for i = 0, math.max(#heads, #page.hdr.marks) do
+        local head = page.hdr.marks[i]
+
+        if not head then head = page.hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); head:SetJustifyH("CENTER"); head:SetWordWrap(false); page.hdr.marks[i] = head end
+
+        head:SetShown(i <= #heads)
+
+        if i <= #heads then
+            head:SetPoint("RIGHT", page.hdrLvl, "LEFT", -4 - (#heads - i) * columns.slot, 0); head:SetWidth(i == 0 and MARK_W or columns.slot)
+            head:SetText(i == 0 and "You" or columns.count and heads[i] or S.InClassColor(names[i], heads[i]))
+        end
+    end
+
+    page.hdr.hit:SetWidth(columns.width)
+
+    return columns
 end
 
--- Fills a row's Who column: the initials of the partners who did the quest, each in its own place
-local function fillWho(page, r, who, item)
-    r.by = r.by or {}
+-- Puts one mark in a row: a tick, or a short text. i = 0 is your own column. color: { r, g, b }, or nil for grey.
+local function setMark(r, i, offset, width, state, text, color)
+    local mark = r.marks[i]
 
-    for i = 1, WHO_MOST do if r.by[i] then r.by[i]:SetText("") end end
+    if not mark then
+        mark = { text = r:CreateFontString(nil, "OVERLAY", S.FONT_SMALL), tick = r:CreateTexture(nil, "OVERLAY") }
 
-    r.meta:SetPoint("RIGHT", r.lvl, "LEFT", -8 - (who and who.width or 0), 0)
+        mark.text:SetJustifyH("CENTER"); mark.text:SetWordWrap(false)
+        mark.tick:SetSize(14, 14); mark.tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check"); mark.tick:SetDesaturated(true)
 
-    if not who or not item then return end
-
-    -- the quest's name leaves the details some room
-    r.text:SetWidth(math.min(r.text:GetWidth(), page.plan:GetWidth() - 128 - who.width))
-
-    local doers, did = S.CatchupDoers(S.catchupWho, item.qid), {}
-
-    for _, by in ipairs(doers) do did[by.name] = by.how == "done" or S.Opt("catchupLog", false) end
-
-    local texts, count = {}, 0
-
-    for i, name in ipairs(who.names) do
-        texts[i] = did[name] and S.InClassColor(name, who.initials[name]) or ""
-
-        if did[name] then count = count + 1 end
+        r.marks[i] = mark
     end
 
-    if #who.names > WHO_MOST then texts = { count > 0 and count .. "/" .. #who.names or "" } end
+    color = color or { .54, .58, .66 }
 
-    for i, text in ipairs(texts) do
-        local mark = r.by[i]
+    mark.text:SetPoint("RIGHT", r.lvl, "LEFT", offset, 0); mark.text:SetWidth(width); mark.text:SetTextColor(color[1], color[2], color[3])
+    mark.tick:SetPoint("CENTER", r.lvl, "LEFT", offset - width / 2, 0); mark.tick:SetVertexColor(color[1], color[2], color[3])
+    mark.text:SetText(state == "done" and "" or text); mark.text:Show(); mark.tick:SetShown(state == "done")
+end
 
-        if not mark then mark = r:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); mark:SetJustifyH("CENTER"); mark:SetWordWrap(false); mark:SetTextColor(.7, .74, .84); r.by[i] = mark end
+-- Fills a row's columns for a quest; empties them without one. canTake: can you pick it up now?
+local function fillMarks(r, columns, qid, canTake)
+    for _, mark in pairs(r.marks) do mark.text:Hide(); mark.tick:Hide() end
 
-        mark:SetPoint("RIGHT", r.lvl, "LEFT", -8 - (#texts - i) * who.slot, 0); mark:SetWidth(who.slot); mark:SetText(text)
+    if not qid then return end
+
+    local slots = columns.count and 1 or #columns.names
+    local state, progress = S.CatchupState(nil, qid)
+    local gold = (state == "ready" or canTake) and { 1, .82, 0 } or state ~= "none" and { .84, .86, .92 } or nil
+
+    setMark(r, 0, -4 - slots * columns.slot, MARK_W, state, state == "none" and canTake and "!" or markText(state, progress), gold)
+
+    if columns.count then
+        local count = 0
+
+        for _, one in ipairs(columns.names) do if S.CatchupState(one, qid) == "done" then count = count + 1 end end
+
+        setMark(r, 1, -4, columns.slot, "count", count .. "/" .. #columns.names, count > 0 and { .84, .86, .92 } or nil)
+
+        return
     end
+
+    for i, one in ipairs(columns.names) do
+        local partner = S.FindPartner(one)
+
+        state, progress = S.CatchupState(one, qid)
+
+        setMark(r, i, -4 - (slots - i) * columns.slot, columns.slot, state, markText(state, progress), state ~= "none" and (partner and partner.class and { S.ClassRGB(partner.class) } or { .84, .86, .92 }) or nil)
+    end
+end
+
+-- Shares a row's width between the quest's name, "step 2 of 4" and the reason you can't take it. The step is left out when
+-- the reason needs the room. columns: what the marks take, or nil without them.
+local function fitRow(page, r, columns, x, name, step, meta)
+    local free = page.plan:GetWidth() - 10 - x - 34 - 4 - 8 - (columns and columns.width or 0)
+
+    r.text:SetPoint("LEFT", x, 0); r.text:SetText(name); r.text:SetWidth(0)
+    r.step:SetText(step or ""); r.meta:SetText(meta or "")
+
+    local wide = math.ceil(r.text:GetStringWidth() or 200) + 1
+    local stepW = step and math.ceil(r.step:GetStringWidth()) + 7 or 0
+    local metaW = (meta or "") ~= "" and math.ceil(r.meta:GetStringWidth()) + 9 or 0
+
+    if stepW > 0 and metaW > 0 and wide + stepW + metaW > free then stepW = 0; r.step:SetText("") end
+
+    r.text:SetWidth(math.max(20, math.min(wide, free - stepW - math.min(metaW, free * .45))))
+    r.meta:SetPoint("LEFT", r.text, "RIGHT", 8 + stepW, 0); r.meta:SetPoint("RIGHT", r.lvl, "LEFT", -8 - (columns and columns.width or 0), 0)
+end
+
+-- A quest's level in the game's difficulty colour, like the quest log; one that scales with you shows the level it needs, red
+-- when that's above yours. Colour-blind mode puts a ! behind a quest you're too low for.
+local function levelText(item)
+    local color, level = S.QuestLevelColor(item.qlevel), item.level or 0
+    local tooHigh = level > (UnitLevel("player") or 0)
+    local mark = tooHigh and S.ColorBlind() and "!" or ""
+
+    if color then return color .. item.qlevel .. mark .. "|r" end
+    if level <= 0 then return "" end
+
+    return tooHigh and "|cffff9b92" .. level .. mark .. "|r" or tostring(level)
 end
 
 -- Fills the Catch-up tab
@@ -2364,7 +2477,7 @@ local function UpdateCatchup(page)
     end
 
     local who = S.catchupWho
-    local column = whoColumn(page)
+    local columns = statusColumns(page)
 
     page.who:Refresh(); page.order:Refresh()
     page.searchHint:SetShown(page.search:GetText() == "" and not page.search:HasFocus())
@@ -2444,7 +2557,7 @@ local function UpdateCatchup(page)
     page.zoneOffset = math.max(0, math.min(page.zoneOffset or 0, math.max(0, #shown - page.zoneVisible)))
 
     if #shown == 0 then
-        page.zoneEmpty:SetText(#zones == 0 and ("You're caught up with " .. (column and "your " or "") .. S.CatchupLabel(who) .. " everywhere.") or "No zone matches that."); page.zoneEmpty:Show()
+        page.zoneEmpty:SetText(#zones == 0 and ("You're caught up with " .. (#columns.names > 1 and "your " or "") .. S.CatchupLabel(who) .. " everywhere.") or "No zone matches that."); page.zoneEmpty:Show()
     else page.zoneEmpty:Hide() end
     local have = false
 
@@ -2491,7 +2604,7 @@ local function UpdateCatchup(page)
         local stops = plan.legs and #plan.legs or 0
 
         page.summary:SetText(("|cffd6dbe8All zones|r: %d quest%s to go.%s"):format(plan.total, plan.total == 1 and "" or "s", stops > 0 and ("  " .. S.TEXT_HEX .. "The path has %d stop%s:|r"):format(stops, stops == 1 and "" or "s") or ""))
-    else page.summary:SetText(("|cffd6dbe8%s|r: %s finished %d here, you finished %d.  " .. S.TEXT_HEX .. "%d to go.|r"):format(plan.zone.name, column and "they" or S.PartnerLabel(who), plan.theirs, plan.mine, plan.total)) end
+    else page.summary:SetText(("|cffd6dbe8%s|r: %s finished %d here, you finished %d.  " .. S.TEXT_HEX .. "%d to go.|r"):format(plan.zone.name, #columns.names > 1 and "they" or S.PartnerLabel(who), plan.theirs, plan.mine, plan.total)) end
 
     -- flat rows
     local flat = {}
@@ -2501,9 +2614,16 @@ local function UpdateCatchup(page)
         flat[#flat + 1] = { header = group }
 
         for _, item in ipairs(group.items) do
-            n = n + 1; flat[#flat + 1] = { it = item, n = n }
+            local row = { it = item, n = n + 1 }
 
-            if item.chain then flat[#flat + 1] = { chain = item } end     -- one compact line: what this quest leads to
+            n = n + 1; flat[#flat + 1] = row
+
+            -- opened: every step of its chain under it
+            if group.key ~= "other" and page.openChains[item.qid] then
+                row.chain = S.CatchupChain(who, item.qid, item.chain)
+
+                for k, step in ipairs(row.chain or {}) do flat[#flat + 1] = { it = step, step = k, here = k == row.chain.at } end
+            end
         end
     end
 
@@ -2535,62 +2655,41 @@ local function UpdateCatchup(page)
 
         local r = page.PlanRow(i)
 
-        r.it = row.it or row.chain
-        r.chainRow = row.chain ~= nil
-        r.leg = row.stop
+        local item = row.it
+
+        r.it, r.leg = item, row.stop
+        r.chainStep = row.step
 
         r.hide:SetShown(row.header ~= nil and row.header.key == "other")
+        r.here:SetShown(row.here or false); r.fold:Hide()
+        r.hl:SetAlpha(row.header and 0 or 1)
 
-        if row.chain then
-            local names = {}
-
-            for _, chainQuest in ipairs(row.chain.chain) do names[#names + 1] = chainQuest.name end
-
-            r.text:SetText("        |cff8a93a8then|r " .. GROUP_COLOR.locked .. table.concat(names, " > ") .. "|r")
-            r.text:SetWidth(0); r.text:SetWidth(math.min(r.text:GetStringWidth() or 200, 300 + wider))
-            r.meta:SetText(""); r.lvl:SetText(""); r.hl:SetAlpha(1)
-        elseif row.header then
-            local g = row.header
-
-            r.text:SetText(GROUP_COLOR[g.key] .. g.title .. " (" .. #g.items .. ")|r"); r.text:SetWidth(0); r.text:SetWidth(math.min(r.text:GetStringWidth() or 200, 300)); r.meta:SetText(""); r.lvl:SetText("")
-            r.hl:SetAlpha(0)
+        if row.header then
+            fitRow(page, r, nil, 4, "|cffffd100" .. row.header.title .. " (" .. #row.header.items .. ")|r"); r.lvl:SetText("")
         elseif row.leg then
             local leg = row.leg
 
-            r.text:SetText(" |cff8a93a8" .. (row.stop.open and "-" or "+") .. "|r " .. row.n .. ".  |cfff3c56b" .. leg.title .. "|r"); r.text:SetWidth(0); r.text:SetWidth(math.min(r.text:GetStringWidth() or 200, 215))
-            r.meta:SetText(("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"))
+            fitRow(page, r, nil, 4, " |cff8a93a8" .. (row.stop.open and "-" or "+") .. "|r " .. row.n .. ".  |cfff3c56b" .. leg.title .. "|r", nil, ("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"))
             r.lvl:SetText(leg.low and (leg.low == leg.high and tostring(leg.low) or (leg.low .. "-" .. leg.high)) or "")
-            r.hl:SetAlpha(1)
+        elseif row.step then
+            -- a step of an open chain: grey once you've done it, with its zone when that's another one
+            local done = S.IsFlaggedDone(item.qid)
+
+            fitRow(page, r, columns, 30 + math.min(item.depth, 4) * 10, (done and "|cff8a93a8" or S.TEXT_HEX) .. row.step .. ".  " .. item.name .. "|r", nil, item.zone and item.zone ~= plan.zone.name and item.zone or nil)
+            r.lvl:SetText(levelText(item))
+        elseif row.what then
+            -- a quest under its stop: what you do for it there
+            fitRow(page, r, columns, 30, S.TEXT_HEX .. item.name .. "|r", nil, row.what)
+            r.lvl:SetText("")
         else
-            local item = row.it
-            local color = GROUP_COLOR[item.state] or S.TEXT_HEX
+            local chain = item.state ~= "other" and (row.chain or S.CatchupChain(who, item.qid, item.chain))
+            local why = item.state ~= "ready" and item.state ~= "inlog" and item.why or nil
 
-            r.text:SetText("   " .. row.n .. ".  " .. color .. item.name .. "|r")
-            r.text:SetWidth(0); r.text:SetWidth(math.min(r.text:GetStringWidth() or 200, 215 + wider / 2))
-
-            -- the quest's own level in the game's difficulty colour, like the quest log (the level needed to take it is in the tooltip);
-            -- a quest that scales with you shows the level it needs, plain
-            local qcolor = S.QuestLevelColor and S.QuestLevelColor(item.qlevel)
-            local meta, lvl = "", qcolor and (qcolor .. item.qlevel .. "|r") or ((item.level and item.level > 0) and tostring(item.level) or "")
-
-            if item.state == "ready" then meta = item.giver and item.giver.name or ""
-            elseif item.state == "inlog" then meta = "|cff8ab8ff" .. (item.why or "in your log") .. "|r"
-            elseif item.state == "locked" then meta = item.why or ("Prerequisite: " .. (item.after or "?"))
-            elseif item.state == "level" then
-                meta = (item.giver and item.giver.name or "")
-                lvl = (qcolor and (qcolor .. item.qlevel) or ("|cffff9b92" .. item.level)) .. (S.ColorBlind() and "!" or "") .. "|r"
-            else meta = "|cff8a93a8" .. (item.why or "") .. "|r" end
-            r.meta:SetText(meta); r.lvl:SetText(lvl)
-            r.hl:SetAlpha(1)
+            fitRow(page, r, columns, 14, S.TEXT_HEX .. row.n .. ".  " .. item.name .. "|r", chain and ("step %d of %d"):format(chain.at, #chain) or nil, why)
+            r.lvl:SetText(levelText(item)); r.fold:SetShown(chain and true or false); r.fold.label:SetText(row.chain and "-" or "+")
         end
 
-        -- a quest under its stop: what you do for it there
-        if row.what then
-            r.text:SetText("            " .. (GROUP_COLOR[S.log[row.it.qid] and "inlog" or row.it.state] or S.TEXT_HEX) .. row.it.name .. "|r")
-            r.text:SetWidth(0); r.text:SetWidth(math.min(r.text:GetStringWidth() or 200, 230)); r.meta:SetText(row.what)
-        end
-
-        fillWho(page, r, column, row.it)
+        fillMarks(r, columns, item and item.qid, item and (item.canTake or item.state == "ready" and not S.log[item.qid]))
 
         r:Show()
     end
@@ -2826,22 +2925,21 @@ function S.UI_QuestDetails(qid, item)
     local levelText = qlevel > 0 and ("  ·  level " .. (color or "") .. qlevel .. (color and "|r" or "")) or ""
     local lines = { "Quest " .. qid .. levelText .. (need > 0 and ("  ·  needs " .. need) or "") }
 
-    if item and item.state ~= "ready" and item.why and item.why ~= "" then lines[#lines + 1] = (GROUP_COLOR[item.state] or "") .. item.why .. "|r" end
+    if item and item.state ~= "ready" and item.why and item.why ~= "" then lines[#lines + 1] = "|cfff3c56b" .. item.why .. "|r" end
     if facts.before then lines[#lines + 1] = "Needs first: " .. facts.before end
 
-    local chain = {}
+    -- the rest of its chain, and how far your catch-up partners are with it
+    local who = (item and S.catchupWho) or (QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who)
+    local chain = S.CatchupChain(who, qid, item and item.chain)
+    local follows = {}
 
-    for _, follow in ipairs(item and item.chain or {}) do chain[#chain + 1] = follow.name end
+    for i = chain and chain.at + 1 or 1, chain and #chain or 0 do follows[#follows + 1] = chain[i].name end
 
-    if #chain > 0 then lines[#lines + 1] = "Leads to: " .. table.concat(chain, " > ")
+    if chain then lines[#lines + 1] = ("Step %d of %d of its chain"):format(chain.at, #chain) end
+    if #follows > 0 then lines[#lines + 1] = "Leads to: " .. table.concat(follows, " > ")
     elseif facts.after then lines[#lines + 1] = "Leads to: " .. facts.after end
 
-    -- your catch-up partner's progress on it
-    local who = (item and S.catchupWho) or (QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who)
-    local did = {}
-
-    for _, by in ipairs(S.CatchupDoers(who, qid)) do did[by.name] = by.how == "done" and "turned in" or "in their log" end
-    for _, one in ipairs(S.CatchupMembers(who)) do lines[#lines + 1] = S.InClassColor(one, S.PartnerLabel(one)) .. ": " .. (did[one] or "not started") end
+    for _, line in ipairs(partnerLines(who, qid)) do lines[#lines + 1] = line end
 
     details.name:SetText(quest); details.info:SetText(table.concat(lines, "\n"))
 
