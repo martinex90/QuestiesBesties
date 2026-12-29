@@ -2041,6 +2041,24 @@ local FOLD_W = 18
 -- Where a row's text starts: clear of the edge of the bar behind a row that opens
 local TEXT_X = 8
 
+-- Gives a row or heading that opens what the game's own lists have: a framed bar behind it, and a + or - at the end (setFold
+-- shows them). onClick: for the + or -.
+local function addFold(row, height, onClick)
+    row.bar = row:CreateTexture(nil, "BACKGROUND"); row.barGlow = row:CreateTexture(nil, "HIGHLIGHT"); row.barGlow:SetBlendMode("ADD"); row.barGlow:SetAlpha(.4)
+
+    for _, texture in ipairs({ row.bar, row.barGlow }) do texture:SetPoint("TOPLEFT", 0, -1); texture:SetPoint("BOTTOMRIGHT", 0, 1); texture:Hide() end
+
+    row.fold = CreateFrame("Button", nil, row); row.fold:SetPoint("RIGHT", 0, 0); row.fold:SetSize(FOLD_W + 4, height); row.fold:Hide()
+    row.fold.icon = row.fold:CreateTexture(nil, "ARTWORK"); row.fold.icon:SetPoint("CENTER", 0, 0)
+    row.fold.glow = row.fold:CreateTexture(nil, "HIGHLIGHT"); row.fold.glow:SetAllPoints(row.fold.icon); row.fold.glow:SetBlendMode("ADD"); row.fold.glow:SetAlpha(.4)
+
+    row.fold:SetScript("OnClick", onClick)
+
+    -- the bar stays lit while you're on its + or -
+    row.fold:SetScript("OnEnter", function() row:LockHighlight() end)
+    row.fold:SetScript("OnLeave", function() row:UnlockHighlight() end)
+end
+
 -- Where a line of chips under a quest starts, the space between two, and the least a quest's name keeps with chips on its line
 local CHIP_X, CHIP_GAP, NAME_ROOM = 18, 3, 150
 
@@ -2257,10 +2275,13 @@ local function BuildCatchup(page)
         row = CreateFrame("Button", nil, page.plan); row:SetHeight(PH); row:SetPoint("TOPLEFT", 0, -(i - 1) * PH); row:SetPoint("RIGHT", -10, 0)
         row.hl = row:CreateTexture(nil, "HIGHLIGHT"); row.hl:SetAllPoints(); row.hl:SetColorTexture(S.AR, S.AG, S.AB, .1)
 
-        -- a row that opens has the framed bar behind it that the game's own lists have (see setFold)
-        row.bar = row:CreateTexture(nil, "BACKGROUND"); row.barGlow = row:CreateTexture(nil, "HIGHLIGHT"); row.barGlow:SetBlendMode("ADD"); row.barGlow:SetAlpha(.4)
+        -- the + opens a stop of the path, or the steps of a chain where a partner is ahead; the - closes it
+        addFold(row, PH, function()
+            if row.leg then page.unfolded[row.leg.key] = not row.leg.open
+            elseif row.it then page.openChains[row.it.qid] = not page.openChains[row.it.qid] or nil end
 
-        for _, texture in ipairs({ row.bar, row.barGlow }) do texture:SetPoint("TOPLEFT", 0, -1); texture:SetPoint("BOTTOMRIGHT", 0, 1); texture:Hide() end
+            S.UI_Update()
+        end)
 
         -- three columns: quest (takes what it needs, capped), starts at (the rest), level (fixed)
         row.text = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.text:SetPoint("LEFT", 4, 0); row.text:SetJustifyH("LEFT"); row.text:SetWordWrap(false)
@@ -2269,22 +2290,6 @@ local function BuildCatchup(page)
         row.step = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.step:SetPoint("LEFT", row.text, "RIGHT", 6, 0); row.step:SetWordWrap(false); row.step:SetTextColor(.54, .58, .66)
 
         row.chips = {}
-
-        -- the + at the end opens a stop of the path or the steps of a chain where a partner is ahead, the - closes it: the ones the game's own lists have
-        row.fold = CreateFrame("Button", nil, row); row.fold:SetPoint("RIGHT", 0, 0); row.fold:SetSize(FOLD_W + 4, PH); row.fold:Hide()
-        row.fold.icon = row.fold:CreateTexture(nil, "ARTWORK"); row.fold.icon:SetPoint("CENTER", 0, 0)
-        row.fold.glow = row.fold:CreateTexture(nil, "HIGHLIGHT"); row.fold.glow:SetAllPoints(row.fold.icon); row.fold.glow:SetBlendMode("ADD"); row.fold.glow:SetAlpha(.4)
-
-        row.fold:SetScript("OnClick", function()
-            if row.leg then page.unfolded[row.leg.key] = not row.leg.open
-            elseif row.it then page.openChains[row.it.qid] = not page.openChains[row.it.qid] or nil end
-
-            S.UI_Update()
-        end)
-
-        -- the bar stays lit while you're on its + or -
-        row.fold:SetScript("OnEnter", function() row:LockHighlight() end)
-        row.fold:SetScript("OnLeave", function() row:UnlockHighlight() end)
 
         -- a small "(hide)" right after the "Not available to you (N)" heading: turns on Options > Sync > hide unavailable quests
         row.hide = CreateFrame("Button", nil, row); row.hide:SetPoint("LEFT", row.text, "RIGHT", 4, 0); row.hide:SetHeight(PH)
@@ -3012,7 +3017,8 @@ end
 -- and ends, each with a small map (click it for the full map). The place line puts the arrow there.
 ---------------------------------------------------------------------------
 local details
-local DETAILS_W, MAP_W, MAP_H, MAP_MIN = 330, 306, 160, 90   -- the maps get lower, down to MAP_MIN, when the window wouldn't fit the screen
+local DETAILS_W, MAP_W, MAP_H = 330, 306, 160
+local MAP_MIN, BODY_MIN = 90, 60   -- the lowest the maps and the full text get when the window wouldn't fit the screen
 
 -- A quest's places for the full map: pick-up and hand-in with every spawn and path
 local function detailPlaces(qid, quest, locs)
@@ -3029,7 +3035,7 @@ local function detailPlaces(qid, quest, locs)
     return out
 end
 
--- Builds the details window: the quest's name, chips, info lines, summary, rewards, and two place blocks (place line and small map)
+-- Builds the details window: the quest's name, chips, info lines, summary, full text, rewards, and two place blocks (place line and small map)
 local function buildDetails()
     details = Window("QuestiesBestiesDetails", DETAILS_W, 480, "Quest details")
     details.name = details:CreateFontString(nil, "OVERLAY", "GameFontNormal"); details.name:SetPoint("TOPLEFT", 12, -38); details.name:SetWidth(DETAILS_W - 24); details.name:SetJustifyH("LEFT")
@@ -3049,6 +3055,40 @@ local function buildDetails()
     details.choose:SetText("Choose one:")
 
     details.chips, details.items, details.blocks = {}, {}, {}
+
+    -- the full text folds out under a bar, and scrolls when it's longer than there's room for
+    -- Opens or closes it; it stays that way for the next quest
+    local function toggle() details.open = not details.open; S.UI_Update() end
+
+    local more = CreateFrame("Button", nil, details); more:SetSize(DETAILS_W - 24, 18)
+
+    more.hl = more:CreateTexture(nil, "HIGHLIGHT"); more.hl:SetAllPoints(); more.hl:SetColorTexture(S.AR, S.AG, S.AB, .1)
+
+    addFold(more, 18, toggle); more:SetScript("OnClick", toggle)
+
+    more.text = more:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); more.text:SetPoint("LEFT", TEXT_X, 0); more.text:SetText("Full text"); more.text:SetTextColor(1, .82, 0)
+
+    local body = CreateFrame("ScrollFrame", nil, details); body:SetWidth(DETAILS_W - 24)
+
+    body.page = CreateFrame("Frame", nil, body); body.page:SetSize(DETAILS_W - 24, 10); body:SetScrollChild(body.page)
+    body.text = body.page:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); body.text:SetPoint("TOPLEFT", TEXT_X, 0); body.text:SetWidth(DETAILS_W - 24 - TEXT_X - 12); body.text:SetJustifyH("LEFT"); body.text:SetTextColor(.84, .86, .92)
+    body.offset = 0
+
+    -- Scrolls the text to a spot, in pixels from its top
+    function body:Go(offset)
+        local high, total = self:GetHeight(), self.page:GetHeight()
+
+        self.offset = math.max(0, math.min(offset, total - high))
+
+        self:SetVerticalScroll(self.offset); self.scroll:Set(self.offset, high, total)
+    end
+
+    body.scroll = MiniScroll(details, function(offset) body:Go(offset) end)
+
+    body.scroll:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, 0); body.scroll:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", 0, 0)
+    body:EnableMouseWheel(true); body:SetScript("OnMouseWheel", function(self, delta) self:Go(self.offset - delta * 24) end)
+
+    details.more, details.body = more, body
 
     for i = 1, 2 do
         local block = CreateFrame("Frame", nil, details); block:SetWidth(DETAILS_W - 24)
@@ -3161,11 +3201,15 @@ local function fillDetailChips(y)
     return high
 end
 
--- Puts the parts of the details window under each other, each as high as what's in it, and gives the window its height
+-- Puts the parts of the details window under each other, each as high as what's in it, and gives the window its height. The
+-- full text and the maps share what's left of the screen.
 local function layoutDetails()
-    local y = -38 - (details.name:GetStringHeight() or 14) - 6
+    local more, body = details.more, details.body
+    local story = S.QuestText(details.qid)
+    local y, rest, maps = 0, 0, 0
 
-    y = y - fillDetailChips(y) - 7
+    more:SetShown(story ~= nil); body.text:SetText(story or "")
+    setFold(more, details.open == true)
 
     -- Puts a paragraph there, if it says something
     local function put(text, gap)
@@ -3176,16 +3220,10 @@ local function layoutDetails()
         if filled then text:ClearAllPoints(); text:SetPoint("TOPLEFT", 12, y); y = y - (text:GetStringHeight() or 12) - gap end
     end
 
-    put(details.info, 8); put(details.summary, 8)
-
-    local n = 0
-
-    -- Puts a list of items there, two on a line
-    local function putItems(list)
+    -- Puts a list of items there, two on a line, from button number `first` on
+    local function putItems(list, first)
         for i, item in ipairs(list) do
-            n = n + 1
-
-            local button = rewardItem(n)
+            local button = rewardItem(first + i - 1)
             local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[item.quality or 1] or { r = 1, g = 1, b = 1 }
 
             button.item = item
@@ -3197,17 +3235,27 @@ local function layoutDetails()
         y = y - math.ceil(#list / 2) * 21 - (#list > 0 and 4 or 0)
     end
 
-    for _, button in ipairs(details.items) do button:Hide() end
+    -- Puts everything above the places there, with so much height for the full text
+    local function stack(high)
+        local gives = details.gives
 
-    put(details.rewards, 6); putItems(details.gives.items)
-    details.choose:SetShown(#details.gives.choices > 0)
+        y = -38 - (details.name:GetStringHeight() or 14) - 6
+        y = y - fillDetailChips(y) - 7
 
-    if #details.gives.choices > 0 then put(details.choose, 4); putItems(details.gives.choices) end
+        put(details.info, 8); put(details.summary, 8)
 
-    y = y - 4
+        if story then more:ClearAllPoints(); more:SetPoint("TOPLEFT", 12, y); y = y - 18 - (high > 0 and 4 or 8) end
+        if high > 0 then body:ClearAllPoints(); body:SetPoint("TOPLEFT", 12, y); body:SetHeight(high); y = y - high - 8 end
 
-    -- the maps share what's left of the screen
-    local rest, maps = 0, 0
+        for _, button in ipairs(details.items) do button:Hide() end
+
+        put(details.rewards, 6); putItems(gives.items, 1)
+        details.choose:SetShown(#gives.choices > 0)
+
+        if #gives.choices > 0 then put(details.choose, 4); putItems(gives.choices, #gives.items + 1) end
+
+        y = y - 4
+    end
 
     for _, block in ipairs(details.blocks) do
         if block:IsShown() then
@@ -3217,7 +3265,21 @@ local function layoutDetails()
         end
     end
 
-    local mapH = math.max(MAP_MIN, math.min(MAP_H, math.floor((maxHeight(details) + y - 6 - rest) / math.max(1, maps))))
+    local room = maxHeight(details) - 6 - rest
+    local open = story ~= nil and details.open == true
+
+    stack(0)
+    body:SetShown(open)
+
+    if open then
+        local high = math.ceil(body.text:GetStringHeight() or 12) + 2
+
+        -- lower maps first, then a text that scrolls
+        stack(math.min(high, math.max(BODY_MIN, math.floor(room + y - maps * MAP_MIN) - 4)))
+        body.page:SetHeight(high); body:Go(body.offset)
+    else body.scroll:Hide() end
+
+    local mapH = math.max(MAP_MIN, math.min(MAP_H, math.floor((room + y) / math.max(1, maps))))
 
     for _, block in ipairs(details.blocks) do
         if block:IsShown() then
@@ -3234,7 +3296,7 @@ local function layoutDetails()
     details:SetHeight(-y + 6)
 end
 
--- Keeps the open details window's chips in step
+-- Keeps the open details window in step: the chips, and the full text once the quest is in your log
 local function refreshDetails() if details and details:IsShown() then layoutDetails() end end
 
 -- Shows a quest in the details window, or closes it when it already shows that quest. item: its Catch-up row, if any.
@@ -3269,6 +3331,7 @@ function S.UI_QuestDetails(qid, item)
     details.name:SetText(quest); details.info:SetText(table.concat(lines, "\n")); details.summary:SetText(S.QuestSummary(qid) or "")
 
     details.qid, details.quest, details.who = qid, quest, who
+    details.body.offset = 0
 
     readRewards()
 

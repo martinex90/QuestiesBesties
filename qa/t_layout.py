@@ -75,6 +75,7 @@ do('''S.QuestSummary = function() return "Bring five Tamed Kodos and the Kodo Ko
 local it = function(n) return { id = n, name = "Reinforced Something of the Eagle " .. n, count = n, quality = 2 } end
 S.QuestRewards = function() return { xp = 12500, money = 123456, items = { it(1) }, choices = { it(2), it(3), it(4) }, rep = { { name = "Stormwind", value = 250 }, { name = "Magram Clan Centaur", value = -125 } } } end''')
 do('S.UI_QuestDetails(8); QuestiesBestiesDetails:Hide(); S.UI_QuestDetails(8)'); audit("QuestiesBestiesDetails", "quest details (everything)")
+do('S.QuestText = function() return ("The kodos have gone and Smeed is beside himself. "):rep(60) end; S.UI_Update(); local b = QuestiesBestiesDetails.more; b:GetScript("OnClick")(b)'); audit("QuestiesBestiesDetails", "quest details (full text open)")
 do('QuestiesBestiesDetails:Hide()')
 do('S.UI_Tab("path"); S.UI_Update()'); audit("QuestiesBestiesFrame", "main/path steps")
 # every zone in one path: being worked out, then the zones in path order

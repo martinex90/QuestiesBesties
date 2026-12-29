@@ -185,6 +185,26 @@ do('UIParent.GetHeight = function() return 520 end; S.UI_Update()')
 check("a low screen: lower maps, so it still fits", do('return QuestiesBestiesDetails:GetHeight()') <= 520 or do('return QuestiesBestiesDetails.blocks[1].map:GetHeight()') == 90, (do('return QuestiesBestiesDetails:GetHeight()'), do('return QuestiesBestiesDetails.blocks[1].map:GetHeight()')))
 do('UIParent.GetHeight = nil; S.UI_Update(); S.UI_QuestDetails(90)')
 
+# --- the full text folds out
+do('''STORY = "Far Guy has waited for his scales since spring.\\n\\nBring them before the river freezes."
+GetQuestLogQuestText = function(index) if index == 7 then return STORY, "Bring 5 Shiny Scales." end end
+S.UI_QuestDetails(90)''')
+more = lambda: do('local d = QuestiesBestiesDetails; return { d.more:IsShown(), d.body:IsShown(), d.more:IsShown() and d.more.fold.icon:GetAtlas() or "", d.body.text:GetText() or "", d.body.scroll:IsShown(), d.more.bar:IsShown() }')
+m = list(more().values()); check("full text: not there for a quest that isn't in your log", m[:2] == [False, False], m)
+do('S.ReadLog = function() return { [90] = { title = "Long Road", complete = false, index = 7 } } end; S.Refresh(); S.UI_Update()'); m = list(more().values())
+check("full text: once it is, there's a bar with the +, closed", m[0] and not m[1] and m[2] == "common-button-list-plus" and m[5], m)
+do('HIGH = QuestiesBestiesDetails:GetHeight(); local b = QuestiesBestiesDetails.more; b:GetScript("OnClick")(b)'); m = list(more().values())
+check("a click opens it: all of what the quest giver says", m[1] and m[2] == "common-button-list-minus" and str(m[3]) == str(do('return STORY')) and not m[4], m)
+check("under its bar, above the rewards, and the window grows", do('local d = QuestiesBestiesDetails; return d.body:GetTop() <= d.more:GetBottom() and d.rewards:GetTop() <= d.body:GetBottom() and d:GetHeight() > HIGH'))
+do('STORY = ("A long tale of scales and rivers. "):rep(120); S.UI_Update()'); m = list(more().values())
+check("a very long one: the window stays on the screen, the text scrolls and the maps are low", m[4] and do('return QuestiesBestiesDetails:GetHeight() <= UIParent:GetHeight() and QuestiesBestiesDetails.blocks[1].map:GetHeight()') == 90, (do('return QuestiesBestiesDetails:GetHeight()'), do('return QuestiesBestiesDetails.blocks[1].map:GetHeight()'), m[4]))
+do('local b = QuestiesBestiesDetails.body; b:GetScript("OnMouseWheel")(b, 1); UP = b.offset; b:GetScript("OnMouseWheel")(b, -1); DOWN = b.offset; b:Go(1e6); LAST = b.offset; S.UI_Update()')
+check("the wheel scrolls it, no further than its end, and it stays there", do('return UP == 0 and DOWN == 24 and LAST == QuestiesBestiesDetails.body.page:GetHeight() - QuestiesBestiesDetails.body:GetHeight() and QuestiesBestiesDetails.body.offset == LAST'))
+do('S.UI_QuestDetails(91)'); check("another quest that isn't in your log: gone again", list(more().values())[:2] == [False, False])
+do('S.UI_QuestDetails(90)'); m = list(more().values()); check("back to this one: still open, from the top", m[1] and do('return QuestiesBestiesDetails.body.offset') == 0, m)
+do('local f = QuestiesBestiesDetails.more.fold; f:GetScript("OnClick")(f)'); m = list(more().values()); check("the - closes it", m[0] and not m[1] and not m[4] and do('return QuestiesBestiesDetails:GetHeight() == HIGH or QuestiesBestiesDetails:GetHeight()') is True, m)
+do('S.UI_QuestDetails(90); S.ReadLog = function() return {} end; S.Refresh()')
+
 # the Path tab: shift-click a step, or click the card's quest name
 do('S.CatchupStart("Brannoc Ashvale", 500, true); S.UI_Tab("path"); S.UI_Update()')
 qid = do('''IsShiftKeyDown = function() return true end

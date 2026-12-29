@@ -285,17 +285,29 @@ function S.QuestFacts(qid)
     return facts
 end
 
+-- The game's own texts for a quest: the story and what it asks. Only while it's in your log; nil for what isn't there.
+local function logTexts(qid)
+    if not S.log[qid] then return nil end
+
+    local index = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(qid) or S.log[qid].index
+    local ok, story, asks = pcall(GetQuestLogQuestText, index)
+
+    -- A text with something in it, or nil
+    local function filled(text) return ok and type(text) == "string" and text:find("%S") and text or nil end
+
+    return filled(story), filled(asks)
+end
+
+-- A quest's full text, what the quest giver says; nil when it isn't in your log
+function S.QuestText(qid) return (logTexts(qid)) end
+
 -- What a quest asks of you, in a few sentences: Questie's text, else the game's while the quest is in your log; nil without either
 function S.QuestSummary(qid)
     local parts, out = Q(qid, "objectivesText"), {}
 
     for _, part in ipairs(type(parts) == "table" and parts or {}) do if part ~= "" then out[#out + 1] = part end end
 
-    if #out == 0 and S.log[qid] then
-        local ok, _, objectives = pcall(GetQuestLogQuestText, S.log[qid].index)
-
-        if ok and type(objectives) == "string" and objectives ~= "" then out[1] = objectives end
-    end
+    if #out == 0 then out[1] = select(2, logTexts(qid)) end
 
     return #out > 0 and (table.concat(out, " "):gsub("<name>", (UnitName("player") or "you"):match("^%S+") or "you")) or nil
 end

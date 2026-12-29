@@ -453,7 +453,7 @@ local HELP =
         { h = "Path order" },
         { l = { "Shortest: the shortest walk from where you stand, picking up before doing before turning in.",
                 "Their order: the order your partner finished them in. For one partner at a time." } },
-        { p = "Click a quest for its details: what it asks, its rewards, and where it starts and ends. Start path sends the list to the Path tab. Show on map puts the list's numbers on a map." },
+        { p = "Click a quest for its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log. Start path sends the list to the Path tab. Show on map puts the list's numbers on a map." },
     } },
     { "path", "Path",
     {
