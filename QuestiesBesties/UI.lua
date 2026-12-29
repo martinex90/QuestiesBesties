@@ -4234,6 +4234,16 @@ local function BuildSave()
     save.eb:SetScript("OnEscapePressed", function() save.eb:ClearFocus() end)
 end
 
+-- Puts in the title and the text, and makes the small dialog wide enough for the whole title
+local function fillSave(title, hint)
+    save.title:SetText(title)
+
+    local w = math.max(250, math.ceil(save.title:GetUnboundedStringWidth()) + 88)   -- 88: the icon before it, the X after it
+
+    save:SetWidth(w); save.meta:SetWidth(w - 28); save.eb:SetWidth(w - 34)
+    save.meta:SetText(hint or "")
+end
+
 -- size the small dialog to its hint text so nothing overlaps the edit box
 local function fitSave()
     local h = math.max(12, save.meta:GetStringHeight() or 12)
@@ -4245,8 +4255,7 @@ end
 -- Yes/no question built on the save window (no text box).
 -- stay: OK leaves it open. For a reload: Forever refuses one from a button that's no longer on screen.
 function S.UI_Confirm(title, hint, okText, onOk, stay)
-    save.title:SetText(title)
-    save.meta:SetText(hint or "")
+    fillSave(title, hint)
     save.eb:Hide()
     save.ok:SetText(okText or "OK"); save.no:SetText("Cancel"); save.no:Show()
     save.ok:SetScript("OnClick", function() if not stay then save:Hide() end onOk() end)
@@ -4261,8 +4270,7 @@ end
 -- Generic one-line prompt built on the save window.
 function S.UI_Prompt(title, hint, default, okText, onOk)
     save.eb:Show()
-    save.title:SetText(title)
-    save.meta:SetText(hint or "")
+    fillSave(title, hint)
     save.eb:SetText(default or "")
     save.ok:SetText(okText or "OK"); save.no:SetText("Cancel"); save.no:Show()
     save.ok:SetScript("OnClick", function() local v = save.eb:GetText(); save:Hide(); onOk(v) end)

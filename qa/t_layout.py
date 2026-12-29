@@ -39,6 +39,9 @@ def audit(win, name):
     for line in str(out).split("\n"):
         if line: findings.append(line)
     if not quiet: print(pads)
+    # a title is cut short when it doesn't fit; only a quest's own name may be that long
+    cut = L.eval('function(w) local t = _G[w].title; local r = t and GEOM.rect(t); return r and t:GetStringWidth() * GEOM.eff(t) > r[3] - r[1] + .5 and t:GetText() or nil end')(win)
+    if cut and win != "QuestiesBestiesDetails": findings.append(f"{name}: TITLE CUT OFF: {cut}")
 def do(code): L.eval("function(S) " + code + " end")(S)
 do('S.UI_Toggle(true); QuestiesBestiesFrame.notice._outsideOK = true')
 for tab in ["catchup", "path", "sync"]:
@@ -103,6 +106,10 @@ do('QuestiesBestiesCoach:Hide()')
 do('S.UI_ShowExport("log")'); audit("QuestiesBestiesBoxFrame", "export")
 do('S.UI_ShowImport()'); audit("QuestiesBestiesBoxFrame", "import")
 do('QuestiesBestiesBoxFrame:Hide(); S.UI_Confirm("Clear the path?", "Stops following and removes the arrow. You can start it again any time.", "Clear", function() end)'); audit("QuestiesBestiesSaveFrame", "confirm")
+do('S.UI_Confirm("Reset all settings?", "Every option goes back to its default.", "Reset", function() end)'); audit("QuestiesBestiesSaveFrame", "confirm reset")
+do('S.UI_Confirm("Import an unsigned string?", "This full copy is not signed, so there is no proof of who made it.", "Import", function() end)'); audit("QuestiesBestiesSaveFrame", "confirm import")
+do('local has = S.HasAddon; S.HasAddon = function() return true end; S.SterlingToo(); S.HasAddon = has'); audit("QuestiesBestiesSaveFrame", "Sterling is on too")
+do('S.UI_Prompt("Nickname for Branthepaladin Stormhammer", "Only you see this.", "", "Save", function() end)'); audit("QuestiesBestiesSaveFrame", "prompt, long name")
 do('S.UI_Prompt("Nickname for Brannoc Ashvale", "Only you see this. It replaces their name everywhere in Sterling on your screen.", "", "Save", function() end)'); audit("QuestiesBestiesSaveFrame", "prompt")
 do('QuestiesBestiesSaveFrame:Hide(); S.UI_InvitePrompt("Verylongnameperson", "123456")'); audit("QuestiesBestiesInvite", "invite")
 do('QuestiesBestiesInvite.no:Click(); S.UI_ShareAsk("Brannoc Ashvale", 188)'); audit("QuestiesBestiesShareAsk", "share ask")
