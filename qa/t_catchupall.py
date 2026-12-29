@@ -352,9 +352,8 @@ tick("Ysolde"); m = menu(); check("a tick adds one and the menu stays open", m i
 b = by(); check("a tick for who did it, a ! for who still can", b["Both Did"] == ["!", "ok", "ok"] and b["Only Bran"] == ["!", "ok", "!"] and b["Only Ysolde"] == ["!", "!", "ok"], b)
 check("a chip for each, in the same order everywhere", heads() == ["Brannoc", "Ysolde"], heads())
 check("the button says how many", g.do('return S.UI_Page("catchup").who.text:GetText()') == "2 partners")
-g.P.lua('TIPS = {}; hooksecurefunc = hooksecurefunc or function() end; local add = GameTooltip.AddLine; GameTooltip.AddLine = function(self, t, ...) TIPS[#TIPS + 1] = tostring(t); return add(self, t, ...) end; local double = GameTooltip.AddDoubleLine; GameTooltip.AddDoubleLine = function(self, a, b, ...) TIPS[#TIPS + 1] = tostring(a) .. "  " .. tostring(b); return double(self, a, b, ...) end')
-g.do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 100 and not r.chipLine then r:GetScript("OnEnter")(r) end end')
-tips = [str(t) for t in g.P.ev("TIPS").values()]; check("the tooltip has their names", sum("Turned in" in t for t in tips) == 2 and any("Ysolde" in t for t in tips), tips)
+tips = [str(t) for t in g.do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 100 and not r.chipLine then local out = {}; for _, c in ipairs(r.chips) do if c:IsShown() then GameTooltip._lines = {}; c:GetScript("OnEnter")(c); out[#out + 1] = GameTooltip._lines[1] end end return out end end').values()]
+check("each chip's tooltip is about its own partner", sum("has turned in" in t for t in tips) == 2 and sum("Ysolde" in t for t in tips) == 1, tips)
 tick("Bregan"); check("a third one gets a chip too", len(heads()) == 3 and "Bregan" in heads(), heads())
 press("order"); m = menu(); check("their order can't be chosen for several", "one partner at a time" in m[1][0] and g.do('return S.UI_Page("catchup").order.text:GetText()') == "Shortest", m)
 press("who"); tick("Bran"); tick("Bregan"); check("a tick off takes one away", g.do('return S.catchupWho') == YSO and heads() == ["Ysolde"] and set(by()) == { "Both Did", "Only Ysolde" }, by())

@@ -476,33 +476,6 @@ end
 
 S.ObjectiveDone = objectiveDone
 
--- Hovering the status block: you and every partner, with each objective line for quests they're working on
-function S.QuestStatusTooltip(owner, qid)
-    local list = qid and S.QuestPartnerStatus(qid) or {}
-
-    if #list == 0 then return false end
-
-    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("Party progress", 1, .82, 0)
-    S.UI_StatusLine(nil, qid)
-
-    for _, st in ipairs(list) do
-        S.UI_StatusLine(st.who, qid)
-
-        if st.state == "log" then
-            for _, objective in ipairs(st.objs or {}) do
-                local text = tostring(objective)
-
-                if objectiveDone(text) then GameTooltip:AddLine("    " .. text, .49, .89, .64) else GameTooltip:AddLine("    " .. text, .75, .77, .82) end
-            end
-        end
-    end
-
-    GameTooltip:Show()
-
-    return true
-end
-
 -- Every title a quest's details can sit under: the quest log / map panel, the NPC accept and
 -- reward panels (all QuestInfoTitleHeader), and the NPC progress panel.
 local function titleHeader()
@@ -556,11 +529,6 @@ function S.UpdateQuestLogStatus()
 
         block.moved = {}
         blocks[parent] = block
-
-        -- hover for each partner's objective lines
-        block:EnableMouse(true)
-        block:SetScript("OnEnter", function(self) S.QuestStatusTooltip(self, self.qid) end)
-        block:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
 
     for p, other in pairs(blocks) do if p ~= parent then restoreMoved(other); other:Hide() end end

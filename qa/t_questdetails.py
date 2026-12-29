@@ -64,7 +64,7 @@ check("details: levels in the info", d and "Quest 90" in d["info"] and "level 34
 chips = lambda: [(c.name.GetText(c.name), c.state) for c in do('return QuestiesBestiesDetails.chips').values() if c.IsShown(c)]
 check("details: a chip for you and your partner, at the top", chips() == [("You", "can"), ("Brannoc", "done")] and do('local d = QuestiesBestiesDetails; return d.chips[1]:GetTop() <= d.name:GetBottom() and d.chips[1]:GetBottom() >= d.info:GetTop()'), chips())
 do('local c = QuestiesBestiesDetails.chips[2]; c:GetScript("OnEnter")(c)')
-check("details: hovering a partner's chip says it in words", any(clean(l).endswith("  Turned in") for l in do('return GameTooltip._lines').values()))
+check("details: hovering a partner's chip says it in words", any("has turned in and completed this quest." in clean(l) for l in do('return GameTooltip._lines').values()))
 check("details: nothing about a summary or rewards nobody knows", not do('local d = QuestiesBestiesDetails; return d.summary:IsShown() or d.rewards:IsShown() or d.choose:IsShown()'))
 check("details: pick up with its place", d and len(d["blocks"]) == 2 and d["blocks"][0]["text"].startswith("Pick up: Warden Tal, Riverglades, Westwind Camp (4"), d)
 check("details: hand in in another zone", d and d["blocks"][1]["text"] == "Hand in: Far Guy, Riverpaw Hollow (10, 10)", d)

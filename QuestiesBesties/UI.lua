@@ -2049,7 +2049,7 @@ end
 ---------------------------------------------------------------------------
 -- Catch-up tab: a partner, and the quests they did that you haven't, zone by zone in the order the path takes them
 ---------------------------------------------------------------------------
--- The tooltip of a quest on a list: where it starts and ends, and how far everyone is. step, to: for steps of a chain on one row.
+-- The tooltip of a quest on a list: where it starts and ends. How far somebody is, their chip says. step, to: for steps of a chain on one row.
 function S.UI_QuestTip(owner, anchor, item, step, to)
     GameTooltip:SetOwner(owner, anchor)
     GameTooltip:AddLine(item.name, 1, 1, 1)
@@ -2074,10 +2074,6 @@ function S.UI_QuestTip(owner, anchor, item, step, to)
 
     if to then GameTooltip:AddLine(("Steps %d to %d of its chain"):format(step, to), .56, .6, .7)
     elseif chain then GameTooltip:AddLine(("Step %d of %d of its chain"):format(chain.at, #chain), .56, .6, .7) end
-
-    S.UI_StatusLine(nil, item.qid)
-
-    for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do S.UI_StatusLine(one, item.qid) end
 
     GameTooltip:Show()
 end
@@ -2381,40 +2377,87 @@ local function myState(item)
     return (item.canTake or item.state == "ready") and "can" or "cannot"
 end
 
--- The same in words, with their colours
-local STATE_TEXT = { done = { "Turned in", .4, .8, .5 }, ready = { "Ready to turn in", .47, .68, 1 }, log = { "In the log", .47, .68, 1 }, can = { "Available for pickup", .93, .74, .22 },
-    cannot = { "Not available", .7, .73, .8 } }
+-- What a chip's tooltip says: about a partner, and about you
+local CHIP_SAYS =
+{
+    done = { "%s has turned in and completed this quest.", "%s have turned in and completed this quest." },
+    ready = { "%s is on this quest and ready to turn it in.", "%s are on this quest and ready to turn it in." },
+    log = { "%s is on this quest.", "%s are on this quest." },
+    objective = { "%s is on this quest and requires the following objective:", "%s are on this quest and require the following objective:" },
+    objectives = { "%s is on this quest and requires the following objectives:", "%s are on this quest and require the following objectives:" },
+    can = { "%s can pick up this quest.", "%s can pick up this quest." },
+    level = { "%s requires level %s to pick up this quest.", "%s require level %s to pick up this quest." },
+    quest = { "%s requires the following quest before picking up this one:", "%s require the following quest before picking up this one:" },
+    cannot = { "This quest isn't available to %s.", "This quest isn't available to %s." },
+    because = { "This quest isn't available to %s: %s.", "This quest isn't available to %s: %s." },
+    unknown = { "%s hasn't started this quest.", "%s haven't started this quest." },
+}
 
--- Adds a line to the tooltip: who, in their class colour, and how far they are with a quest ("In the log, 3/8") or why they can't
--- take it ("Requires: Some Quest"). For you without a name.
-function S.UI_StatusLine(name, qid)
-    local state, more, needs
+-- What somebody (nil = you) still has to do for a quest in their log, as the game writes it: "0/30 Undead Ravager slain"
+local function objectivesLeft(name, qid)
+    local quest, left = (name and S.snaps[name].log or S.log)[qid], {}
+    local list = name and quest.objs or not name and S.ObjectiveList(qid, quest.index) or {}
 
-    if name then state, more, needs = partnerState(name, qid)
-    else
-        state, more = S.CatchupState(nil, qid)
+    for _, objective in ipairs(list) do
+        local text = type(objective) == "table" and (objective.text or "") or tostring(objective)
 
-        if state == "none" then more, needs = S.CatchupWhy(qid); state = more and "cannot" or "can" end
+        if text ~= "" and not (type(objective) == "table" and objective.finished) and not S.ObjectiveDone(text) then left[#left + 1] = text end
     end
 
-    local text = STATE_TEXT[state]
-    local words = text[1]
+    return left
+end
 
-    -- only Questie knows who can take it
-    if (state == "can" or state == "cannot") and not S.HasQuestie() then words, more = "Not started", nil end
+-- Why somebody (nil = you) can't pick a quest up: the sentence for it in CHIP_SAYS, what goes in it, and the lines under it
+local function whyCannot(name, qid)
+    local why, needs, _
 
-    if more and state == "cannot" then
-        words = more:find("^Requires") and more or words .. ": " .. more
+    if name then _, why, needs = S.CatchupCan(name, qid) else why, needs = S.CatchupWhy(qid) end
+
+    local level = why and why:match("^Requires: level (%d+)$")
+
+    if level then return "level", level end
+
+    if needs then
+        local text = why:gsub("^Requires: ", "")
 
         -- a chain of quests that all have the same name: say which step
-        local chain = needs and S.QuestName(needs) == S.QuestName(qid) and S.CatchupChain(S.catchupWho, qid)
+        local chain = S.QuestName(needs) == S.QuestName(qid) and S.CatchupChain(S.catchupWho, qid)
 
-        for i, step in ipairs(chain or {}) do if step.qid == needs then words = words .. ", step " .. i end end
-    elseif more then words = words .. ", " .. more end
+        for i, step in ipairs(chain or {}) do if step.qid == needs then text = text .. ", step " .. i end end
 
-    local color = chipColor(name)
+        return "quest", nil, { text }
+    end
 
-    GameTooltip:AddDoubleLine(name and S.PartnerLabel(name) or "You", words, color[1], color[2], color[3], text[2], text[3], text[4])
+    if why and why ~= S.PlainReason() then return "because", why end
+
+    return "cannot"
+end
+
+-- The tooltip of a chip: how far that one character is with the quest, in a sentence, and under it what they still need
+local function chipTip(chip)
+    local name, qid, says = chip.who, chip.qid, chip.state
+    local more, lines
+
+    -- only Questie knows who can pick it up
+    if (says == "cannot" or says == "can" and name) and not S.HasQuestie() then says = "unknown"
+    elseif says == "cannot" then says, more, lines = whyCannot(name, qid)
+    elseif says == "log" then
+        lines = objectivesLeft(name, qid)
+
+        if #lines > 0 then says = #lines > 1 and "objectives" or "objective" end
+    end
+
+    local text, color = CHIP_SAYS[says][name and 1 or 2], chipColor(name)
+    local who = name or (text:find("^%%s") and "You" or "you")
+
+    who = ("|cff%02x%02x%02x%s|r"):format(math.floor(color[1] * 255 + .5), math.floor(color[2] * 255 + .5), math.floor(color[3] * 255 + .5), who)
+
+    GameTooltip:SetOwner(chip, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(text:format(who, more), 1, 1, 1, true)
+
+    for _, line in ipairs(lines or {}) do GameTooltip:AddLine(line, 1, .82, 0, true) end
+
+    GameTooltip:Show()
 end
 
 -- Makes a chip
@@ -2427,12 +2470,35 @@ local function newChip(parent)
     chip.mark = chip:CreateFontString(nil, "OVERLAY", S.FONT); chip.mark:SetPoint("RIGHT", -4, 0); chip.mark:SetJustifyH("RIGHT"); chip.mark:SetWordWrap(false)
     chip.icon = chip:CreateTexture(nil, "OVERLAY"); chip.icon:SetSize(22, 22); chip.icon:SetPoint("CENTER", chip, "RIGHT", -4, 0)
 
+    -- hovering it is about this one character; a click goes to the row it's on, which stays lit
+    chip:EnableMouse(true)
+
+    if chip.SetMouseClickEnabled then chip:SetMouseClickEnabled(false) end
+
+    chip:SetScript("OnEnter", function(self)
+        local enter = parent:GetScript("OnEnter")
+
+        if enter then enter(parent) end
+        if parent.LockHighlight then parent:LockHighlight() end
+
+        chipTip(self)
+    end)
+
+    chip:SetScript("OnLeave", function()
+        local leave = parent:GetScript("OnLeave")
+
+        if parent.UnlockHighlight then parent:UnlockHighlight() end
+        if leave then leave(parent) end
+
+        GameTooltip:Hide()
+    end)
+
     return chip
 end
 
--- Fills a chip in and shows it: the name on it and its colour, and how far they are
-local function paintChip(chip, head, color, state, progress, width)
-    local look = STATE_COLOR[state]
+-- Fills a chip in and shows it: whose it is (nil = you), for which quest, the name on it, and how far they are
+local function paintChip(chip, name, qid, head, state, progress, width)
+    local look, color = STATE_COLOR[state], chipColor(name)
 
     chip:SetWidth(width)
     chip:SetBackdropColor(look.fill[1], look.fill[2], look.fill[3], 1); chip:SetBackdropBorderColor(look.edge[1], look.edge[2], look.edge[3], 1)
@@ -2441,7 +2507,7 @@ local function paintChip(chip, head, color, state, progress, width)
     chip.name:SetText(head); chip.name:SetTextColor(color[1], color[2], color[3])
     chip.name:SetWidth(width - 4 - (MARK_ICON[state] and 13 or math.ceil(chip.mark:GetStringWidth()) + 8))
 
-    chip.state = state; chip:Show()
+    chip.who, chip.qid, chip.state = name, qid, state; chip:Show()
 end
 
 -- The same for a partner and a quest, or for you without a name. head: the name on it.
@@ -2450,15 +2516,13 @@ local function setChip(chip, name, head, item, width)
 
     if name then state, progress = partnerState(name, item.qid) else state, progress = myState(item) end
 
-    paintChip(chip, head, chipColor(name), state, progress, width)
-
-    chip.you = name == nil
+    paintChip(chip, name, item.qid, head, state, progress, width)
 end
 
 -- Puts chips on a frame from x, y, yours and then the partners', each as wide as it needs and as many on a line as fit in the room.
 -- chips: the ones the frame has. look(name) says how far somebody is and what they've counted. Returns how high and how wide they are
 -- together.
-local function layChips(parent, chips, names, x, y, room, look)
+local function layChips(parent, chips, names, qid, x, y, room, look)
     local heads, needs = chipParts(parent, names)
     local at, high, most = 0, 16, 0
 
@@ -2477,7 +2541,7 @@ local function layChips(parent, chips, names, x, y, room, look)
 
         chip:ClearAllPoints(); chip:SetPoint("TOPLEFT", x + at, y - high + 16)
 
-        paintChip(chip, head, chipColor(name), state, progress, width)
+        paintChip(chip, name, qid, head, state, progress, width)
 
         at = at + width + CHIP_GAP; most = math.max(most, at - CHIP_GAP)
     end
@@ -2494,7 +2558,7 @@ function S.UI_LogChips(frame, list, qid, room)
 
     frame.chips = frame.chips or {}
 
-    return layChips(frame, frame.chips, names, 0, 0, room, function(name)
+    return layChips(frame, frame.chips, names, qid, 0, 0, room, function(name)
         local state, progress
 
         if name then state, progress = partnerState(name, qid)
@@ -3162,21 +3226,11 @@ end
 -- Fills in the chips for the quest in the details window, as many on a line as fit; how high they are together
 local function fillDetailChips(y)
     local facts = S.QuestFacts(details.qid)
-
-    local names = S.CatchupMembers(details.who)
-
-    local high = layChips(details, details.chips, names, 12, y, DETAILS_W - 24, function(name)
+    local high = layChips(details, details.chips, S.CatchupMembers(details.who), details.qid, 12, y, DETAILS_W - 24, function(name)
         if name then return partnerState(name, details.qid) end
 
         return myState({ qid = details.qid, canTake = facts.canTake })
     end)
-
-    -- hovering one says it in words, with why they can't pick it up
-    for i, chip in ipairs(details.chips) do
-        chip:EnableMouse(true)
-        chip:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); S.UI_StatusLine(names[i - 1], details.qid); GameTooltip:Show() end)
-        chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
 
     return high - 2
 end

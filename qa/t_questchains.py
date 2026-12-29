@@ -176,7 +176,10 @@ tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) d
 check("hover the quest: its place in the chain", "Step 2 of 7 of its chain" in tip, tip)
 do('QuestiesBestiesDB.opts.size = { 520, 700 }; S.UI_Update(); S.UI_Update()')
 tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 3 then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
-check("hover a step: where it starts, and how far everyone is", any(t.startswith("Starts at  Far Guy") for t in tip) and "You  Requires: level 45" in tip and "Brannoc  Turned in" in tip and "Ysolde  Requires: level 45" in tip, tip)
+check("hover a step: where it starts, and nothing about people", any(t.startswith("Starts at  Far Guy") for t in tip) and not any(n in t for n in ("You", "Brannoc", "Ysolde") for t in tip), tip)
+def chips_say(step):
+    return [[clean(l) for l in c.values()] for c in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == %d then local out = {}; for _, c in ipairs(r.chips) do if c:IsShown() then GameTooltip._lines = {}; c:GetScript("OnEnter")(c); out[#out + 1] = GameTooltip._lines end end return out end end' % step).values()]
+check("hover its chips: each about one of you", chips_say(3) == [["You require level 45 to pick up this quest."], [BRAN + " has turned in and completed this quest."], [YSO + " requires level 45 to pick up this quest."]], chips_say(3))
 do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 5 then r:GetScript("OnClick")(r) end end')
 info = clean(do('return QuestiesBestiesDetails:IsShown() and QuestiesBestiesDetails.info:GetText()'))
 check("click a step: its details, with its place in the chain", "Step 4 of 6 of its chain" in info and "Leads to" not in info, info)
@@ -206,7 +209,8 @@ wreck = lambda: [(clean(x["text"]), catchlist.marks(x)) for x in listed() if x["
 do('S.UI_Page("catchup").openChains = { [110] = true }; S.UI_Update()')
 check("steps that look the same are one row", wreck() == [("2-4.  The Wreck", ["-", "ok", "-"])], wreck())
 tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 2 then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
-check("hovering it: which steps, and what each of you needs", "Steps 2 to 4 of its chain" in tip and "You  Requires: The Wreck, step 1" in tip and "Brannoc  Turned in" in tip and "Ysolde  Requires: The Wreck, step 1" in tip, tip)
+check("hovering it: which steps", "Steps 2 to 4 of its chain" in tip, tip)
+check("its chips: which step each of you needs first", [c[1:] for c in chips_say(2)] == [["The Wreck, step 1"], [], ["The Wreck, step 1"]], chips_say(2))
 do('S.snaps["%s"].completed[110] = true; S.snaps["%s"].log[111] = { title = "The Wreck", complete = false, objs = {} }; S.snaps["%s"].seq = 30; S.UI_Update()' % (YSO, YSO, YSO))
 check("a partner who's on one of them: that one has its own row", [t for t, _ in wreck()] == ["2.  The Wreck", "3-4.  The Wreck"] and wreck()[0][1][2] == "log", wreck())
 

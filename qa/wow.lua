@@ -253,6 +253,7 @@ function methods.SetShown(self, v) if v then methods.Show(self) else methods.Hid
 function methods.IsShown(self) return self._shown end
 function methods.IsVisible(self) return visible(self) end
 function methods.IsMouseOver() return false end
+function methods.SetMouseClickEnabled(self, on) self._clicks = on end
 function methods.SetText(self, v) self._text = v == nil and "" or tostring(v); if self._scripts and self._scripts.OnTextChanged then self._scripts.OnTextChanged(self, false) end end
 function methods.GetText(self) return self._text end
 function methods.GetFontString(self) return rawget(self, "Text") end

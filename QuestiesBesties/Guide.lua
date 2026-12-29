@@ -447,7 +447,7 @@ local HELP =
         { l = { "|cff4db36bGreen|r with a tick: turned in.",
                 "|cff5c94f2Blue|r: in the log. 3/8 is how much is done, ? means ready to turn in.",
                 "|cffd9a81fGold|r with a !: available for pickup.",
-                "|cff8a93a8Grey|r with a -: not available yet. Hover the quest to see what it requires." } },
+                "|cff8a93a8Grey|r with a -: not available yet. Hover it to see what's required." } },
         { p = "Gold goes by a partner's level, class, race and finished quests. Their professions and reputation aren't synced." },
         { h = "Chains" },
         { p = "\"Step 2 of 4\" means the quest is part of a chain. A + at the end of the line means a partner is ahead of you in it: click it to see the steps they did, or are on, that you haven't done." },
@@ -482,7 +482,7 @@ local HELP =
     {
         { p = "Where your partners stand on a quest, shown where you're already looking." },
         { l = { "Tooltips: hover a quest giver, a turn-in or a map pin. They say Done, Ready (to turn in) or In log.",
-                "Quest log and the NPC quest window: under the quest's title, the same chips as on the Catch-up tab. Hover them for everyone's objectives." } },
+                "Quest log and the NPC quest window: under the quest's title, the same chips as on the Catch-up tab. Hover one to read how far that character is and what they still require." } },
         { p = "Only partners with the eye on are shown. Options > Quest status picks where it shows." },
         { h = "Colour-blind mode" },
         { p = "Options > General > Accessibility. Adds a symbol or a word wherever red and green carry meaning, and keeps the labels on every status line." },
