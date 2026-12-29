@@ -175,7 +175,7 @@ tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) d
 check("hover a step: where it starts, and how far everyone is", any(t.startswith("Starts at  Far Guy") for t in tip) and "Brannoc: turned in" in tip and "Ysolde: can't pick it up: needs lvl 45" in tip, tip)
 do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 5 then r:GetScript("OnClick")(r) end end')
 info = clean(do('return QuestiesBestiesDetails:IsShown() and QuestiesBestiesDetails.info:GetText()'))
-check("click a step: its details, with its place in the chain and all that follows", "Step 4 of 6 of its chain" in info and "Leads to: Side Errand > Both Roads" in info, info)
+check("click a step: its details, with its place in the chain", "Step 4 of 6 of its chain" in info and "Leads to" not in info, info)
 do('QuestiesBestiesDetails:Hide()')
 check("the - closes it again", fold(61) and row("Baying Gnolls") is None, rows())
 check("nothing opened by that", not do('return QuestiesBestiesDetails:IsShown()'))

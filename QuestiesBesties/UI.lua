@@ -3434,18 +3434,13 @@ function S.UI_QuestDetails(qid, item)
     local lines = { "Quest " .. qid .. levelText .. (need > 0 and ("  ·  needs " .. need) or "") }
 
     if item and item.state ~= "ready" and item.why and item.why ~= "" then lines[#lines + 1] = "|cfff3c56b" .. item.why .. "|r" end
-    if facts.before then lines[#lines + 1] = "Needs first: " .. facts.before end
+    if facts.before and not (item and item.after == facts.before) then lines[#lines + 1] = "Needs first: " .. facts.before end
 
-    -- its place in its chain, and the next few quests
+    -- its place in its chain
     local who = not item and QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who or S.catchupWho
     local chain = S.CatchupChain(who, qid, item and item.chain)
-    local follows = {}
-
-    for i = chain and chain.at + 1 or 1, chain and math.min(#chain, chain.at + 3) or 0 do follows[#follows + 1] = chain[i].name end
 
     if chain then lines[#lines + 1] = ("Step %d of %d of its chain"):format(chain.at, #chain) end
-    if #follows > 0 then lines[#lines + 1] = "Leads to: " .. table.concat(follows, " > ") .. (#chain > chain.at + 3 and (", and %d more"):format(#chain - chain.at - 3) or "")
-    elseif facts.after then lines[#lines + 1] = "Leads to: " .. facts.after end
 
     details.name:SetText(quest); details.info:SetText(table.concat(lines, "\n")); details.summary:SetText(S.QuestSummary(qid) or "")
 

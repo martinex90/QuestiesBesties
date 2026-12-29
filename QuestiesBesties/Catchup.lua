@@ -256,8 +256,16 @@ function S.QuestLocations(qid)
     return out
 end
 
--- A quest's levels and chain for the details window: { level = needed, qlevel = its own, before = "A or B" (earlier quests you
--- still need: any one of preQuestSingle, all of preQuestGroup), after = the next quest's name, canTake = can you pick it up now? }
+-- The breadcrumb to a quest that's in a log (yours without one), or nil. It only sends you to that quest's giver and you can do
+-- without it, but once you have it, it has to be handed in first.
+local function breadcrumbIn(qid, log)
+    local crumbs = Q(qid, "breadcrumbs")
+
+    for _, crumb in ipairs(type(crumbs) == "table" and crumbs or {}) do if (log or S.log)[crumb] then return crumb end end
+end
+
+-- A quest's levels and what it needs, for the details window: { level = needed, qlevel = its own, before = "A or B" (earlier quests
+-- you still need: any one of preQuestSingle, all of preQuestGroup, a breadcrumb you have), canTake = can you pick it up now? }
 function S.QuestFacts(qid)
     local facts = { level = Q(qid, "requiredLevel") or 0, qlevel = Q(qid, "questLevel") or 0 }
 
@@ -276,11 +284,10 @@ function S.QuestFacts(qid)
 
     for _, preQid in ipairs(type(grp) == "table" and grp or {}) do if preQid > 0 and not S.IsFlaggedDone(preQid) then names[#names + 1] = name(preQid) end end
 
+    local crumb = breadcrumbIn(qid)
+
+    if crumb then names[#names + 1] = name(crumb) end
     if #names > 0 then facts.before = (facts.before and (facts.before .. ", ") or "") .. table.concat(names, ", ") end
-
-    local nextId = Q(qid, "nextQuestInChain")
-
-    if type(nextId) == "number" and nextId > 0 then facts.after = name(nextId) end
 
     return facts
 end
@@ -791,7 +798,7 @@ local PLAIN = { ["exclusive quest completed"] = "another quest replaced it", ["e
     ["class requirement"] = "wrong class", ["race requirement"] = "wrong race", ["profession missing"] = "needs a profession", ["profession skill"] = "needs more profession skill",
     ["profession rank"] = "needs a higher profession rank", ["event inactive"] = "holiday quest, not active now", ["automatically blacklisted"] = "Questie hides this one",
     ["disabling quest is active"] = "blocked by a quest in your log", ["disabling quest already turned in"] = "blocked by a quest you finished", ["incomplete pre-quest"] = "needs an earlier quest",
-    ["incomplete pre-quest group"] = "needs earlier quests", ["reputation requirement"] = "needs reputation" }
+    ["incomplete pre-quest group"] = "needs earlier quests", ["reputation requirement"] = "needs reputation", ["a breadcrumb is active"] = "needs an earlier quest" }
 -- Questie's "Unavailable: reason" text without the prefix, for showing in the list
 function S.PlainReason(text)
     if type(text) ~= "string" or text == "" then return "not available to you" end
@@ -802,7 +809,7 @@ function S.PlainReason(text)
 end
 
 -- Questie's reasons that an earlier quest clears; any other reason it names stays after that quest is done
-local PREREQ_REASONS = { ["incomplete pre-quest"] = true, ["incomplete pre-quest group"] = true }
+local PREREQ_REASONS = { ["incomplete pre-quest"] = true, ["incomplete pre-quest group"] = true, ["a breadcrumb is active"] = true }
 
 -- Class ids by the game's class token. Questie's requiredClasses has bit 2^(id - 1) set for each class allowed.
 local CLASS_IDS = { WARRIOR = 1, PALADIN = 2, HUNTER = 3, ROGUE = 4, PRIEST = 5, DEATHKNIGHT = 6, SHAMAN = 7, MAGE = 8, WARLOCK = 9, MONK = 10, DRUID = 11,
@@ -981,6 +988,8 @@ local function firstMissing(qid)
     for _, set in ipairs({ type(pre) == "table" and pre or {}, type(grp) == "table" and grp or {} }) do
         for _, preQid in ipairs(set) do if preQid > 0 and not S.IsFlaggedDone(preQid) then return preQid end end
     end
+
+    return breadcrumbIn(qid)
 end
 
 -- Would Catch-up list this quest under "Not available to you"? The same steps S.CatchupPlan takes: not in your log, and
@@ -1058,7 +1067,7 @@ local function readLeads()
 end
 
 -- The earlier quests a quest needs: all of preQuestGroup and one of preQuestSingle. Of those it's the one you've done, else
--- the one in your log, one a partner did or holds, or one you could still take.
+-- the one in your log, one a partner did or holds, or one you could still take. And a breadcrumb, when you have it or did it.
 local function earlierOf(qid, snap, reach)
     local out, best, rank = {}, nil, nil
 
@@ -1073,6 +1082,12 @@ local function earlierOf(qid, snap, reach)
     end)
 
     if best then table.insert(out, 1, best) end
+
+    local crumb = breadcrumbIn(qid)
+
+    eachEarlier(qid, { "breadcrumbs" }, function(id) if not crumb and S.IsFlaggedDone(id) then crumb = id end end)
+
+    if crumb and Q(crumb, "name") then out[#out + 1] = crumb end
 
     return out
 end
@@ -1117,9 +1132,12 @@ function S.CatchupChain(partner, qid, follow)
 
     -- Adds what a quest leads to
     local function after(id, hops)
-        local nexts = {}
+        local leads, nexts = { unpack(leadsTo and leadsTo[id] or {}) }, {}
+        local target = (S.log[id] or S.IsFlaggedDone(id)) and Q(id, "breadcrumbForQuestId")
 
-        for _, nextQid in ipairs(leadsTo and leadsTo[id] or {}) do
+        if target and target > 0 and Q(target, "name") then leads[#leads + 1] = target end
+
+        for _, nextQid in ipairs(leads) do
             if not followed[nextQid] and (S.IsFlaggedDone(nextQid) or S.log[nextQid] or not outOfReach(nextQid, 0, reach)) then
                 nexts[#nexts + 1] = nextQid
             end
@@ -1437,7 +1455,7 @@ local function replacedByDone(qid, completed)
 end
 
 -- The earlier quests a locked quest still waits for: `any` = one of these will do, `all` = every one of these is needed
--- (Questie's rules: preQuestSingle and preQuestGroup). nil for the ones you have.
+-- (Questie's rules: preQuestSingle and preQuestGroup, and a breadcrumb in your log). nil for the ones you've done.
 local function waitsFor(qid)
     local pre, grp = Q(qid, "preQuestSingle"), Q(qid, "preQuestGroup")
     local any, all
@@ -1459,6 +1477,10 @@ local function waitsFor(qid)
             if not S.IsFlaggedDone(preQid) and not (entry > 0 and replacedByDone(preQid)) then all = all or {}; all[#all + 1] = preQid end
         end
     end
+
+    local crumb = breadcrumbIn(qid)
+
+    if crumb then all = all or {}; all[#all + 1] = crumb end
 
     return any, all
 end
@@ -2786,6 +2808,10 @@ local function theirDoable(qid, snap, classToken, raceToken)
             if not snap.completed[preQid] and not (entry > 0 and replacedByDone(preQid, snap.completed)) then return false, "after " .. name(preQid) end
         end
     end
+
+    local crumb = breadcrumbIn(qid, snap.log)
+
+    if crumb then return false, "after " .. name(crumb) end
 
     local ex = Q(qid, "exclusiveTo")
 
