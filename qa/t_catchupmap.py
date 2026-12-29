@@ -118,6 +118,14 @@ z = do('return QuestiesBestiesMapViewer.sub:GetText()')
 do('S.ReadCompleted = function() return { [6] = true, [301] = true } end; S.completed = { [6] = true, [301] = true }; if S.Refresh then S.Refresh() end; S.UI_Update()'); sim.pump(1)
 n2 = rows()
 check("a quest you finish leaves the map and the numbers follow the list", 301 not in n2 and pin(301) is None and pin(302) and pin(302)["text"] == str(n2[302]), (n2, pins()))
+rows = do("""local out = {}
+local function walk(f) for _, c in ipairs(f._children) do if c._shown then
+    if rawget(c, "row") and rawget(c, "badge") then local top = function(o) return GEOM.rect(o)[4] end; out[#out + 1] = { top(c) - top(c.badge), top(c) - top(c.kind), top(c) - top(c.label), c:GetHeight(), c.sub:GetText() ~= "" and 1 or 0 } end
+    walk(c) end end end
+walk(QuestiesBestiesMapViewer); return out""")
+rows = [tuple(r.values()) for r in rows.values()]
+check("the list: number, what to do and quest on one line", rows and all(abs(r[0] - r[1]) < .1 and abs(r[1] - r[2]) < .1 for r in rows), rows[:4])
+check("...and a row without a second line is lower", {r[4]: r[3] for r in rows} and all((r[3] < 25) == (r[4] == 0) for r in rows), rows[:4])
 check("the zoom stays", "zoom" in str(do('return QuestiesBestiesMapViewer.sub:GetText()')), do('return QuestiesBestiesMapViewer.sub:GetText()'))
 do('local p = S.UI_Page("catchup"); p.zone = 600; p.manual = true; S.UI_Update()'); sim.pump(1)
 check("picking another zone in the list moves the map there", pin(310) is not None and "Riverpaw" in str(do('return QuestiesBestiesMapViewer.title:GetText()')), (pins(), do('return QuestiesBestiesMapViewer.title:GetText()')))

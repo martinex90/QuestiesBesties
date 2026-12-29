@@ -6,7 +6,7 @@ local msg = S.msg
 local BG = { bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }
 local BD = BackdropTemplateMixin and "BackdropTemplate" or nil
 local CANVAS_W, PANEL_W = 700, 300
-local ROW_H, HEAD_H = 32, 22
+local ROW_H, ROW_1, HEAD_H = 32, 20, 22   -- a row with two lines, with one, a zone's heading
 
 local win, canvas, art, view, panel, content
 local zoom, ox, dy = 1, 0, 0          -- map zoom and pan (content offset inside the viewport, dy <= 0)
@@ -382,7 +382,7 @@ local function rowFrame(i)
 
     row.bg = row:CreateTexture(nil, "BACKGROUND"); row.bg:SetAllPoints(); row.bg:SetColorTexture(1, 1, 1, .035)
     row.hl = row:CreateTexture(nil, "BORDER"); row.hl:SetAllPoints(); row.hl:SetColorTexture(S.AR, S.AG, S.AB, .18); row.hl:Hide()
-    row.badge = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); row.badge:SetPoint("LEFT", 6, 0); row.badge:SetWidth(20); row.badge:SetJustifyH("RIGHT"); row.badge:SetTextColor(.6, .65, .75)
+    row.badge = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); row.badge:SetPoint("TOPLEFT", 6, -4); row.badge:SetWidth(20); row.badge:SetJustifyH("RIGHT"); row.badge:SetTextColor(.6, .65, .75)
     row.kind = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); row.kind:SetPoint("TOPLEFT", 30, -4); row.kind:SetWidth(52); row.kind:SetJustifyH("LEFT")
     row.label = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.label:SetPoint("TOPLEFT", 84, -4); row.label:SetPoint("RIGHT", -6, 0); row.label:SetJustifyH("LEFT"); row.label:SetWordWrap(false)
     row.sub = row:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); row.sub:SetPoint("BOTTOMLEFT", 84, 4); row.sub:SetPoint("RIGHT", -6, 0); row.sub:SetJustifyH("LEFT"); row.sub:SetWordWrap(false); row.sub:SetTextColor(.56, .6, .7)
@@ -466,7 +466,7 @@ local function drawList()
 
             r.kind:SetText(KIND_TEXT[row.place.kind] or ""); r.kind:SetTextColor(color[1], color[2], color[3])
             r.label:SetText(row.place.quest or "")
-            r.sub:SetText(row.sub)
+            r.sub:SetText(row.sub); r:SetHeight(row.sub ~= "" and ROW_H or ROW_1)
             r.badge:SetText(row.place.n and tostring(row.place.n) or "")
 
             if row.place.later then r.label:SetTextColor(.7, .72, .78) else r.label:SetTextColor(S.TR, S.TG, S.TB) end
@@ -474,7 +474,7 @@ local function drawList()
             r:ClearAllPoints(); r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y); r:SetPoint("RIGHT", content, "RIGHT", 0, 0)
             r:Show()
 
-            y = y + ROW_H + 1
+            y = y + r:GetHeight() + 1
         end
     end
 
@@ -635,7 +635,7 @@ local function redraw()
     local map = viewMap
     local W, H = drawArt(map)
 
-    win:SetHeight(math.max(baseH + 50, 420))
+    win:SetHeight(math.max(baseH + 53, 420))
     panel:SetHeight(baseH)
 
     local maps = shownMaps()
@@ -695,24 +695,25 @@ local function build()
 
     tinsert(UISpecialFrames, "QuestiesBestiesMapViewer")
 
-    -- header
-    local head = win:CreateTexture(nil, "ARTWORK"); head:SetPoint("TOPLEFT", 1, -1); head:SetPoint("TOPRIGHT", -1, -1); head:SetHeight(42); head:SetColorTexture(0, 0, 0, 0)
+    -- the title bar, with the buttons in it, and a line under it
+    S.TitleBar(win, "QuestiesBesties map")
 
-    if win.titleTile then win.titleTile:SetHeight(42) end
+    win.sub = win:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); win.sub:SetPoint("TOPLEFT", 10, -32); win.sub:SetTextColor(.75, .8, .9)
 
-    local logo = win:CreateTexture(nil, "OVERLAY"); logo:SetSize(18, 18); logo:SetPoint("TOPLEFT", 10, -6); logo:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon")
+    -- A button in the title bar, left of what's there already
+    local function barButton(text, w, right, gap)
+        local button = CreateFrame("Button", nil, win.top, "UIPanelButtonTemplate"); button:SetSize(w, 21); button:SetScale(.85)
 
-    win.title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal"); win.title:SetPoint("LEFT", logo, "RIGHT", 7, 0); win.title:SetTextColor(.96, .97, 1); win.title:SetText("QuestiesBesties map")
-    win.sub = win:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); win.sub:SetPoint("TOPLEFT", 10, -26); win.sub:SetTextColor(.75, .8, .9)
+        button:SetPoint("RIGHT", right, "LEFT", -gap, 0); button:SetText(text)
 
-    local close = CreateFrame("Button", nil, win, "UIPanelCloseButton"); close:SetScale(.8); close:SetPoint("CENTER", head, "TOPRIGHT", -17, -19)   -- centred on the title row
+        return button
+    end
 
-    close:SetScript("OnClick", function() win:Hide() end)   -- the template's default goes through HideUIPanel, which addons can't use in combat
+    win.next = barButton(">", 26, win.close, 4)
+    win.prev = barButton("<", 26, win.next, 2)
+    win.world = barButton("World map", 80, win.prev, 6)
 
-    win.close = close
-
-    win.next = CreateFrame("Button", nil, win, "UIPanelButtonTemplate"); win.next:SetSize(26, 20); win.next:SetPoint("TOPRIGHT", -30, -11); win.next:SetText(">")
-    win.prev = CreateFrame("Button", nil, win, "UIPanelButtonTemplate"); win.prev:SetSize(26, 20); win.prev:SetPoint("RIGHT", win.next, "LEFT", -2, 0); win.prev:SetText("<")
+    win.title:SetPoint("RIGHT", win.world, "LEFT", -8, 0)
 
     -- Moves to the previous or next map with something on it
     local function step(d)
@@ -726,12 +727,10 @@ local function build()
     win.prev:SetScript("OnClick", function() step(-1) end)
     win.next:SetScript("OnClick", function() step(1) end)
 
-    win.world = CreateFrame("Button", nil, win, "UIPanelButtonTemplate"); win.world:SetSize(74, 20); win.world:SetPoint("RIGHT", win.prev, "LEFT", -6, 0); win.world:SetText("World map")
-
     win.world:SetScript("OnClick", function() S.ShowZoneOnMap(viewMap) end)
 
     -- map art + canvas
-    view = CreateFrame("Frame", nil, win); view:SetPoint("TOPLEFT", 6, -44); view:SetSize(CANVAS_W, 466)
+    view = CreateFrame("Frame", nil, win); view:SetPoint("TOPLEFT", 6, -47); view:SetSize(CANVAS_W, 466)
 
     if view.SetClipsChildren then view:SetClipsChildren(true) end
 

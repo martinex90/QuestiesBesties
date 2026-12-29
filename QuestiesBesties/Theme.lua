@@ -146,6 +146,43 @@ function S.SkinWindow(frame)
     frame.titleLine = frame:CreateTexture(nil, "BORDER", nil, 1); frame.titleLine:SetPoint("BOTTOMLEFT", frame.titleTile, "BOTTOMLEFT", 0, 0); frame.titleLine:SetPoint("BOTTOMRIGHT", frame.titleTile, "BOTTOMRIGHT", 0, 0); frame.titleLine:SetHeight(1); frame.titleLine:SetColorTexture(.42, .34, .16, 1)
 end
 
+-- A window's title bar: frame.title, frame.right (small text on the right), frame.top (the layer for buttons) and frame.close
+function S.TitleBar(frame, title)
+    -- the title row lives on its own child frame so it draws above the window's border art
+    -- head draws above the border art (a child frame always covers its parent's own textures), so the
+    -- title tile is kept inside the border instead of running under the corner pieces
+    local head = CreateFrame("Frame", nil, frame); head:SetFrameLevel(frame:GetFrameLevel() + 4)
+
+    head:SetPoint("TOPLEFT", 1, -1); head:SetPoint("TOPRIGHT", -1, -1); head:SetHeight(28)
+
+    frame.head = head
+
+    if rawget(frame, "titleTile") then frame.titleTile:SetParent(head); frame.titleTile:ClearAllPoints(); frame.titleTile:SetPoint("TOPLEFT", head, "TOPLEFT", 10, -8); frame.titleTile:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -10, 1) end
+    if rawget(frame, "titleLine") then frame.titleLine:SetParent(head); frame.titleLine:ClearAllPoints(); frame.titleLine:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 10, 0); frame.titleLine:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -10, 0) end
+
+    local logo = head:CreateTexture(nil, "OVERLAY"); logo:SetSize(16, 16); logo:SetPoint("LEFT", head, "LEFT", 16, 0); logo:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\icon")
+
+    frame.title = head:CreateFontString(nil, "OVERLAY", "GameFontNormal"); frame.title:SetPoint("LEFT", logo, "RIGHT", 7, 0); frame.title:SetText(title)
+
+    frame.title:SetTextColor(1, .82, 0)
+
+    frame.right = head:CreateFontString(nil, "OVERLAY", S.FONT_SMALL); frame.right:SetPoint("RIGHT", head, "RIGHT", -34, 0); frame.right:SetTextColor(.65, .7, .8)
+
+    -- a long title is cut short instead of running under whatever sits on the right of the title bar
+    frame.title:SetPoint("RIGHT", frame.right, "LEFT", -8, 0); frame.title:SetJustifyH("LEFT"); frame.title:SetWordWrap(false)
+
+    -- controls on a top layer so nothing covers them
+    local top = CreateFrame("Frame", nil, frame); top:SetAllPoints(head); top:SetFrameLevel(frame:GetFrameLevel() + 8)
+
+    frame.top = top
+
+    local close = CreateFrame("Button", nil, top, "UIPanelCloseButton"); close:SetScale(.8); close:SetPoint("CENTER", head, "RIGHT", -17, 0)   -- centred on the title bar
+
+    close:SetScript("OnClick", function() frame:Hide() end)   -- the template's default hides its parent, which here is the title layer, not the window
+
+    frame.close = close
+end
+
 -- The sunken dark panel behind a window's content (same as the recipe list in the cooking window).
 function S.Inset(parent, name)
     local ok, inset = pcall(CreateFrame, "Frame", name, parent, "InsetFrameTemplate")
