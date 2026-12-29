@@ -26,52 +26,34 @@ QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa",
 S.snaps["Brannoc Ashvale"] = { log = {}, completed = { [1] = true, [3] = true, [4] = true, [5] = true, [9] = true }, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = "Brannoc Ashvale" }
 S.UI_Toggle(true)
 ''')
-def zone(): return do('return S.UI_Page("catchup").zone')
-def seltext(): return do('local p = S.UI_Page("catchup"); for _, r in ipairs(p.zoneRows) do if r:IsShown() and r.sel:IsShown() then return r.text:GetText() end end')
-def fire(ev): do('for _, f in ipairs(FRAMES or {}) do end'); P.fire(ev) if hasattr(P, "fire") else None
+# The stops on the tab that are open
+def stops():
+    do('S.UI_Update()'); sim.pump(2); do('S.UI_Update()')
+    return [str(v) for v in do('local out = {}; for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.leg and r.leg.open then out[#out + 1] = (r.text:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end end return out').values()]
+legs = lambda: [str(v) for v in do('local out = {}; for i, leg in ipairs(S.CatchupPlan("Brannoc Ashvale", "all").legs or {}) do out[i] = leg.title end return out').values()]
+at = lambda name: ["%d.  %s" % (legs().index(name) + 1, name)]
 
-do('S.UI_Tab("catchup")')
-check("list is alphabetical: Riverglades first", do('return S.CatchupZones("Brannoc Ashvale")[1].name') == "Riverglades")
-check("opens on the zone you're standing in, not the first", zone() == 600, zone())
-check("that row is the highlighted one", seltext() == "Riverpaw Hollow", seltext())
-check("the plan is for that zone", "Riverpaw Hollow" in do('return S.UI_Page("catchup").summary:GetText()'))
+do('S.UI_Tab("catchup")'); stops()
+check("the path goes through both zones", { "Riverglades", "Riverpaw Hollow" } <= set(legs()), legs())
+check("opens on the zone you're standing in", stops() == at("Riverpaw Hollow"), stops())
+do('HERE = 1500; S.UI_Tab("sync"); S.UI_Tab("catchup")'); check("the other one when you're there", stops() == at("Riverglades"), stops())
+do('HERE = 1601; S.UI_Tab("sync"); S.UI_Tab("catchup")'); check("inside a cave or sub-map: still the parent zone", stops() == at("Riverpaw Hollow"), stops())
+do('HERE = 4242; HERENAME = "Riverglades"; S.UI_Tab("sync"); S.UI_Tab("catchup")'); check("map unknown: matched by zone name", stops() == at("Riverglades"), stops())
+do('HERE = 1700; HERENAME = "Nowhere"; S.UI_Tab("sync"); S.UI_Tab("catchup")'); check("nothing to catch up where you stand: the first stop", stops() == ["1.  " + legs()[0]], stops())
 
-do('HERE = 1601; S.UI_Tab("sync"); S.UI_Page("catchup").zone = 500; S.UI_Tab("catchup")')
-check("inside a cave or sub-map: still the parent zone", zone() == 600, zone())
+# one you open or close by hand stays that way
+do('HERE = 1600; HERENAME = ""; S.UI_Tab("sync"); S.UI_Tab("catchup")'); stops()
+click = lambda name: do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.leg and r.text:GetText():find("%s", 1, true) then r:Click() return end end' % name)
+click("Riverglades"); check("a click opens another one too", sorted(stops()) == sorted(at("Riverpaw Hollow") + at("Riverglades")), stops())
+click("Riverpaw Hollow"); check("and closes one", stops() == at("Riverglades"), stops())
+do('HERE = 1500; S.UI_ZoneChanged(); HERE = 1600; S.UI_ZoneChanged()'); check("which stays so when you walk around", stops() == at("Riverglades"), stops())
+do('S.UI_Page("catchup").unfolded = {}')
 
-do('HERE = 4242; HERENAME = "Riverpaw Hollow"; S.UI_Tab("sync"); S.UI_Page("catchup").zone = 500; S.UI_Tab("catchup")')
-check("map unknown: matched by zone name", zone() == 600, zone())
-
-do('HERE = 1700; HERENAME = "Nowhere"; S.UI_Tab("sync"); S.UI_Page("catchup").zone = nil; S.UI_Tab("catchup")')
-check("nothing to catch up where you stand: falls back to the first", zone() == 500, zone())
-do('S.UI_Tab("sync"); S.UI_Page("catchup").zone = 600; S.UI_Tab("catchup")')
-check("...and keeps an earlier choice rather than jumping", zone() == 600, zone())
-
-# picking by hand sticks while the tab stays open
-do('HERE = 1600; HERENAME = ""; S.UI_Tab("sync"); S.UI_Tab("catchup")')
-do('local p = S.UI_Page("catchup"); for _, r in ipairs(p.zoneRows) do if r.key == 500 then r:Click() end end')
-check("clicking a zone selects it", zone() == 500, zone())
-do('S.UI_Update(); S.UI_ZoneChanged(); S.UI_Update()')
-check("a hand-picked zone survives updates and zone changes", zone() == 500, zone())
-do('S.UI_Tab("path"); S.UI_Tab("catchup")')
-check("coming back to the tab follows you again", zone() == 600, zone())
-
-# walking into a new zone with the tab open and nothing hand-picked
-do('HERE = 1500; S.UI_ZoneChanged()')
-check("walking into a new zone moves the choice", zone() == 500, zone())
-# the real event, with the 1s settle; a flight path doesn't drag the choice along
-do('HERE = 1600'); P.fire("ZONE_CHANGED_NEW_AREA"); sim.pump(2)
-check("ZONE_CHANGED_NEW_AREA moves it after a moment", zone() == 600, zone())
-do('HERE = 1500; UnitOnTaxi = function() return true end'); P.fire("ZONE_CHANGED_NEW_AREA"); sim.pump(2)
-check("not while on a flight path", zone() == 600, zone())
-do('UnitOnTaxi = function() return false end; S.UI_Page("catchup").zone = 500')
-check("hidden window: reopening follows too", do('S.UI_Toggle(false); HERE = 1600; S.UI_Toggle(true); return S.UI_Page("catchup").zone') == 600)
-
-# search still works and counts as a hand pick
-do('local p = S.UI_Page("catchup"); p.search:SetText("glades"); local f = p.search:GetScript("OnTextChanged"); f(p.search, true)')
-check("searching picks the match", zone() == 500, zone())
-do('S.UI_ZoneChanged()')
-check("and stays put", zone() == 500, zone())
+# walking into a new zone with the tab open; the real event, with the 1s settle. A flight path doesn't open them all one by one
+do('HERE = 1500; S.UI_ZoneChanged()'); check("walking into a new zone opens that stop", stops() == at("Riverglades"), stops())
+do('HERE = 1600'); P.fire("ZONE_CHANGED_NEW_AREA"); sim.pump(2); check("ZONE_CHANGED_NEW_AREA does it after a moment", stops() == at("Riverpaw Hollow"), stops())
+do('HERE = 1500; UnitOnTaxi = function() return true end'); P.fire("ZONE_CHANGED_NEW_AREA"); sim.pump(2); check("not while on a flight path", stops() == at("Riverpaw Hollow"), stops())
+do('UnitOnTaxi = function() return false end; S.UI_Toggle(false); S.UI_Toggle(true)'); check("hidden window: reopening does it too", stops() == at("Riverglades"), stops())
 check("no Lua errors", P.errors() == 0, P.errors())
 # only quests they turned in, unless the option says otherwise
 do('S.snaps["Brannoc Ashvale"].log = { [8] = { title = "A Very Long Quest Name That Goes On And On", complete = false, objs = {} } }; S.snaps["Brannoc Ashvale"].seq = 4')

@@ -70,12 +70,4 @@ for _, g in ipairs(plan2.groups) do for _, it in ipairs(g.items) do if it.chain 
 
 S.UI_Toggle(true); S.catchupWho = "Brannoc Ashvale"; print("catchup page w/ chain:", pcall(function() S.UI_Tab("catchup"); S.UI_Update() end))
 
--- zone search keeps the pick
-local pg
-
-for _, f in ipairs(FRAMES) do if rawget(f, "zoneRows") then pg = f end end
-
-pg.zone = 500; pg.search:SetText("paw"); pg.scrollToSel = true; S.UI_Update(); print("search 'paw' picks:", pg.zone)
-pg.search:SetText(""); pg.scrollToSel = true; S.UI_Update(); print("after clearing search still:", pg.zone)
-
 print("clear button:", pcall(function() for _, f in ipairs(FRAMES) do if f._text == "Clear" and f._scripts.OnClick then f._scripts.OnClick(f) end end end))

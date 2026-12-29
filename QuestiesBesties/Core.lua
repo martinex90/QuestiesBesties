@@ -3681,6 +3681,11 @@ function S.SetWaypoint(step)
     -- pick up and turn in: the giver first, then (once it's in your log) the turn-in NPC
     if step.kind == "deliver" and step.tmap and inLog(step.qid) then step = { map = step.tmap, x = step.tx, y = step.ty } end
 
+    -- something to do: the first objective that isn't finished
+    local goal = step.kind == "do" and S.QuestGoal and S.QuestGoal(step.qid, step.map)
+
+    if goal and goal.map and goal.x then step = goal end
+
     if TomTom and TomTom.AddWaypoint then
         local ok, uid = pcall(TomTom.AddWaypoint, TomTom, step.map, step.x / 100, step.y / 100,
             { title = title, persistent = false, minimap = true, world = true, crazy = true, from = "QuestiesBesties" })
@@ -3712,7 +3717,19 @@ function S.StepLabel(step)
     return (S.KIND_LABEL[step.kind] or step.kind) .. " " .. (step.quest or "") .. (step.npc and (" (" .. step.npc .. ")") or "")
 end
 
-local lastPhase = false
+local lastPhase = 0
+
+-- How far a step is that has more than one place: is the quest you deliver in your log, how many objectives are finished?
+local function phaseOf(step)
+    if step and step.kind == "deliver" then return inLog(step.qid) and 1 or 0 end
+    if not (step and step.kind == "do" and inLog(step.qid)) then return 0 end
+
+    local finished = 0
+
+    for _, objective in ipairs(S.ObjectiveList(step.qid, S.log[step.qid].index)) do if objective.finished then finished = finished + 1 end end
+
+    return finished
+end
 
 -- Reads the quest log again and moves the path on when steps got done
 function S.Recalc(announce)
@@ -3720,9 +3737,9 @@ function S.Recalc(announce)
 
     local i = S.CurrentIndex()
 
-    -- a pick-up-and-turn-in step moves its arrow from the giver to the turn-in NPC once you have the quest
+    -- the arrow moves within a step too: from the giver to the turn-in NPC once you have the quest, and on to the next objective
     local cur = S.steps[i]
-    local phase = cur and cur.kind == "deliver" and inLog(cur.qid) and true or false
+    local phase = phaseOf(cur)
 
     if i == lastIndex and phase ~= lastPhase and QuestiesBestiesDB.path then S.Safe("waypoint", S.SetWaypoint, cur) end
 
@@ -3979,7 +3996,7 @@ frame:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4)
         return
     end
 
-    -- the Catch-up tab follows you into a new zone (not while a flight path carries you through them)
+    -- the Catch-up tab opens the stop for the zone you walk into (not while a flight path carries you through them)
     if ev == "ZONE_CHANGED_NEW_AREA" and S.UI_ZoneChanged and not (UnitOnTaxi and UnitOnTaxi("player")) then
         C_Timer.After(1, function() S.Safe("catch-up zone", S.UI_ZoneChanged) end)
     end

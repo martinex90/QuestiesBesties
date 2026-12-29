@@ -1,7 +1,7 @@
 # Catch-up's hover names the zone and town; a click opens the quest details window: info, then the pick-up and hand-in,
 # each with a small map (a quarter of the zone around the pin, wheel to zoom, drag to move, click for Sterling's full map).
 # The place line sets the arrow. Path steps open it too.
-import sim, re
+import catchlist, sim, re
 ok = True
 def check(name, cond, extra=""):
     global ok
@@ -30,8 +30,7 @@ S.ReadCompleted = function() return { [6] = true } end
 QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa", k2 = "bb", class = "HUNTER" } }
 S.snaps["Brannoc Ashvale"] = { log = {}, completed = { [90] = true, [91] = true, [92] = true }, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = "Brannoc Ashvale" }
 ASKED = {}; C_QuestLog.RequestLoadQuestByID = function(qid) ASKED[#ASKED + 1] = qid end
-S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; S.UI_Update()
-''')
+'''); catchlist.open_all(do, sim.pump)
 
 # Hovers the Catch-up row for a quest; returns the tooltip's lines
 def hover(qid):
@@ -58,7 +57,7 @@ lines = hover(92)
 check("hover: a quest an item starts says so", any(l == "Starts from an item  Torn Note" for l in lines), lines)
 
 # --- click a row: the details window
-do('local p = S.UI_Page("catchup"); for _, r in ipairs(p.planRows) do if r:IsShown() and r.it and r.it.qid == 90 and not r.chainRow then r._scripts.OnClick(r, "LeftButton") end end')
+do('local p = S.UI_Page("catchup"); for _, r in ipairs(p.planRows) do if r:IsShown() and r.it and r.it.qid == 90 and not r.chainRow then r._scripts.OnClick(r, "LeftButton") return end end')
 d = shown_details()
 check("click a row: the details window opens", d is not None and d["name"] == "Long Road", d)
 check("details: levels in the info", d and "Quest 90" in d["info"] and "level 34" in d["info"] and "needs 30" in d["info"], d and d["info"])

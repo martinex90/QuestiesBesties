@@ -1174,6 +1174,9 @@ function S.CatchupChain(partner, qid, follow)
     return chain or nil
 end
 
+-- What the groups of a list are called
+local GROUP_TITLES = { ready = "You can pick these up", inlog = "In your log", locked = "Needs another quest first", level = "Your level is too low", other = "Not available to you" }
+
 -- Fills in where you are with a quest on a list: item.state, item.why in words, and for a locked one what it waits for
 local function fillState(item, zone, reach)
     local qid = item.qid
@@ -1209,8 +1212,7 @@ function S.CatchupWhy(qid)
 end
 
 -- The catch-up plan for one zone: the partner's quests you haven't done, sorted into groups
--- light = without the counts of finished quests, which only the zone's own page shows
-function S.CatchupPlan(partner, zoneKey, light)
+function S.CatchupPlan(partner, zoneKey)
     local zones = S.CatchupZones(partner)
 
     if not zones then return nil end
@@ -1219,7 +1221,7 @@ function S.CatchupPlan(partner, zoneKey, light)
     local c = cache[partner]
     local known = c and c.plans[zoneKey]
 
-    if known and (light or known.theirs) then return known end
+    if known then return known end
 
     local zone
 
@@ -1233,7 +1235,7 @@ function S.CatchupPlan(partner, zoneKey, light)
     local reach = {}
 
     for _, qid in ipairs(zone.quests) do
-        if light then breathe() end
+        breathe()
 
         local item = { qid = qid, name = name(qid), level = Q(qid, "requiredLevel") or 0, qlevel = Q(qid, "questLevel") or 0 }
 
@@ -1292,28 +1294,20 @@ function S.CatchupPlan(partner, zoneKey, light)
 
         while root and waitsFor[root] and hops < 40 do root = waitsFor[root]; hops = hops + 1 end
 
-        if root and hops < 40 then root.chain = root.chain or {}; root.chain[#root.chain + 1] = item; item.inChain = true end
+        if root and hops < 40 then root.chain = root.chain or {}; root.chain[#root.chain + 1] = item; item.under = root end
     end
 
     local groups = {}
-    local titles = { ready = "You can pick these up", inlog = "In your log", locked = "Needs another quest first", level = "Your level is too low", other = "Not available to you" }
 
     for _, key in ipairs({ "ready", "inlog", "locked", "level", "other" }) do
-        local g = { key = key, title = titles[key], items = {} }
+        local g = { key = key, title = GROUP_TITLES[key], items = {} }
 
-        for _, item in ipairs(ordered) do if item.state == key and not item.inChain then g.items[#g.items + 1] = item end end
+        for _, item in ipairs(ordered) do if item.state == key and not item.under then g.items[#g.items + 1] = item end end
 
         if #g.items > 0 then groups[#groups + 1] = g end
     end
 
     local plan = { zone = zone, groups = groups, ordered = ordered, total = #items }
-
-    if not light then
-        plan.theirs, plan.mine = 0, 0
-
-        for qid in pairs(snap.completed or {}) do if zoneOf(qid) == zoneKey then plan.theirs = plan.theirs + 1 end end
-        for qid in pairs(S.completed or {}) do if zoneOf(qid) == zoneKey then plan.mine = plan.mine + 1 end end
-    end
 
     if c then c.plans[zoneKey] = plan end
 
@@ -1419,16 +1413,17 @@ local function itemSpawns(id)
     return out
 end
 
--- Where to do it, and what the first objective says.
-local function objSpot(qid, wantMap)
+-- Where to do it, and what the first objective says. finished: the numbers of the objectives to leave out, or nil.
+local function objSpot(qid, wantMap, finished)
     local text, inside
 
-    for _, o in ipairs(objectiveData(qid)) do
-        text = text or o.Text
+    for i, o in ipairs(objectiveData(qid)) do
+        local cands, skip = {}, finished and finished[i]
 
-        local cands = {}
+        text = text or not skip and o.Text or nil
 
-        if o.Type == "monster" and o.Id then cands[1] = NPC(o.Id, "spawns")
+        if skip then cands = {}
+        elseif o.Type == "monster" and o.Id then cands[1] = NPC(o.Id, "spawns")
         elseif o.Type == "object" and o.Id then cands[1] = OBJ(o.Id, "spawns")
         elseif o.Type == "item" and o.Id then cands = itemSpawns(o.Id)
         elseif o.Type == "killcredit" and type(o.IdList) == "table" then for i = 1, math.min(3, #o.IdList) do cands[#cands + 1] = NPC(o.IdList[i], "spawns") end
@@ -1592,6 +1587,74 @@ local function objectiveOf(qid, item, wantMap, remember)
     if known.has then objectives[qid] = known end
 
     return known.has, known.spot
+end
+
+-- What's still to do for a quest in your log, before you can hand it in: { name = the first objective that isn't finished, map =, x =,
+-- y = }, without a place when Questie doesn't know one. nil when there's nothing left but handing it in.
+function S.QuestGoal(qid, wantMap)
+    local quest = S.log[qid]
+
+    if not quest or quest.complete then return nil end
+
+    local text, finished = nil, {}
+
+    local list = S.ObjectiveList(qid, quest.index)
+
+    for i, objective in ipairs(list) do
+        if objective.finished then finished[i] = true else text = text or objective.text end
+    end
+
+    if not text and (#list > 0 or not hasObjectives(qid)) then return nil end
+
+    if not wantMap then local zone = zoneOf(qid); wantMap = zone and uiMapFor(zone) end
+
+    local where = objSpot(qid, wantMap, finished) or objSpot(qid, wantMap) or {}
+
+    return { name = text or where.text or "Its objectives", map = where.map, x = where.x, y = where.y, dungeon = where.dungeon }
+end
+
+-- What Questie focuses a quest with, and its settings for this character; nil when it can't
+local function focusing()
+    local tracker = mod("TrackerUtils")
+    local char = type(Questie) == "table" and Questie.db and Questie.db.char
+
+    if tracker and tracker.FocusQuest and tracker.UnFocus and type(char) == "table" then return tracker, char end
+end
+
+-- Can Questie focus this quest? Only one in your log.
+function S.CanFocus(qid) return S.log[qid] ~= nil and focusing() ~= nil end
+
+-- Is it the one Questie has in focus?
+function S.InFocus(qid)
+    local _, char = focusing()
+
+    return char ~= nil and char.TrackerFocus == qid
+end
+
+-- Puts a quest in focus in Questie, as the button in its tracker does: its map shows every place to do that quest and the others fade.
+-- The arrow goes to what's left to do. Once more takes it out of focus, and the arrow goes back to your path.
+function S.FocusQuest(qid)
+    local tracker, char = focusing()
+
+    if not tracker then return end
+
+    local on = char.TrackerFocus ~= qid
+    local ok, taken = pcall(on and tracker.FocusQuest or tracker.UnFocus, tracker, qid)
+
+    if not ok or on and not taken then msg("Questie can't focus this quest: it doesn't know where to do it.") return end
+
+    local icons, list = mod("MapIconVisibility"), mod("QuestieTracker")
+
+    if icons and icons.ToggleQuestNotes then pcall(icons.ToggleQuestNotes, not on) end
+    if list and list.QueueUpdate then pcall(list.QueueUpdate) end
+
+    if on then
+        local goal = S.QuestGoal(qid) or S.QuestLocations(qid).turnin or {}
+
+        S.SetWaypoint({ kind = S.log[qid].complete and "turnin" or "do", qid = qid, quest = S.QuestName(qid), npc = goal.name, map = goal.map, x = goal.x, y = goal.y })
+    else S.SetWaypoint(QuestiesBestiesDB.path and S.steps[S.CurrentIndex()] or nil) end
+
+    S.UI_Update()
 end
 
 -- Turn the plan into stops: pick up, do (when it has objectives), turn in. A locked quest is only in when the path hands in
@@ -2035,6 +2098,24 @@ local function levelOf(item)
     return onPaper and 0 or level, onPaper
 end
 
+-- The quests the path through every zone leaves out, in groups: they need another quest first, a higher level, or somebody else. One
+-- that's in the chain of another quest on the list isn't here: that quest's + shows it.
+local function leftOut(all)
+    local groups = {}
+
+    for _, key in ipairs({ "locked", "level", "other" }) do
+        local group = { key = key, title = GROUP_TITLES[key], items = {} }
+
+        for _, item in ipairs(all.ordered) do if item.state == key and not item.under and not all.byQ[item.qid] then group.items[#group.items + 1] = item end end
+
+        -- the ones you can do soonest first
+        if key == "level" then table.sort(group.items, function(a, b) if a.level ~= b.level then return a.level < b.level end return a.qid < b.qid end) end
+        if #group.items > 0 then groups[#groups + 1] = group end
+    end
+
+    return groups
+end
+
 -- Everything there is to do in every zone, kept until your quests or your partner's change. From a job only.
 -- nil when they changed meanwhile, false when there's nothing to read.
 local function gatherAll(partner)
@@ -2049,7 +2130,7 @@ local function gatherAll(partner)
     for i, zone in ipairs(zones) do
         if job then job.text = ("Working out the path: zone %d of %d"):format(i, #zones) end
 
-        local plan = S.CatchupPlan(partner, zone.key, true)
+        local plan = S.CatchupPlan(partner, zone.key)
 
         if cache[partner] ~= c then return nil end
 
@@ -2080,6 +2161,7 @@ local function gatherAll(partner)
 
     if cache[partner] ~= c then return nil end
 
+    all.groups = leftOut(all)
     c.all = all
 
     return all
@@ -2417,8 +2499,8 @@ local function planAll(partner, first, going, show, use, swap)
     end, show, going)
 end
 
--- The All zones page of the Catch-up tab: { zone =, groups = {}, legs = the zones in path order, total = quests in zones = zones }.
--- legs is nil while it's being worked out. While you're on that path it's what's left of it.
+-- What the Catch-up tab lists: { zone =, legs = the zones in path order, groups = the quests the path leaves out, total = quests in
+-- zones = zones }. legs is nil while it's being worked out. While you're on that path it's what's left of it.
 function S.CatchupOverview(partner)
     local zones, c = S.CatchupZones(partner), cache[partner]
     local catchup = QuestiesBestiesDB.catchup
@@ -2430,6 +2512,13 @@ function S.CatchupOverview(partner)
         plan.legs = {}
 
         for i = legNow or 1, #S.legs do plan.legs[#plan.legs + 1] = S.legs[i] end
+
+        -- what the path leaves out isn't known yet after a /reload or a quest handed in
+        if c and not c.all and not job and (c.tries or 0) < 5 then
+            c.tries = (c.tries or 0) + 1
+
+            runJob(function() gatherAll(partner) end)
+        end
     elseif c then
         local key = S.CatchupOrder(partner)
 
@@ -2452,6 +2541,8 @@ function S.CatchupOverview(partner)
             job.list = partner
         end
     end
+
+    if plan.legs and c and c.all then plan.groups = c.all.groups end
 
     return plan
 end

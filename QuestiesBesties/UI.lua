@@ -228,6 +228,27 @@ end
 S.UI_Dropdown = Dropdown
 S.UI_Window, S.UI_Button, S.UI_Box = Window, Button, Box
 
+-- The button that puts a quest in focus in Questie, or takes it out again. Set(qid) shows it for a quest in your log, else hides it.
+function S.UI_FocusButton(parent)
+    local button = Button(parent, "Focus", 56)
+
+    button:SetHeight(18); button:Hide()
+
+    function button:Set(qid)
+        local on = qid ~= nil and S.InFocus(qid)
+
+        self.qid = qid
+
+        self:SetShown(qid ~= nil and S.CanFocus(qid)); self:SetText(on and "Unfocus" or "Focus")
+    end
+
+    button:SetScript("OnClick", function(self) S.FocusQuest(self.qid) end)
+    button:HookScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Focus in Questie"); GameTooltip:AddLine("Its map shows where to do this quest, the other quests fade, and the arrow goes there.", 1, 1, 1, true); GameTooltip:Show() end)
+    button:HookScript("OnLeave", function() GameTooltip:Hide() end)
+
+    return button
+end
+
 -- The coloured kind label on a path step (PICK UP, TURN IN...)
 local function Pill(parent)
     local box = Box(parent, nil, true)
@@ -451,11 +472,11 @@ function S.UI_Tab(key)
     if S.GuideTab then S.Safe("tips", S.GuideTab, key) end
 end
 
--- You walked into a new zone: the Catch-up tab and its list on the map follow, unless you picked a zone yourself.
+-- You walked into a new zone: the Catch-up tab opens the stop there
 function S.UI_ZoneChanged()
     local page = pages.catchup
 
-    if page and not page.manual then page.follow = true; if (current == "catchup" or current == "map") and main and main:IsShown() then S.UI_Update() end end
+    if page then page.here = nil; if current == "catchup" and main and main:IsShown() then S.UI_Update() end end
 end
 
 -- For the tour and tips (Guide.lua): the main window, a tab's page, the tab showing now.
@@ -482,6 +503,8 @@ local function BuildPath(page)
     card.done:SetScript("OnClick", function() QuestiesBestiesDB.manual[S.CurrentIndex()] = true; S.Recalc(false) end)
     card.done:HookScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Mark this step done"); GameTooltip:AddLine("For steps the add-on can't see finish. Undo puts it back.", 1, 1, 1, true); GameTooltip:Show() end)
     card.done:HookScript("OnLeave", function() GameTooltip:Hide() end)
+
+    card.focus = S.UI_FocusButton(card); card.focus:SetPoint("RIGHT", card.done, "LEFT", -4, 0); card.focus:SetHeight(21)
 
     card.way = card:CreateFontString(nil, "OVERLAY", S.FONT); card.way:SetPoint("RIGHT", card, "RIGHT", -10, 0); card.way:SetPoint("TOP", card.pill, "TOP", 0, -1); card.way:SetTextColor(.72, .8, .96)
     card.q = card:CreateFontString(nil, "OVERLAY", "GameFontNormal"); card.q:SetPoint("LEFT", card.pill, "RIGHT", 8, 0); card.q:SetPoint("RIGHT", card.way, "LEFT", -8, 0); card.q:SetTextColor(S.TR, S.TG, S.TB); card.q:SetJustifyH("LEFT"); card.q:SetWordWrap(false)
@@ -2024,8 +2047,41 @@ local function zoneLabel(zone)
 end
 
 ---------------------------------------------------------------------------
--- Catch-up tab: a partner, a zone, and the quests they did there that you haven't
+-- Catch-up tab: a partner, and the quests they did that you haven't, zone by zone in the order the path takes them
 ---------------------------------------------------------------------------
+-- The tooltip of a quest on a list: where it starts and ends, and how far everyone is. step, to: for steps of a chain on one row.
+function S.UI_QuestTip(owner, anchor, item, step, to)
+    GameTooltip:SetOwner(owner, anchor)
+    GameTooltip:AddLine(item.name, 1, 1, 1)
+    GameTooltip:AddLine("Quest " .. item.qid .. (item.qlevel and item.qlevel > 0 and ("  ·  level " .. item.qlevel) or "") .. (item.level and item.level > 0 and ("  ·  needs " .. item.level) or ""), .56, .6, .7)
+
+    -- where it starts and ends: the NPC, zone, town or cave and coordinates, or the item that starts it
+    local places = not (item.giver and item.turnin) and S.QuestLocations(item.qid) or {}
+    local pickup, turnin = item.giver or places.pickup, item.turnin or places.turnin
+
+    if pickup and pickup.kind ~= "item" then GameTooltip:AddDoubleLine("Starts at", S.SpotText(pickup), .56, .6, .7, .9, .92, 1)
+    elseif pickup and pickup.kind == "item" then GameTooltip:AddDoubleLine("Starts from an item", pickup.name, .56, .6, .7, .9, .92, 1) end
+
+    if turnin then GameTooltip:AddDoubleLine("Ends at", S.SpotText(turnin), .56, .6, .7, .9, .92, 1) end
+    if item.zone then GameTooltip:AddDoubleLine("Listed under", item.zone, .56, .6, .7, .9, .92, 1) end
+    if item.state == "locked" and item.afterId then
+        local sp = S.PrereqSpot and S.PrereqSpot(item.afterId)
+
+        if sp then GameTooltip:AddDoubleLine("The quest it requires starts at", S.SpotText(sp), .56, .6, .7, .9, .92, 1) end
+    end
+
+    local chain = item.state and item.state ~= "other" and S.CatchupChain(S.catchupWho, item.qid, item.chain)
+
+    if to then GameTooltip:AddLine(("Steps %d to %d of its chain"):format(step, to), .56, .6, .7)
+    elseif chain then GameTooltip:AddLine(("Step %d of %d of its chain"):format(chain.at, #chain), .56, .6, .7) end
+
+    S.UI_StatusLine(nil, item.qid)
+
+    for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do S.UI_StatusLine(one, item.qid) end
+
+    GameTooltip:Show()
+end
+
 -- Ticks a partner or takes the tick off; somebody stays ticked
 local function tickPartner(name)
     local names, had = {}, false
@@ -2077,68 +2133,10 @@ local function BuildCatchup(page)
 
     page.who:SetPoint("LEFT", page.whoLabel, "RIGHT", 6, 0)
 
-    page.search = CreateFrame("EditBox", nil, page, "InputBoxTemplate"); page.search:SetHeight(20); page.search:SetPoint("LEFT", page.who, "RIGHT", 14, 0); page.search:SetPoint("RIGHT", page, "RIGHT", -4, 0); page.search:SetPoint("TOP", page.who, "TOP", 0, -1); page.search:SetAutoFocus(false)
+    -- how many quests there are to go
+    page.summary = page:CreateFontString(nil, "OVERLAY", S.FONT); page.summary:SetPoint("TOPLEFT", page.who, "TOPRIGHT", 12, -5); page.summary:SetPoint("RIGHT", -4, 0); page.summary:SetJustifyH("LEFT"); page.summary:SetTextColor(.7, .74, .84); page.summary:SetWordWrap(false)
 
-    page.search:SetScript("OnTextChanged", function(self, user) page.scrollToSel = true; if user then page.manual = true end; S.UI_Update() end)
-    page.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    page.search:SetScript("OnEnterPressed", function(self) self:ClearFocus(); if page.firstZone then page.zone = page.firstZone; page.manual = true; S.UI_Update() end end)
-
-    page.searchHint = page.search:CreateFontString(nil, "OVERLAY", S.FONT); page.searchHint:SetPoint("LEFT", 4, 0); page.searchHint:SetText("type to find a zone"); page.searchHint:SetTextColor(.42, .46, .55)
-    y = y - 28
-
-    -- Opening the tab starts on the zone you're standing in. A zone you pick yourself stays until you
-    -- leave the tab; until then, walking into a new zone moves the choice with you.
-    page.follow = true
-
-    page:HookScript("OnShow", function() page.follow = true; page.manual = nil end)
-
-    -- zone list: 5 rows (more in a taller window), wheel or scroll bar for the rest
-    local ZH, ZN = ROW, 5
-
-    page.ZH, page.ZN, page.zoneVisible = ZH, ZN, ZN
-
-    page.zoneBox = Box(page); page.zoneBox:SetPoint("TOPLEFT", 0, y); page.zoneBox:SetPoint("RIGHT", 0, 0); page.zoneBox:SetHeight(ZN * ZH + 4)
-
-    page.zoneBox:SetBackdropColor(1, 1, 1, .025); page.zoneBox:SetBackdropBorderColor(.23, .27, .37, 1)
-    page.zoneBox:EnableMouseWheel(true)
-    page.zoneBox:SetScript("OnMouseWheel", function(_, d) page.zoneOffset = math.max(0, (page.zoneOffset or 0) - d); S.UI_Update() end)
-
-    page.zoneRows = {}; page.zoneOffset = 0
-    page.zsb = MiniScroll(page.zoneBox, function(off) page.zoneOffset = off; S.UI_Update() end)
-
-    page.zsb:SetPoint("TOPRIGHT", -3, -3); page.zsb:SetPoint("BOTTOMRIGHT", -3, 3)
-
-    -- A zone row, made when first needed
-    page.ZoneRow = function(i)
-        if page.zoneRows[i] then return page.zoneRows[i] end
-
-        local button = CreateFrame("Button", nil, page.zoneBox); button:SetHeight(ZH); button:SetPoint("TOPLEFT", 2, -2 - (i - 1) * ZH); button:SetPoint("RIGHT", -12, 0)
-
-        button.hl = button:CreateTexture(nil, "HIGHLIGHT"); button.hl:SetAllPoints(); button.hl:SetColorTexture(S.AR, S.AG, S.AB, .15)
-        button.sel = button:CreateTexture(nil, "BACKGROUND"); button.sel:SetAllPoints(); button.sel:SetColorTexture(S.AR, S.AG, S.AB, .18); button.sel:Hide()
-        button.text = button:CreateFontString(nil, "OVERLAY", S.FONT); button.text:SetPoint("LEFT", 6, 0); button.text:SetJustifyH("LEFT")
-        button.n = button:CreateFontString(nil, "OVERLAY", S.FONT); button.n:SetTextColor(.56, .6, .7)
-
-        button:SetScript("OnClick", function() if button.key then page.zone = button.key; page.manual = true; page.offset = 0; S.UI_Update() end end)
-
-        page.zoneRows[i] = button
-
-        return button
-    end
-
-    page.zoneEmpty = page.zoneBox:CreateFontString(nil, "OVERLAY", S.FONT); page.zoneEmpty:SetPoint("CENTER"); page.zoneEmpty:SetWidth(310); page.zoneEmpty:SetTextColor(.5, .55, .65)
-
-    -- without a synced partner: a link to the Sync tab under that text
-    page.toSync = CreateFrame("Button", nil, page.zoneBox); page.toSync:SetPoint("TOP", page.zoneEmpty, "BOTTOM", 0, -4); page.toSync:SetHeight(18)
-    page.toSync.label = page.toSync:CreateFontString(nil, "OVERLAY", S.FONT); page.toSync.label:SetPoint("CENTER"); page.toSync.label:SetText("Go to the Sync tab"); page.toSync.label:SetTextColor(1, .82, 0)
-
-    page.toSync:SetWidth((page.toSync.label:GetStringWidth() or 100) + 12); page.toSync:Hide()
-    page.toSync:SetScript("OnClick", function() S.UI_Tab("sync") end)
-    page.toSync:SetScript("OnEnter", function(self) self.label:SetTextColor(1, 1, 1) end)
-    page.toSync:SetScript("OnLeave", function(self) self.label:SetTextColor(1, .82, 0) end)
-
-    -- everything under the zone list hangs off it, so it moves along when the list gets taller
-    page.summary = page:CreateFontString(nil, "OVERLAY", S.FONT); page.summary:SetPoint("TOPLEFT", page.zoneBox, "BOTTOMLEFT", 4, -6); page.summary:SetPoint("RIGHT", -4, 0); page.summary:SetJustifyH("LEFT"); page.summary:SetTextColor(.7, .74, .84); page.summary:SetWordWrap(false)
+    page:HookScript("OnShow", function() page.here = nil end)
 
     -- hovering it says what the marks and colours on the chips mean
     page.legend = CreateFrame("Frame", nil, page); page.legend:SetAllPoints(page.summary)
@@ -2157,7 +2155,7 @@ local function BuildCatchup(page)
     -- plan list
     local PH = 22     -- the pictures on two chips under each other just stay apart
 
-    page.plan = CreateFrame("Frame", nil, page); page.plan:SetPoint("TOPLEFT", page.zoneBox, "BOTTOMLEFT", 0, -26); page.plan:SetPoint("BOTTOMRIGHT", 0, 30)
+    page.plan = CreateFrame("Frame", nil, page); page.plan:SetPoint("TOPLEFT", 0, -30); page.plan:SetPoint("BOTTOMRIGHT", 0, 30)
 
     page.plan:EnableMouseWheel(true)
     page.plan:SetScript("OnMouseWheel", function(_, d) page.offset = math.max(0, (page.offset or 0) - d * 3); S.UI_Update() end)
@@ -2168,8 +2166,7 @@ local function BuildCatchup(page)
 
     page.planRows = {}; page.offset = 0; page.PH = PH
 
-    -- All zones: the stops you've clicked open or shut
-    page.unfolded = {}
+    page.unfolded = {}       -- the stops and groups you've clicked open or shut
     page.openChains = {}     -- the quests whose chain you've opened
 
     -- A Catch-up row, made when first needed
@@ -2217,7 +2214,7 @@ local function BuildCatchup(page)
         row.hide:SetScript("OnEnter", function(self)
             self.label:SetTextColor(.9, .92, 1)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine("Hide unavailable quests", 1, 1, 1)
-            GameTooltip:AddLine("Leaves them out here and in the zone counts. Options > Sync turns them back on.", .56, .6, .7, true)
+            GameTooltip:AddLine("Leaves them out here and on the map. Options > Sync turns them back on.", .56, .6, .7, true)
             GameTooltip:Show()
         end)
 
@@ -2225,46 +2222,10 @@ local function BuildCatchup(page)
 
         -- a click opens the quest's details beside the main window
         row:SetScript("OnClick", function() if row.it then S.UI_QuestDetails(row.it.qid, row.it) end end)
-        row:SetScript("OnEnter", function(self)
-            if not row.it then return end
-
-            local item = row.it
-
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-
-            GameTooltip:AddLine(item.name, 1, 1, 1)
-            GameTooltip:AddLine("Quest " .. item.qid .. (item.qlevel and item.qlevel > 0 and ("  ·  level " .. item.qlevel) or "") .. (item.level and item.level > 0 and ("  ·  needs " .. item.level) or ""), .56, .6, .7)
-
-            -- where it starts and ends: the NPC, zone, town or cave and coordinates, or the item that starts it
-            local places = not (item.giver and item.turnin) and S.QuestLocations(item.qid) or {}
-            local pickup, turnin = item.giver or places.pickup, item.turnin or places.turnin
-
-            if pickup and pickup.kind ~= "item" then GameTooltip:AddDoubleLine("Starts at", S.SpotText(pickup), .56, .6, .7, .9, .92, 1)
-            elseif pickup and pickup.kind == "item" then GameTooltip:AddDoubleLine("Starts from an item", pickup.name, .56, .6, .7, .9, .92, 1) end
-
-            if turnin then GameTooltip:AddDoubleLine("Ends at", S.SpotText(turnin), .56, .6, .7, .9, .92, 1) end
-            if item.zone and page.zone == S.ALL_ZONES then GameTooltip:AddDoubleLine("Listed under", item.zone, .56, .6, .7, .9, .92, 1) end
-            if item.state == "locked" and item.afterId then
-                local sp = S.PrereqSpot and S.PrereqSpot(item.afterId)
-
-                if sp then GameTooltip:AddDoubleLine("The quest it requires starts at", S.SpotText(sp), .56, .6, .7, .9, .92, 1) end
-            end
-
-            local chain = item.state and item.state ~= "other" and S.CatchupChain(S.catchupWho, item.qid, item.chain)
-
-            if row.chainTo then GameTooltip:AddLine(("Steps %d to %d of its chain"):format(row.chainStep, row.chainTo), .56, .6, .7)
-            elseif chain then GameTooltip:AddLine(("Step %d of %d of its chain"):format(chain.at, #chain), .56, .6, .7) end
-
-            S.UI_StatusLine(nil, item.qid)
-
-            for _, one in ipairs(S.CatchupMembers(S.catchupWho)) do S.UI_StatusLine(one, item.qid) end
-
-            GameTooltip:Show()
-        end)
-
+        row:SetScript("OnEnter", function(self) if row.it then S.UI_QuestTip(self, "ANCHOR_RIGHT", row.it, row.chainStep, row.chainTo) end end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-        -- a click on a stop of the path through every zone shows its quests, or hides them again
+        -- a click on a stop or a group shows its quests, or hides them again
         row:HookScript("OnClick", function() if row.leg then page.unfolded[row.leg.key] = not row.leg.open; S.UI_Update() end end)
 
         page.planRows[i] = row
@@ -2274,14 +2235,23 @@ local function BuildCatchup(page)
 
     page.planEmpty = page.plan:CreateFontString(nil, "OVERLAY", S.FONT); page.planEmpty:SetPoint("TOP", 0, -30); page.planEmpty:SetWidth(300); page.planEmpty:SetJustifyH("CENTER"); page.planEmpty:SetTextColor(.5, .55, .65)
 
+    -- without a synced partner: a link to the Sync tab under that text
+    page.toSync = CreateFrame("Button", nil, page.plan); page.toSync:SetPoint("TOP", page.planEmpty, "BOTTOM", 0, -4); page.toSync:SetHeight(18)
+    page.toSync.label = page.toSync:CreateFontString(nil, "OVERLAY", S.FONT); page.toSync.label:SetPoint("CENTER"); page.toSync.label:SetText("Go to the Sync tab"); page.toSync.label:SetTextColor(1, .82, 0)
+
+    page.toSync:SetWidth((page.toSync.label:GetStringWidth() or 100) + 12); page.toSync:Hide()
+    page.toSync:SetScript("OnClick", function() S.UI_Tab("sync") end)
+    page.toSync:SetScript("OnEnter", function(self) self.label:SetTextColor(1, 1, 1) end)
+    page.toSync:SetScript("OnLeave", function(self) self.label:SetTextColor(1, .82, 0) end)
+
     -- buttons
     page.start = Button(page, "Start path", 86); page.start:SetPoint("BOTTOMLEFT", 0, 0)   -- same spot and spacing as the Path row
 
-    page.start:SetScript("OnClick", function() if S.catchupWho and page.zone then if S.CatchupStart(S.catchupWho, page.zone) then S.UI_Tab("path") end end end)
+    page.start:SetScript("OnClick", function() if S.catchupWho and S.CatchupStart(S.catchupWho, S.ALL_ZONES) then S.UI_Tab("path") end end)
 
     page.map = Button(page, "Show on map", 92); page.map:SetPoint("LEFT", page.start, "RIGHT", 4, 0)
 
-    page.map:SetScript("OnClick", function() if page.zoneInfo then S.UI_ShowMap({ what = "list", who = S.catchupWho, zone = page.zone }) end end)
+    page.map:SetScript("OnClick", function() S.UI_ShowMap({ what = "list", who = S.catchupWho, zone = S.ALL_ZONES }) end)
 
     page.stop = Button(page, "Stop", 48); page.stop:SetPoint("LEFT", page.map, "RIGHT", 4, 0)
 
@@ -2305,10 +2275,10 @@ end
 -- The room on a row for everything in front of its +
 local function rowRoom(page) return page.plan:GetWidth() - 10 - FOLD_W end
 
--- What chips for these partners say and need: their names on them, how wide yours is ("12/20" fits), and theirs at least ("3/8" fits)
+-- The names on the chips of these partners, and a function that says how wide a chip has to be for a name and how far somebody is
 local function chipParts(parent, names)
     local measure = parent.chipMeasure or parent:CreateFontString(nil, "OVERLAY", S.FONT)
-    local heads, count, widest = {}, {}, 0
+    local heads, count = {}, {}
 
     parent.chipMeasure = measure
 
@@ -2323,35 +2293,54 @@ local function chipParts(parent, names)
         local more = count[heads[i]] > 1 and S.PartnerLabel(one):match("^%S+%s+([%z\1-\127\194-\244][\128-\191]*)")
 
         if more then heads[i] = heads[i] .. " " .. more end
-
-        widest = math.max(widest, wide(heads[i]))
     end
 
-    return heads, wide("You") + wide("12/20") + 12, math.min(widest, 74) + wide("3/8") + 12
+    -- a picture hangs over the end of the chip, so it takes less room than a count
+    return heads, function(head, state, progress) return 4 + math.min(wide(head), 90) + (state == "log" and wide(progress or "log") + 10 or 14) end
 end
 
--- Measures the chips that say how far everyone is with a quest: yours first, then the partners'. Theirs are all as wide, so a
--- partner is in the same place under every quest. They're on the quest's own line when that leaves enough room for its name,
--- else on lines of their own under it.
--- Returns { names = the partners, heads = their names on the chips, you =, chip = how wide yours and theirs are,
--- most = how many on a line of their own, or nil on the quest's line, width = what the quest's line loses to them }
-local function chipSizes(page)
+-- Measures the chips that say how far everyone is with the quests in a list: yours first, then the partners'. Each is as wide as the
+-- widest one under it, so a partner is in the same place under every quest. When they don't fit on one line they're all as wide.
+-- items: the quests in the list. Returns { names = the partners, heads = their names on the chips, widths =, at = where each starts
+-- on its line, both in that order, per = how many on a line, total = how wide a line is }
+local function chipColumns(parent, room, items)
     local names = S.CatchupMembers(S.catchupWho)
-    local heads, you, least = chipParts(page, names)
-    local columns = { names = names, heads = heads, you = you }
+    local heads, needs = chipParts(parent, names)
+    local columns = { names = names, heads = heads, widths = {}, at = {}, per = #names + 1, total = -CHIP_GAP }
+    local widest = 0
 
-    local spare = rowRoom(page) - TEXT_X - columns.you - 8 - #names * (least + CHIP_GAP) - NAME_ROOM
+    for i = 1, #names + 1 do
+        local name, head = names[i - 1], heads[i - 1] or "You"
+        local width = needs(head, "done")
 
-    if spare >= 0 then
-        columns.chip = least + math.min(12, math.floor(spare / math.max(1, #names)))
-        columns.width = columns.you + #names * (columns.chip + CHIP_GAP) + 8
-    else
-        local room = page.plan:GetWidth() - 10 - CHIP_X - 4 + CHIP_GAP
+        for _, item in ipairs(items) do
+            local state, progress = S.CatchupState(name, item.qid)
 
-        columns.most = math.max(1, math.floor(room / (least + CHIP_GAP)))
-        columns.chip = math.min(least + 12, math.floor(room / columns.most) - CHIP_GAP)
-        columns.you, columns.width = columns.chip, 0
+            if state == "log" then width = math.max(width, needs(head, state, progress)) end
+        end
+
+        columns.at[i], columns.widths[i] = columns.total + CHIP_GAP, width
+        columns.total = columns.total + CHIP_GAP + width; widest = math.max(widest, width)
     end
+
+    if columns.total <= room then return columns end
+
+    widest = math.min(widest, room)
+    columns.per = math.max(1, math.min(#names + 1, math.floor((room + CHIP_GAP) / (widest + CHIP_GAP))))
+
+    for i = 1, #names + 1 do columns.at[i], columns.widths[i] = (i - 1) % columns.per * (widest + CHIP_GAP), widest end
+
+    return columns
+end
+
+-- The chips on the Catch-up tab. They're on the quest's own line when that leaves enough room for its name, else on lines of their own
+-- under it. Adds most = how many on a line of their own, or nil on the quest's line, and width = what the quest's line loses to them.
+local function listChips(page, items)
+    local columns = chipColumns(page, page.plan:GetWidth() - 10 - CHIP_X - 4, items)
+    local fits = columns.per > #columns.names and columns.total + 8 <= rowRoom(page) - TEXT_X - NAME_ROOM
+
+    columns.most = not fits and columns.per or nil
+    columns.width = fits and columns.total + 8 or 0
 
     return columns
 end
@@ -2450,7 +2439,7 @@ local function paintChip(chip, head, color, state, progress, width)
     setMark(chip, state, progress, color)
 
     chip.name:SetText(head); chip.name:SetTextColor(color[1], color[2], color[3])
-    chip.name:SetWidth(width - 8 - (MARK_ICON[state] and 8 or math.ceil(chip.mark:GetStringWidth()) + 2))
+    chip.name:SetWidth(width - 4 - (MARK_ICON[state] and 13 or math.ceil(chip.mark:GetStringWidth()) + 8))
 
     chip.state = state; chip:Show()
 end
@@ -2466,16 +2455,19 @@ local function setChip(chip, name, head, item, width)
     chip.you = name == nil
 end
 
--- Puts chips on a frame from x, y, yours and then the partners', as many on a line as fit in the room. chips: the ones the frame has.
--- paint(chip, name, head, width) fills one in. Returns how high and how wide they are together.
-local function layChips(parent, chips, names, x, y, room, paint)
-    local heads, you, least = chipParts(parent, names)
+-- Puts chips on a frame from x, y, yours and then the partners', each as wide as it needs and as many on a line as fit in the room.
+-- chips: the ones the frame has. look(name) says how far somebody is and what they've counted. Returns how high and how wide they are
+-- together.
+local function layChips(parent, chips, names, x, y, room, look)
+    local heads, needs = chipParts(parent, names)
     local at, high, most = 0, 16, 0
 
     for _, chip in ipairs(chips) do chip:Hide() end
 
     for i = 1, #names + 1 do
-        local name, width = names[i - 1], i == 1 and you or least + 12
+        local name, head = names[i - 1], heads[i - 1] or "You"
+        local state, progress = look(name)
+        local width = needs(head, state, progress)
 
         if at > 0 and at + width > room then at = 0; high = high + CHIP_LINE end
 
@@ -2485,7 +2477,7 @@ local function layChips(parent, chips, names, x, y, room, paint)
 
         chip:ClearAllPoints(); chip:SetPoint("TOPLEFT", x + at, y - high + 16)
 
-        paint(chip, name, name and heads[i - 1] or "You", width)
+        paintChip(chip, head, chipColor(name), state, progress, width)
 
         at = at + width + CHIP_GAP; most = math.max(most, at - CHIP_GAP)
     end
@@ -2502,7 +2494,7 @@ function S.UI_LogChips(frame, list, qid, room)
 
     frame.chips = frame.chips or {}
 
-    return layChips(frame, frame.chips, names, 0, 0, room, function(chip, name, head, width)
+    return layChips(frame, frame.chips, names, 0, 0, room, function(name)
         local state, progress
 
         if name then state, progress = partnerState(name, qid)
@@ -2511,7 +2503,7 @@ function S.UI_LogChips(frame, list, qid, room)
         -- whether they can pick it up is something only Questie knows
         if name and by[name].state == "none" and not S.HasQuestie() then state = "cannot" end
 
-        paintChip(chip, head, chipColor(name), state, S.Opt("statusProgress", true) and progress or nil, width)
+        return state, S.Opt("statusProgress", true) and progress or nil
     end)
 end
 
@@ -2522,8 +2514,7 @@ local function fillChips(r, columns, item, from)
     local last = #columns.names + 1
 
     for n = from, item and math.min(last, from + (columns.most or last) - 1) or 0 do
-        local i, name = n - from + 1, columns.names[n - 1]
-        local x = i == 1 and 0 or columns.you + CHIP_GAP + (i - 2) * (columns.chip + CHIP_GAP)
+        local i, name, x = n - from + 1, columns.names[n - 1], columns.at[n]
 
         r.chips[i] = r.chips[i] or newChip(r)
 
@@ -2533,19 +2524,12 @@ local function fillChips(r, columns, item, from)
 
         if columns.most then chip:SetPoint("LEFT", CHIP_X + x, 0) else chip:SetPoint("LEFT", r, "RIGHT", x + 8 - columns.width - FOLD_W, 0) end
 
-        setChip(chip, name, name and columns.heads[n - 1] or "You", item, name and columns.chip or columns.you)
+        setChip(chip, name, name and columns.heads[n - 1] or "You", item, columns.widths[n])
     end
 end
 
--- Chips in a list on a map (Viewer.lua), under a row's text and as many on a line as fit: { names = the partners, heads = their
--- names on the chips, per = how many on a line, wide = how wide one is }
-function S.UI_ChipColumns(parent, room)
-    local names = S.CatchupMembers(S.catchupWho)
-    local heads, you, least = chipParts(parent, names)
-    local per = math.max(1, math.min(#names + 1, math.floor((room + CHIP_GAP) / (math.max(you, least) + CHIP_GAP))))
-
-    return { names = names, heads = heads, per = per, wide = math.min(math.max(you, least) + 24, math.floor((room + CHIP_GAP) / per) - CHIP_GAP) }
-end
+-- Chips in a list on a map (Viewer.lua), under a row's text: chipColumns for the quests in it
+S.UI_ChipColumns = chipColumns
 
 -- Puts a quest's chips in such a row, from x, y. Returns how high they are; nothing without a quest.
 function S.UI_RowChips(r, columns, item, x, y)
@@ -2558,9 +2542,9 @@ function S.UI_RowChips(r, columns, item, x, y)
 
         r.chips[n] = r.chips[n] or newChip(r)
 
-        r.chips[n]:ClearAllPoints(); r.chips[n]:SetPoint("TOPLEFT", x + (n - 1) % columns.per * (columns.wide + CHIP_GAP), -y - math.floor((n - 1) / columns.per) * CHIP_LINE)
+        r.chips[n]:ClearAllPoints(); r.chips[n]:SetPoint("TOPLEFT", x + columns.at[n], -y - math.floor((n - 1) / columns.per) * CHIP_LINE)
 
-        setChip(r.chips[n], name, name and columns.heads[n - 1] or "You", item, columns.wide)
+        setChip(r.chips[n], name, name and columns.heads[n - 1] or "You", item, columns.widths[n])
     end
 
     return math.ceil(count / columns.per) * CHIP_LINE + (count > 0 and 1 or 0)
@@ -2670,182 +2654,105 @@ local function UpdateCatchup(page)
     fitWindow(); main.right:SetText("")
 
     local who = whoToCatch()
-    local columns = chipSizes(page)
+    local names = S.CatchupMembers(S.catchupWho)
 
     page.who:Refresh(); page.order:Refresh()
-    page.searchHint:SetShown(page.search:GetText() == "" and not page.search:HasFocus())
-
-    for _, r in ipairs(page.zoneRows) do r:Hide() end
-
-    page.zsb:Hide()
 
     for _, r in ipairs(page.planRows) do r:Hide() end
 
-    page.psb:Hide()
-
-    page.zoneInfo = nil
-
-    page.toSync:Hide()
+    page.psb:Hide(); page.toSync:Hide()
+    page.start:SetEnabled(false); page.start:SetText("Start path"); page.map:SetEnabled(false); page.stop:SetShown(S.catchupLabel ~= nil)
+    page.summary:SetText("")
 
     local zones = who and S.CatchupZones(who)
-    local taller = extraHeight()
 
-    -- a third of a taller window goes to the zone list, as long as there are zones to fill it
-    page.zoneVisible = math.max(page.ZN, math.min(page.ZN + math.floor(taller / 3 / page.ZH), zones and #zones or 0))
-
-    page.zoneBox:SetHeight(page.zoneVisible * page.ZH + 4)
-
-    if not S.HasAddon("Questie") or (who and zones == nil) then
-        page.zoneEmpty:SetText("|cffffd100Catch-up needs Questie|r\nIt reads Questie's quest database to work out what you're missing. Install or enable Questie, then /reload. Sync and Compare work without it."); page.zoneEmpty:Show()
-        page.summary:SetText(""); page.planEmpty:SetText(""); page.start:SetEnabled(false); page.map:SetEnabled(false); page.stop:SetShown(S.catchupLabel ~= nil)
+    if not S.HasAddon("Questie") or who and not zones then
+        page.planEmpty:SetText("|cffffd100Catch-up needs Questie|r\nIt reads Questie's quest database to work out what you're missing. Install or enable Questie, then /reload. Sync and Compare work without it.")
 
         return
     end
 
-    if not who then
-        page.zoneEmpty:SetText("Sync with a partner first. Their quests show up here."); page.zoneEmpty:Show(); page.toSync:Show()
-        page.summary:SetText(""); page.planEmpty:SetText(""); page.start:SetEnabled(false); page.map:SetEnabled(false); page.stop:SetShown(S.catchupLabel ~= nil)
+    if not who then page.planEmpty:SetText("Sync with a partner first. Their quests show up here."); page.toSync:Show() return end
+    if #zones == 0 then page.planEmpty:SetText("You're caught up with " .. (#names > 1 and "your " or "") .. S.CatchupLabel(who) .. " everywhere.") return end
 
-        return
+    local plan = S.CatchupPlan(who, S.ALL_ZONES)
+    local legs = plan.legs or {}
+
+    page.summary:SetText(("|cffd6dbe8%d quest%s to go|r%s"):format(plan.total, plan.total == 1 and "" or "s", #legs > 0 and (" in %d stop%s"):format(#legs, #legs == 1 and "" or "s") or ""))
+
+    -- the map a zone's quests are at, like a stop's
+    local function mapOf(zone) return zone and (zone.map or -zone.key) end
+
+    -- open to begin with: the stop where you are when you open the tab, else the first; the first as well when you're on the path
+    if page.here == nil then page.here = mapOf(S.CatchupHere(zones)) or false end
+
+    local catchup = QuestiesBestiesDB.catchup
+    local active = S.catchupLabel and catchup and catchup.who == who and catchup.zone == S.ALL_ZONES
+    local first, show = 1, nil
+
+    for i = #legs, 1, -1 do if not active and legs[i].map == page.here then first = i end end
+    for _, zone in ipairs(zones) do if zone.key == page.show then show = mapOf(zone) end end
+
+    local list, items = {}, {}     -- the rows, and the quests on them
+
+    -- Adds a row
+    local function put(row) list[#list + 1] = row; items[#items + 1] = row.it end
+
+    -- Adds a quest, and when it's opened the steps of its chain where a partner is ahead
+    local function putQuest(item, why)
+        local row = { it = item, why = why, x = 20 }
+
+        put(row)
+
+        if not page.openChains[item.qid] then return end
+
+        row.open = stepsAhead(names, S.CatchupChain(who, item.qid, item.chain))
+
+        for _, step in ipairs(row.open or {}) do step.x, step.from = 34, item; put(step) end
     end
 
-    -- filter
-    local q = (page.search:GetText() or ""):lower():gsub("^%s+", "")
-    local shown = {}
-
-    for _, zone in ipairs(zones) do if q == "" or zone.name:lower():find(q, 1, true) then shown[#shown + 1] = zone end end
-
-    page.firstZone = shown[1] and shown[1].key or nil
-
-    -- the first row is "All zones", one path through every zone, and it stays there when the list scrolls
-    local everywhere = q == "" and #zones > 1 and { key = S.ALL_ZONES, name = "All zones", count = 0 } or nil
-
-    if everywhere then
-        for _, zone in ipairs(zones) do everywhere.count = everywhere.count + zone.count end
-
-        table.insert(shown, 1, everywhere)
-    end
-
-    -- keep the chosen zone if it's still in the list; only pick a new one when the search filtered it out
-    if page.follow and q == "" then
-        local catchup = QuestiesBestiesDB.catchup
-        local here = S.CatchupHere(zones)
-
-        -- on a path through every zone that's the one to show, whichever zone you're in
-        if S.catchupLabel and catchup and catchup.who == who and catchup.zone == S.ALL_ZONES and everywhere then here = everywhere end
-        if here and here.key ~= page.zone then page.zone = here.key; page.offset = 0 end
-        if here then page.scrollToSel = true end
-    end
-
-    page.follow = nil
-
-    local selIdx
-
-    for k, zone in ipairs(shown) do if zone.key == page.zone then selIdx = k end end
-
-    if not selIdx and q ~= "" and shown[1] then page.zone = shown[1].key; page.offset = 0; selIdx = 1 end
-    if page.scrollToSel and selIdx then page.zoneOffset = selIdx - (everywhere and 2 or 1) end
-
-    page.scrollToSel = nil
-    page.zoneOffset = math.max(0, math.min(page.zoneOffset or 0, math.max(0, #shown - page.zoneVisible)))
-
-    if #shown == 0 then
-        page.zoneEmpty:SetText(#zones == 0 and ("You're caught up with " .. (#columns.names > 1 and "your " or "") .. S.CatchupLabel(who) .. " everywhere.") or "No zone matches that."); page.zoneEmpty:Show()
-    else page.zoneEmpty:Hide() end
-    local have = false
-
-    for i = 1, page.zoneVisible do
-        local zone = shown[page.zoneOffset + i]
-        local r = page.ZoneRow(i)
-
-        if i == 1 and everywhere then zone = everywhere end
-
-        if zone then
-            r.key = zone.key; r.text:SetText(zoneLabel(zone)); r.n:SetText(zone.count .. " to catch up")
-
-            local left = math.max(COUNT_X, 6 + math.ceil(r.text:GetStringWidth()) + 10)
-
-            r.n:SetPoint("LEFT", left, 0)
-
-            -- a long name at a big font: only the number
-            if r:GetWidth() > 0 and left + r.n:GetStringWidth() + 4 > r:GetWidth() then r.n:SetText(zone.count) end
-
-            r.sel:SetShown(page.zone == zone.key)
-
-            if page.zone == zone.key then have = true end
-
-            r:Show()
-        end
-    end
-
-    page.zsb:Set(page.zoneOffset, page.zoneVisible, #shown)
-
-    -- nothing chosen and you're not standing in a listed zone: the first one
-    if (not page.zone or not selIdx) and shown[1] then
-        local pick = page.firstZone
-
-        if pick ~= page.zone then page.zone = pick; page.offset = 0; for i = 1, #page.zoneRows do local r = page.zoneRows[i]; r.sel:SetShown(r:IsShown() and r.key == pick) end end
-    end
-
-    local plan = page.zone and S.CatchupPlan(who, page.zone)
-
-    if not plan then
-        page.summary:SetText(""); page.planEmpty:SetText(#zones == 0 and "" or "Pick a zone above."); page.start:SetEnabled(false); page.map:SetEnabled(false); page.stop:SetShown(S.catchupLabel ~= nil)
-
-        return
-    end
-
-    page.zoneInfo = plan.zone
-
-    if plan.zone.key == S.ALL_ZONES then
-        local stops = plan.legs and #plan.legs or 0
-
-        page.summary:SetText(("|cffd6dbe8All zones|r: %d quest%s to go.%s"):format(plan.total, plan.total == 1 and "" or "s", stops > 0 and ("  " .. S.TEXT_HEX .. "The path has %d stop%s:|r"):format(stops, stops == 1 and "" or "s") or ""))
-    else page.summary:SetText(("|cffd6dbe8%s|r: %s finished %d here, you finished %d.  " .. S.TEXT_HEX .. "%d to go.|r"):format(plan.zone.name, #columns.names > 1 and "they" or S.PartnerLabel(who), plan.theirs, plan.mine, plan.total)) end
-
-    -- flat rows
-    local flat = {}
-    local n = 0
-
-    -- Adds a quest's row, its text x from the left, and lines for the chips under it when they don't fit on it
-    local function put(row)
-        flat[#flat + 1] = row
-
-        if columns.most then for from = 1, #columns.names + 1, columns.most do flat[#flat + 1] = { it = row.it, chips = from } end end
-    end
-
-    for _, group in ipairs(plan.groups) do
-        flat[#flat + 1] = { header = group }
-
-        for _, item in ipairs(group.items) do
-            local row = { it = item, n = n + 1, x = TEXT_X }
-
-            n = n + 1; put(row)
-
-            -- opened: the steps of its chain where a partner is ahead under it
-            if group.key ~= "other" and page.openChains[item.qid] then
-                row.open = stepsAhead(columns.names, S.CatchupChain(who, item.qid, item.chain))
-
-                for _, step in ipairs(row.open or {}) do step.x = 20; put(step) end
-            end
-        end
-    end
-
-    -- all zones: the stops in the order the path takes them, each with its quests when it's open (the first one is, to begin with)
+    -- the stops, in the order the path takes them
     local seen = {}
 
-    for i, leg in ipairs(plan.legs or {}) do
+    for i, leg in ipairs(legs) do
         seen[leg.map] = (seen[leg.map] or 0) + 1
 
-        local stop = { key = leg.map .. ":" .. seen[leg.map] }
+        local stop, here = { key = leg.map .. ":" .. seen[leg.map] }, {}
+
+        -- opened from the map: that zone's stops are open, and the first one is at the top
+        if leg.map == show then page.unfolded[stop.key] = true end
 
         stop.open = page.unfolded[stop.key]
 
-        if stop.open == nil then stop.open = i == 1 end
+        if stop.open == nil then stop.open = i == first end
 
-        flat[#flat + 1] = { leg = leg, n = i, stop = stop }
+        put({ leg = leg, n = i, stop = stop, top = leg.map == show and seen[leg.map] == 1 })
 
-        if stop.open then for _, item in ipairs(leg.quests or {}) do put({ it = item, atStop = true, x = 20 }) end end
+        -- a later step of a chain that starts at this stop is behind the + of the first one
+        for _, item in ipairs(leg.quests or {}) do here[item.qid] = true end
+        for _, item in ipairs(stop.open and leg.quests or {}) do if not (item.under and here[item.under.qid]) then putQuest(item) end end
+    end
+
+    if plan.legs then page.show = nil end
+
+    -- and what the path leaves out, closed to begin with
+    for _, group in ipairs(plan.groups) do
+        local stop = { key = group.key, open = page.unfolded[group.key] == true }
+
+        put({ header = group, stop = stop })
+
+        for _, item in ipairs(stop.open and group.items or {}) do putQuest(item, item.why) end
+    end
+
+    -- lines for the chips under a quest when they don't fit on its row
+    local columns, flat = listChips(page, items), {}
+
+    for _, row in ipairs(list) do
+        if row.top then page.offset = #flat end
+
+        flat[#flat + 1] = row
+
+        for from = 1, row.it and columns.most and #names + 1 or 0, columns.most or 1 do flat[#flat + 1] = { it = row.it, chips = from } end
     end
 
     local visible = math.floor((page.plan:GetHeight() or 200) / page.PH)
@@ -2865,12 +2772,13 @@ local function UpdateCatchup(page)
         r.chainStep, r.chainTo, r.chipLine = row.step, row.to, row.chips
 
         r.hide:SetShown(row.header ~= nil and row.header.key == "other")
-        r.hl:SetAlpha(row.header and 0 or 1)
+        r.hl:SetAlpha(1)
         setFold(r, nil)
 
         if row.chips then fitRow(page, r, nil, 4, "")
         elseif row.header then
-            fitRow(page, r, nil, 4, "|cffffd100" .. row.header.title .. " (" .. #row.header.items .. ")|r")
+            fitRow(page, r, nil, TEXT_X, "|cffffd100" .. row.header.title .. " (" .. #row.header.items .. ")|r")
+            setFold(r, row.stop.open)
         elseif row.leg then
             local leg = row.leg
 
@@ -2878,16 +2786,13 @@ local function UpdateCatchup(page)
             setFold(r, row.stop.open)
         elseif row.step then
             -- a step of an open chain, with its zone when that's another one
-            fitRow(page, r, columns, row.x, S.TEXT_HEX .. row.step .. (row.to and "-" .. row.to or "") .. ".  " .. item.name .. "|r", levelText(item), nil, item.zone and item.zone ~= plan.zone.name and item.zone or nil)
-        elseif row.atStop then
-            fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r", levelText(item))
+            fitRow(page, r, columns, row.x, S.TEXT_HEX .. row.step .. (row.to and "-" .. row.to or "") .. ".  " .. item.name .. "|r", levelText(item), nil, item.zone ~= row.from.zone and item.zone or nil)
         else
             local chain = item.state ~= "other" and S.CatchupChain(who, item.qid, item.chain)
-            local why = item.state ~= "ready" and item.state ~= "inlog" and item.why or nil
 
-            fitRow(page, r, columns, row.x, S.TEXT_HEX .. row.n .. ".  " .. item.name .. "|r", levelText(item), chain and ("step %d of %d"):format(chain.at, #chain) or nil, why)
+            fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r", levelText(item), chain and ("step %d of %d"):format(chain.at, #chain) or nil, row.why)
 
-            if row.open or chain and stepsAhead(columns.names, chain) then setFold(r, row.open ~= nil) end
+            if row.open or chain and stepsAhead(names, chain) then setFold(r, row.open ~= nil) end
         end
 
         fillChips(r, columns, (row.chips or not columns.most) and item, row.chips or 1)
@@ -2896,13 +2801,10 @@ local function UpdateCatchup(page)
     end
 
     page.psb:Set(page.offset, visible, #flat)
-    page.planEmpty:SetText(#flat > 0 and "" or plan.zone.key ~= S.ALL_ZONES and "Nothing to catch up on here." or plan.legs and "Nothing you can do right now." or "Working out the path...")
+    page.planEmpty:SetText(#flat > 0 and "" or plan.legs and "Nothing you can do right now." or "Working out the path...")
 
-    local active = QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who == who and QuestiesBestiesDB.catchup.zone == page.zone
-
-    page.start:SetEnabled(plan.total > 0); page.start:SetText(active and "Restart" or "Start path")
-    page.map:SetEnabled(plan.zone.map ~= nil or plan.legs ~= nil)
-    page.stop:SetShown(S.catchupLabel ~= nil)
+    page.start:SetEnabled(true); page.start:SetText(active and "Restart" or "Start path")
+    page.map:SetEnabled(plan.legs ~= nil)
 end
 
 ---------------------------------------------------------------------------
@@ -2910,8 +2812,8 @@ end
 -- Its tag says which: { what = "list", who =, zone = }, { what = "path" }, { what = "quest" } or { what = "none" }, plus sig, to
 -- spot changes.
 ---------------------------------------------------------------------------
--- The Catch-up list as places, with the numbers its rows have: where to pick a quest up, or hand it in once it's in your
--- log. Faded when it can't be done yet. "Not available to you" has numbers in the list but no places here.
+-- The quests of a zone as numbered places: where to pick each one up, or once it's in your log where to do it, and then where to hand
+-- it in. Faded when it can't be picked up yet. "Not available to you" isn't here.
 local function listPlaces(plan)
     local here, elsewhere, n = {}, {}, 0
 
@@ -2920,15 +2822,15 @@ local function listPlaces(plan)
             n = n + 1
 
             if group.key ~= "other" then
-                local quest = S.log[item.qid]
-                local sp = item.giver
+                local quest, goal = S.log[item.qid], S.QuestGoal(item.qid, plan.zone.map)
+                local sp = goal or item.giver
 
-                if quest then sp = item.turnin elseif not sp then sp = S.QuestLocations(item.qid).pickup end
+                if quest then sp = goal or item.turnin elseif not sp then sp = S.QuestLocations(item.qid).pickup end
 
-                local p = { kind = quest and "turnin" or "pickup", qid = item.qid, quest = item.name, n = n, item = item }
+                local p = { kind = goal and "do" or quest and "turnin" or "pickup", qid = item.qid, quest = item.name, n = n, item = item }
 
                 p.npc = sp and (sp.kind == "item" and ("starts from an item: " .. sp.name) or sp.name) or "Questie doesn't know where"
-                p.later = item.state ~= "ready" and not (quest and quest.complete)
+                p.later = item.state ~= "ready" and not goal and not (quest and quest.complete)
                 p.note = p.later and item.why or nil
 
                 if sp and sp.map and sp.x then p.map, p.spawns = sp.map, { { x = sp.x, y = sp.y } } end
@@ -3048,20 +2950,19 @@ function S.UI_GameMap(map, onPath)
         start = #zones > 1 and S.ALL_ZONES or zones[1] and zones[1].key or nil }
 end
 
--- Opens the main window on the Catch-up tab with this zone, or without one on your path
+-- Opens the main window on the Catch-up tab with the stops in this zone open, or without a zone on your path
 function S.UI_ShowCatchup(zone)
-    main:Show(); S.UI_Tab(zone and "catchup" or "path")
+    built("catchup").show = zone
 
-    if zone then pages.catchup.zone, pages.catchup.manual, pages.catchup.scrollToSel = zone, true, true; S.UI_Update() end
+    main:Show(); S.UI_Tab(zone and "catchup" or "path")
 end
 
--- The Catch-up list's tag: its partners and zone, also when that tab hasn't been open yet. nil without a zone to show.
+-- The Catch-up list's tag, also when that tab hasn't been open yet; nil without anything on it
 local function listTag()
-    local page = built("catchup")
+    local who = whoToCatch()
+    local zones = who and S.CatchupZones(who)
 
-    UpdateCatchup(page)
-
-    return page.zoneInfo and (page.zoneInfo.map or page.zone == S.ALL_ZONES) and { what = "list", who = S.catchupWho, zone = page.zone } or nil
+    return zones and #zones > 0 and { what = "list", who = who, zone = S.ALL_ZONES } or nil
 end
 
 local function sameTag(a, b) return a and b and a.what == b.what and a.who == b.who and a.zone == b.zone end
@@ -3107,15 +3008,15 @@ local details
 local DETAILS_W, MAP_W, MAP_H = 330, 306, 160
 local MAP_MIN, BODY_MIN = 90, 60   -- the lowest the maps and the full text get when the window wouldn't fit the screen
 
--- A quest's places for the full map: pick-up and hand-in with every spawn and path
+-- A quest's places for the full map: pick-up, what's left to do and hand-in, with every spawn and path
 local function detailPlaces(qid, quest, locs)
     local out = {}
 
-    for _, kind in ipairs({ "pickup", "turnin" }) do
+    for _, kind in ipairs({ "pickup", "goal", "turnin" }) do
         local loc = locs[kind]
 
         if loc and loc.map and loc.spawns and #loc.spawns > 0 then
-            out[#out + 1] = { kind = kind, qid = qid, quest = quest, npc = loc.name, map = loc.map, spawns = loc.spawns, paths = loc.paths }
+            out[#out + 1] = { kind = kind == "goal" and "do" or kind, qid = qid, quest = quest, npc = loc.name, map = loc.map, spawns = loc.spawns, paths = loc.paths }
         end
     end
 
@@ -3141,9 +3042,12 @@ local function buildDetails()
 
     details.choose:SetText("Choose one:")
 
+    details.focus = S.UI_FocusButton(details); details.focus:SetPoint("TOPRIGHT", -12, -36)
+
     details.chips, details.items, details.blocks = {}, {}, {}
 
-    -- the full text folds out under a bar, and scrolls when it's longer than there's room for
+    -- while the quest is in your log its summary is on a bar: the full text folds out under it, and scrolls when it's longer than
+    -- there's room for
     -- Opens or closes it; it stays that way for the next quest
     local function toggle() details.open = not details.open; S.UI_Update() end
 
@@ -3153,7 +3057,7 @@ local function buildDetails()
 
     addFold(more, ROW, toggle); more:SetScript("OnClick", toggle)
 
-    more.text = more:CreateFontString(nil, "OVERLAY", S.FONT); more.text:SetPoint("LEFT", TEXT_X, 0); more.text:SetText("Full text"); more.text:SetTextColor(1, .82, 0)
+    more.text = more:CreateFontString(nil, "OVERLAY", S.FONT); more.text:SetPoint("LEFT", TEXT_X, 0); more.text:SetWidth(DETAILS_W - 24 - TEXT_X - FOLD_W); more.text:SetJustifyH("LEFT"); more.text:SetTextColor(.84, .86, .92)
 
     local body = CreateFrame("ScrollFrame", nil, details); body:SetWidth(DETAILS_W - 24)
 
@@ -3259,14 +3163,22 @@ end
 local function fillDetailChips(y)
     local facts = S.QuestFacts(details.qid)
 
-    return layChips(details, details.chips, S.CatchupMembers(details.who), 12, y, DETAILS_W - 24, function(chip, name, head, width)
-        setChip(chip, name, head, { qid = details.qid, canTake = facts.canTake }, width)
+    local names = S.CatchupMembers(details.who)
 
-        -- hovering one says it in words, with why they can't pick it up
+    local high = layChips(details, details.chips, names, 12, y, DETAILS_W - 24, function(name)
+        if name then return partnerState(name, details.qid) end
+
+        return myState({ qid = details.qid, canTake = facts.canTake })
+    end)
+
+    -- hovering one says it in words, with why they can't pick it up
+    for i, chip in ipairs(details.chips) do
         chip:EnableMouse(true)
-        chip:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); S.UI_StatusLine(name, details.qid); GameTooltip:Show() end)
+        chip:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); S.UI_StatusLine(names[i - 1], details.qid); GameTooltip:Show() end)
         chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end) - 2
+    end
+
+    return high - 2
 end
 
 -- Puts the parts of the details window under each other, each as high as what's in it, and gives the window its height. The
@@ -3276,7 +3188,11 @@ local function layoutDetails()
     local story = S.QuestText(details.qid)
     local y, rest, maps = 0, 0, 0
 
-    more:SetShown(story ~= nil); body.text:SetText(story or "")
+    local summary = S.QuestSummary(details.qid) or ""
+
+    details.summary:SetText(story and "" or summary)
+    more:SetShown(story ~= nil); more.text:SetText(summary ~= "" and summary or "Full text"); more:SetHeight(math.max(ROW, math.ceil(more.text:GetStringHeight() or 12) + 10))
+    body.text:SetText(story or "")
     setFold(more, details.open == true)
 
     -- Puts a paragraph there, if it says something
@@ -3307,12 +3223,15 @@ local function layoutDetails()
     local function stack(high)
         local gives = details.gives
 
+        details.focus:Set(details.qid)
+        details.name:SetWidth(DETAILS_W - 24 - (details.focus:IsShown() and 62 or 0))
+
         y = -38 - (details.name:GetStringHeight() or 14) - 6
         y = y - fillDetailChips(y) - 7
 
         put(details.info, 8); put(details.summary, 8)
 
-        if story then more:ClearAllPoints(); more:SetPoint("TOPLEFT", 12, y); y = y - 18 - (high > 0 and 4 or 8) end
+        if story then more:ClearAllPoints(); more:SetPoint("TOPLEFT", 12, y); y = y - more:GetHeight() - (high > 0 and 4 or 8) end
         if high > 0 then body:ClearAllPoints(); body:SetPoint("TOPLEFT", 12, y); body:SetHeight(high); y = y - high - 8 end
 
         for _, button in ipairs(details.items) do button:Hide() end
@@ -3364,48 +3283,31 @@ local function layoutDetails()
     details:SetHeight(-y + 6)
 end
 
--- Keeps the open details window in step: the chips, and the full text once the quest is in your log
-local function refreshDetails() if details and details:IsShown() then layoutDetails() end end
+-- Fills the place blocks of the details window, when they aren't right any more
+local function fillPlaces()
+    local qid, quest = details.qid, details.quest
+    local goal = S.QuestGoal(qid)
+    local sig = table.concat({ qid, S.log[qid] and "log" or "", goal and goal.name or "", goal and goal.x or 0 }, "|")
 
--- Shows a quest in the details window, or closes it when it already shows that quest. item: its Catch-up row, if any.
-function S.UI_QuestDetails(qid, item)
-    if not qid then return end
-    if not details then buildDetails() end
-    if details:IsShown() and details.qid == qid then details:Hide() return end
+    if sig == details.placeSig then return end
 
-    local quest = (item and item.name) or S.QuestName(qid) or ("Quest " .. qid)
-    local facts = S.QuestFacts and S.QuestFacts(qid) or { level = 0, qlevel = 0 }
-    local locs = S.QuestLocations and S.QuestLocations(qid) or {}
-    local qlevel = (item and item.qlevel) or facts.qlevel or 0
-    local need = (item and item.level) or facts.level or 0
-    local color = S.QuestLevelColor and S.QuestLevelColor(qlevel)
-    local levelText = qlevel > 0 and ("  ·  level " .. (color or "") .. qlevel .. (color and "|r" or "")) or ""
-    local lines = { "Quest " .. qid .. levelText .. (need > 0 and ("  ·  needs " .. need) or "") }
+    details.placeSig = sig
 
-    if item and item.state ~= "ready" and item.state ~= "inlog" and item.why and item.why ~= "" then lines[#lines + 1] = "|cfff3c56b" .. item.why .. "|r" end
-    if facts.before and not (item and item.after == facts.before) then lines[#lines + 1] = "Requires: " .. facts.before end
+    local locs = S.QuestLocations(qid)
 
-    -- its place in its chain
-    local who = not item and QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who or S.catchupWho
-    local chain = S.CatchupChain(who, qid, item and item.chain)
-
-    if chain then lines[#lines + 1] = ("Step %d of %d of its chain"):format(chain.at, #chain) end
-
-    details.name:SetText(quest); details.info:SetText(table.concat(lines, "\n")); details.summary:SetText(S.QuestSummary(qid) or "")
-
-    details.qid, details.quest, details.who = qid, quest, who
-    details.body.offset = 0
-
-    readRewards()
-
-    -- one block when the same NPC starts and ends it, else pick up and hand in
+    -- one block when the same NPC starts and ends it, else pick up and hand in; once it's in your log what's left to do, then hand in
     local pickup, turnin = locs.pickup, locs.turnin
     local same = pickup and turnin and pickup.kind ~= "item" and pickup.kind == turnin.kind and pickup.id == turnin.id
     local specs = { { "Pick up", pickup, "pickup", "pickup" }, { "Hand in", turnin, "turnin", "turnin" } }
 
     if same then specs = { { "Pick up and hand in", pickup, "both", "pickup" } } end
 
-    local places = detailPlaces(qid, quest, locs)
+    if goal then
+        goal.spawns = goal.map and { { x = goal.x, y = goal.y } } or {}
+        specs = { { "To do", goal, "do", "do" }, { "Hand in", turnin, "turnin", "turnin" } }
+    elseif S.log[qid] then specs = { { "Hand in", turnin, "turnin", "turnin" } } end
+
+    local places = detailPlaces(qid, quest, goal and { goal = goal, turnin = turnin } or S.log[qid] and { turnin = turnin } or locs)
 
     for i, block in ipairs(details.blocks) do
         local spec = specs[i]
@@ -3446,7 +3348,44 @@ function S.UI_QuestDetails(qid, item)
             end
         end
     end
+end
 
+-- Keeps the open details window in step: the chips, what's left to do, and the full text once the quest is in your log
+local function refreshDetails() if details and details:IsShown() then fillPlaces(); layoutDetails() end end
+
+-- Shows a quest in the details window, or closes it when it already shows that quest. item: its Catch-up row, if any.
+function S.UI_QuestDetails(qid, item)
+    if not qid then return end
+    if not details then buildDetails() end
+    if details:IsShown() and details.qid == qid then details:Hide() return end
+
+    local quest = (item and item.name) or S.QuestName(qid) or ("Quest " .. qid)
+    local facts = S.QuestFacts and S.QuestFacts(qid) or { level = 0, qlevel = 0 }
+    local qlevel = (item and item.qlevel) or facts.qlevel or 0
+    local need = (item and item.level) or facts.level or 0
+    local color = S.QuestLevelColor and S.QuestLevelColor(qlevel)
+    local levelText = qlevel > 0 and ("  ·  level " .. (color or "") .. qlevel .. (color and "|r" or "")) or ""
+    local lines = { "Quest " .. qid .. levelText .. (need > 0 and ("  ·  needs " .. need) or "") }
+
+    if item and item.state ~= "ready" and item.state ~= "inlog" and item.why and item.why ~= "" then lines[#lines + 1] = "|cfff3c56b" .. item.why .. "|r" end
+    if facts.before and not (item and item.after == facts.before) then lines[#lines + 1] = "Requires: " .. facts.before end
+
+    -- its place in its chain
+    local who = not item and QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.who or S.catchupWho
+    local chain = S.CatchupChain(who, qid, item and item.chain)
+
+    if chain then lines[#lines + 1] = ("Step %d of %d of its chain"):format(chain.at, #chain) end
+
+    details.name:SetText(quest); details.info:SetText(table.concat(lines, "\n"))
+
+    details.qid, details.quest, details.who = qid, quest, who
+    details.body.offset = 0
+
+    readRewards()
+
+    details.placeSig = nil
+
+    fillPlaces()
     layoutDetails()
     details:Show()
 
@@ -4054,7 +3993,7 @@ local function BuildMain()
     main:SetScript("OnUpdate", function(_, dt) acc = acc + dt; if acc > 1 then acc = 0; if main:IsShown() and current == "sync" then S.UI_Update() end end end)
 end
 
--- Keeps the Map tab in step: quests picked up or handed in, a path that starts or stops, another zone you walk into
+-- Keeps the Map tab in step: quests picked up or handed in, a path that starts or stops
 local function UpdateMap()
     fitWindow(); main.right:SetText("")
 
@@ -4064,7 +4003,6 @@ local function UpdateMap()
     elseif tag.what ~= "quest" then
         if S.InCombat() then dirtyAfterCombat = true
         elseif tag.what == "none" then fillMap()
-        elseif tag.what == "list" and pages.catchup.follow then fillMap(listTag())
         else
             local before = tag.sig
 
@@ -4126,6 +4064,8 @@ local function UpdatePath(page)
         end
 
         card.npc:SetText(table.concat(bits, "  |cff55607a|||r  "))
+        card.focus:Set(step.kind == "do" and step.qid or nil)
+        card.npc:SetPoint("RIGHT", card.focus:IsShown() and card.focus or card.done, "LEFT", -8, 0)
 
         local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
 
@@ -4147,7 +4087,7 @@ local function UpdatePath(page)
         local width = (i - 1) / math.max(1, #S.steps) * card:GetWidth(); page.prog:SetShown(width >= 1); page.prog:SetWidth(math.max(1, width))
     elseif #S.steps == 0 then
         card.pill:Set("none"); card.q:SetText(busy and "Working out the path" or "No path yet"); card.way:SetText("")
-        card.npc:SetText(busy and "Your next step shows here in a moment." or "Pick a friend and a zone in Catch-up, then press Start path.")
+        card.npc:SetText(busy and "Your next step shows here in a moment." or "Pick a friend in Catch-up, then press Start path.")
         page.prog:SetWidth(1); page.prog:Hide()
     else
         local _, after

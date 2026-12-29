@@ -5,7 +5,7 @@
 Quest with your friends on WoW Forever, and always know who has done what.
 
 - **Sync quest logs** with up to 10 friends, by itself whenever you're both online. Tooltips, quest givers and your quest log show who has a quest, who is ready to turn it in and who has done it.
-- **Catch up**: pick a friend and a zone, or all zones at once, and get the quests they did that you haven't.
+- **Catch up**: pick a friend and get the quests they did that you haven't, zone by zone in the best order. For one zone, use our tab on the game's map.
 - **Follow the path** step by step, with an arrow on the next stop and every stop on a map, also as a tab in the game's own map.
 
 ## Install
@@ -20,7 +20,7 @@ Or unzip the file from [Releases](https://github.com/martinex90/QuestiesBesties/
 ## First steps
 
 1. **Sync** tab > **+ Add**: pick someone from the list (it finds friends, Battle.net friends, guildmates and your group), or type a character name. They get a prompt to accept.
-2. **Catch-up** tab: pick the friend and a zone, then **Start path**.
+2. **Catch-up** tab: pick the friend, then **Start path**.
 3. The **Path** tab takes you from there.
 
 `/qb` opens the window, and `/qb help` explains the rest. The minimap button works too.

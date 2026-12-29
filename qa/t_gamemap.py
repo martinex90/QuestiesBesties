@@ -1,6 +1,6 @@
 # Our tab on the game's own map: its list over the quest log and its pins over the map, next to the tabs of other add-ons. It follows the zone
 # the map shows, takes nothing of the game's away, and nothing of it runs when the game opens or closes its map.
-import os, sim, re
+import catchlist, os, sim, re
 ok = True
 def check(name, cond, extra=""):
     global ok
@@ -40,6 +40,8 @@ for _, name in ipairs({ "Hide", "Show", "SetPoint", "ClearAllPoints", "SetParent
     end
 end''' % (BRAN, YSO, BRAN, BRAN, YSO, YSO, BRAN, YSO))
 L.execute(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "audit.lua"), encoding="utf-8").read())
+# The Catch-up tab's stops, and whether they're open
+def stops(): return { re.sub(r"^\d+\.\s+", "", clean(r["text"])): r["fold"] == "common-button-list-minus" for r in catchlist.rows(do) if re.match(r"\d", clean(r["text"])) }
 def errors(): return P.errors(), [c for c in P.chat() if "snag" in str(c)]
 def open_map(zone=1500): do('WorldMapFrame:SetMapID(%d); WorldMapFrame._shown = true' % zone); sim.pump(1)
 def press(what): do('local t = %s; t._scripts.OnMouseUp(t, "LeftButton", true)' % what); sim.pump(1)
@@ -111,7 +113,8 @@ check("Start path: your path, step by step, with a line", do('return S.catchupLa
 do('PANEL.switch._scripts.OnClick(PANEL.switch)'); sim.pump(1); check("This zone: the list again", "Riverglades" in title() and clean(do('return PANEL.switch:GetText()')) == "Your path", title())
 do('PANEL.switch._scripts.OnClick(PANEL.switch)'); sim.pump(1); do('PANEL.go._scripts.OnClick(PANEL.go)'); sim.pump(1)
 check("Stop path: it's stopped, and the list is back", do('return S.catchupLabel == nil') and "Riverglades" in title() and not do('return PANEL.switch:IsShown()'), title())
-do('PANEL.open._scripts.OnClick(PANEL.open)'); sim.pump(1); check("Open window: Catch-up on that zone", do('return QuestiesBestiesFrame:IsShown() and S.UI_CurrentTab() == "catchup" and S.UI_Page("catchup").zone == 500')); do('QuestiesBestiesFrame:Hide()')
+do('PANEL.open._scripts.OnClick(PANEL.open)'); sim.pump(1); check("Open window: Catch-up on that zone", do('return QuestiesBestiesFrame:IsShown() and S.UI_CurrentTab() == "catchup" and #S.CatchupPlan(S.catchupWho, "all").legs > 1') and stops()["Riverglades"] and not stops()["Riverpaw Hollow"], stops())
+do('S.UI_Page("catchup").unfolded = {}; S.UI_ShowCatchup(600)'); sim.pump(1); check("...for another zone: that one", stops()["Riverpaw Hollow"], stops()); do('QuestiesBestiesFrame:Hide()')
 
 # --- the quest log comes back
 press("QUESTS"); check("the quest log's tab: ours is gone, pins too", up() == (False, False) and pins() == [] and do('return QUESTS.SelectedTexture:IsShown()'), (up(), pins()))

@@ -1,7 +1,7 @@
 # Catch-up's reasons ("needs a profession") come from Questie's IsDoableVerbose. Questie 12 takes (questId, returnText,
 # returnBrief, withRequirements) as of 12.21 and gives "" when returnText is false; older builds took (questId, debugPrint, returnText,
 # returnBrief). Sterling must get the brief reason from both, and never show a blank one.
-import sim
+import catchlist, sim
 ok = True
 def check(name, cond, extra=""):
     global ok
@@ -70,9 +70,8 @@ DB.IsDoableVerbose = function(id, returnText, returnBrief)
   if BRIEF[id] then return returnBrief and BRIEF[id] or "unavailable", true, 29 end
   return "Available", false, 0
 end
-S.snaps["Brannoc Ashvale"].seq = 7
-S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; S.UI_Update()''')
-shown = [str(t) for t in do('local out = {}; local p = S.UI_Page("catchup"); for i = 1, 40 do local r = p.PlanRow(i); if r:IsShown() then out[#out + 1] = (r.text:GetText() or "") .. " | " .. (r.meta:GetText() or "") end end return out').values()]
+S.snaps["Brannoc Ashvale"].seq = 7'''); catchlist.open_all(do, sim.pump)
+shown = [(str(r["text"]) + " | " + str(r["meta"])) for r in catchlist.rows(do)]
 check("the tab shows 'needs a profession' next to the quest", any("Ingredients for the Forge" in s and "needs a profession" in s for s in shown), shown)
 check("no errors", P.errors() == 0, P.errors())
 print("ALL OK" if ok else "SOME FAILED")

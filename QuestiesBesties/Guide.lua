@@ -119,8 +119,8 @@ local STEPS =
         target = function(page) return page.add end, pad = 4,
         body = "Click |cffffd100+ Add|r and type a friend's character name, or pick someone it found in your party, guild or friends list (Battle.net too).\n\nThey get a prompt to accept. After that your quest logs sync by themselves whenever you're both online. Never online together? Right-click a partner for Offline sync." },
     { tab = "catchup", title = "Catch up",
-        target = function(page) return page.zoneBox end, pad = 3,
-        body = "Pick the friend and a zone. You get the quests they did there that you haven't, sorted into what you can pick up now, what's in your log and what's still locked.\n\n|cffffd100Start path|r turns that list into steps.",
+        target = function(page) return page.plan end, pad = 3,
+        body = "Pick the friend. You get the quests they did that you haven't, zone by zone in the best order. Click a zone to see its quests.\n\n|cffffd100Start path|r turns that list into steps. For one zone, open the game's map: our tab on its edge has the quests there.",
         extra = function() if not S.HasAddon("Questie") then return "\n\n|cfff3c56bThis tab needs Questie, which isn't installed.|r" end end },
     { tab = "path", title = "Follow the path",
         target = function(page) return page.card end, pad = 3,
@@ -209,7 +209,7 @@ function S.TourRunning() return tour ~= nil end
 -- One-time tips: the first time a tab opens, if the tour didn't already cover it.
 local TIPS =
 {
-    catchup = { "Catch-up", "Pick a friend and a zone to see the quests they did there that you haven't. Start path turns the list into steps you can follow. All zones, at the top of the list, makes one path through every zone. Tick more than one friend to catch up to all of them at once." },
+    catchup = { "Catch-up", "Pick a friend to see the quests they did that you haven't, zone by zone. Start path turns the list into steps you can follow. For one zone, open the game's map: our tab is on its edge. Tick more than one friend to catch up to all of them at once." },
     path = { "Path", "Your next step is on the card, with the rest listed under it. Start one on the Catch-up tab. Auto arrow points at each step in turn." },
     sync = { "Sync", "Your partners. + Add invites a friend; they accept and your quest logs stay in step whenever you're both online. Right-click a partner for Compare, Offline sync and more." },
 }
@@ -303,7 +303,7 @@ local function buildWelcome()
     local ITEMS =
     {
         { "Sync quest logs", "Add a friend on the Sync tab. Each of you sees what the other has in their log and has finished, on tooltips and in the quest log." },
-        { "Catch up", "Pick a zone to get the quests they did there that you haven't, laid out as a path." },
+        { "Catch up", "Get the quests they did that you haven't, laid out as a path." },
         { "Follow the path", "Step by step, with an arrow on the next stop." },
     }
 
@@ -399,7 +399,7 @@ local HELP =
         { p = "QuestiesBesties keeps you and your friends in step while you level. It shares quest logs, shows who has done what, works out what you still need in a zone, and walks you along a path." },
         { h = "Three things to try" },
         { l = { "Sync tab: + Add a friend. They accept, and your logs sync whenever you're both online.",
-                "Catch-up tab: pick that friend and a zone, then Start path.",
+                "Catch-up tab: pick that friend, then Start path.",
                 "Path tab: follow the steps. The arrow moves to each next stop." } },
         { h = "Getting around" },
         { l = { "The minimap button opens this window. Right-click it for the map.",
@@ -439,9 +439,11 @@ local HELP =
     } },
     { "catchup", "Catch-up",
     {
-        { p = "Shows the quests a partner finished in a zone that you haven't, and builds a path through them. It reads Questie's quest database, so it needs Questie installed." },
+        { p = "Shows the quests a partner finished that you haven't, and builds a path through them. It reads Questie's quest database, so it needs Questie installed." },
         { h = "The list" },
-        { p = "The quests are in groups: what you can pick up, what's in your log, and what has to wait. Next to each quest there's a chip for you and one for each partner, in the colour of how far they are:" },
+        { p = "The path's stops, zone by zone: click one to see its quests. Under them is what has to wait: quests that need another one first, a higher level, or aren't available to you." },
+        { p = "For one zone, open the game's map: our tab on its edge shows the quests there, and can start a path for just that zone." },
+        { p = "Next to each quest there's a chip for you and one for each partner, in the colour of how far they are:" },
         { l = { "|cff4db36bGreen|r with a tick: turned in.",
                 "|cff5c94f2Blue|r: in the log. 3/8 is how much is done, ? means ready to turn in.",
                 "|cffd9a81fGold|r with a !: available for pickup.",
@@ -454,7 +456,7 @@ local HELP =
         { h = "Path order" },
         { l = { "Shortest: the shortest walk from where you stand, picking up before doing before turning in.",
                 "Their order: the order your partner finished them in. For one partner at a time." } },
-        { p = "Click a quest for its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log. Start path sends the list to the Path tab. Show on map puts the list's numbers on the Map tab." },
+        { p = "Click a quest for its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log, and Focus shows in Questie where to do it. Start path sends the list to the Path tab. Show on map puts the list's numbers on the Map tab." },
     } },
     { "path", "Path",
     {

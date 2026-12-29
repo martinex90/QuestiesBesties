@@ -1,7 +1,7 @@
 # Catch-up's Lvl column shows the quest's own level in the game's difficulty colour, like the quest log: red, orange,
 # yellow, green, grey. The game's GetQuestDifficultyColor when there is one, else the same steps with its grey range.
 # A quest that scales with you shows the level it needs, plain.
-import sim
+import catchlist, sim
 ok = True
 def check(name, cond, extra=""):
     global ok
@@ -29,12 +29,11 @@ QuestiesBestiesDB.partners = { { name = "Brannoc Ashvale", on = true, k1 = "aa",
 local done = {}
 for id = 70, 76 do done[id] = true end
 S.snaps["Brannoc Ashvale"] = { log = {}, completed = done, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = "Brannoc Ashvale" }
-S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500
-''')
+'''); catchlist.open_all(do, sim.pump)
 
 # The level behind each quest's name on the tab: { qid = text }, from the top and the bottom of the list
 def lvls():
-    out = {}
+    out = {}; do('S.UI_Update()'); sim.pump(1)
     for offset in (0, 999):
         rows = do('''local p = S.UI_Page("catchup"); p.offset = %d; S.UI_Update()
 local out = {}; for _, r in ipairs(p.planRows) do if r:IsShown() and r.it and not r.chainRow then out[r.it.qid] = (r.lvl:GetText() or ""):match("^%%((.*)%%)$") or "" end end return out''' % offset)
@@ -63,7 +62,7 @@ do('GetQuestDifficultyColor = function() error("not now") end; S.snaps["Brannoc 
 v = lvls()
 check("...and if it errors, the same steps as the game", v.get(73) == "|cff40bf4033|r", v.get(73))
 
-# ---------- the zone list: the levels of the quests there after the zone's name, coloured by the one nearest your level
+# ---------- the zones on the game's map tab: the levels of the quests there after the zone's name, coloured by the one nearest your level
 do('''
 local Q = QUESTIE_Q
 local function add(id, zone, level) Q[id] = { name = "Q" .. id, zoneOrSort = zone, requiredLevel = 10, questLevel = level, startedBy = { { 10 } }, finishedBy = { { 10 } } } end
@@ -74,28 +73,19 @@ local done = S.snaps["Brannoc Ashvale"].completed
 for id = 80, 87 do done[id] = true end
 S.snaps["Brannoc Ashvale"].seq = 6
 ''')
-def names(what="text"):
-    rows = do('''local p, out = S.UI_Page("catchup"), {}
-for off = 0, 6 do p.zoneOffset = off; S.UI_Update(); for _, r in ipairs(p.zoneRows) do if r:IsShown() then out[tostring(r.key)] = r.%s:GetText() end end end return out''' % what)
-    return {str(k): str(v) for k, v in rows.items()}
+def names():
+    return {v.split(" (")[0]: v for v in (str(v).split("|cffe6deca  ")[0] for v in do('local out = {}; for i, p in ipairs(S.UI_GameMap(1).places) do out[i] = p.quest end return out').values())}
 z = names()
-check("lowest to highest, yellow when a quest there fits you", z.get("500") == "Westfall (|cffffd10025-46|r)", z.get("500"))
-check("one level: just that one; grey when it's all grey", z.get("700") == "Elwynn Forest (|cff80808025|r)", z.get("700"))
-check("all above you: red", z.get("800") == "Winterspring (|cffff1a1a43-50|r)", z.get("800"))
-check("only quests that scale with you: no levels", z.get("900") == "Odd Place", z.get("900"))
-check("a dungeon: inside the same parentheses, green for the 33", z.get("910") == "The Deadmines (dungeon, |cff40bf4020-33|r)", z.get("910"))
-check("far apart with nothing near you: the nearest one's colour, not yellow", z.get("920") == "Stormwind City (|cffff1a1a10-60|r)", z.get("920"))
-check("All zones has none", z.get("all") == "All zones", z.get("all"))
+check("lowest to highest, yellow when a quest there fits you", z.get("Westfall") == "Westfall (|cffffd10025-46|r)", z.get("Westfall"))
+check("one level: just that one; grey when it's all grey", z.get("Elwynn Forest") == "Elwynn Forest (|cff80808025|r)", z.get("Elwynn Forest"))
+check("all above you: red", z.get("Winterspring") == "Winterspring (|cffff1a1a43-50|r)", z.get("Winterspring"))
+check("only quests that scale with you: no levels", z.get("Odd Place") == "Odd Place", z.get("Odd Place"))
+check("a dungeon: inside the same parentheses, green for the 33", z.get("The Deadmines") == "The Deadmines (dungeon, |cff40bf4020-33|r)", z.get("The Deadmines"))
+check("far apart with nothing near you: the nearest one's colour, not yellow", z.get("Stormwind City") == "Stormwind City (|cffff1a1a10-60|r)", z.get("Stormwind City"))
 do('MYLEVEL = 45')
 z = names()
-check("a few levels later the colours follow", z.get("800") == "Winterspring (|cffffd10043-50|r)" and z.get("910") == "The Deadmines (dungeon, |cff80808020-33|r)", (z.get("800"), z.get("910")))
+check("a few levels later the colours follow", z.get("Winterspring") == "Winterspring (|cffffd10043-50|r)" and z.get("The Deadmines") == "The Deadmines (dungeon, |cff80808020-33|r)", (z.get("Winterspring"), z.get("The Deadmines")))
 do('MYLEVEL = 38; QuestiesBestiesDB.opts.catchupHideGrey = true')
-check("hidden low-level quests don't count", names().get("500") == "Westfall (|cffffd10033-46|r)", names().get("500"))
-do('QuestiesBestiesDB.opts.catchupHideGrey = nil; S.UI_Page("catchup").search:SetText("westfall")')
-check("the search still goes by the name", set(names()) == {"500"}, names())
-do('S.UI_Page("catchup").search:SetText("")')
-check("the count next to it", names("n").get("920") == "2 to catch up", names("n").get("920"))
-do('local old = S.CatchupZoneName; S.CatchupZoneName = function(area) return area == 920 and ("Very Long Name "):rep(12) .. "(dungeon)" or old(area) end; S.snaps["Brannoc Ashvale"].seq = 7')
-check("a name too long for that: only the number", names("n").get("920") == "2" and names("n").get("500") == "7 to catch up", (names("n").get("920"), names("n").get("500")))
+check("hidden low-level quests don't count", names().get("Westfall") == "Westfall (|cffffd10033-46|r)", names().get("Westfall"))
 check("no errors", P.errors() == 0, P.errors())
 print("ALL OK" if ok else "SOME FAILED")

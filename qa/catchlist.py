@@ -26,6 +26,11 @@ S.UI_Update()
 return out
 '''
 
+# Opens every stop and group on the tab, once the path is worked out. pump = sim.pump.
+def open_all(do, pump):
+    do('S.UI_Toggle(true); S.UI_Tab("catchup"); S.UI_Page("catchup").unfolded = setmetatable({}, { __index = function() return true end }); S.UI_Update()')
+    pump(2); do('S.UI_Update()')
+
 def plain(v):
     if v is None or isinstance(v, (str, int, float, bool)): return v
     d = { k: plain(x) for k, x in v.items() }

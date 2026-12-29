@@ -2,7 +2,7 @@
 # "Not available to you" heading) leaves out that whole group: another class or race, a profession, replaced and the rest.
 # "Hide low-level (grey) quests" leaves out quests the game shows grey, from its own trivial range, except where a listed
 # quest that isn't grey needs them first (the start of a long chain). Zone counts always match the list.
-import sim
+import catchlist, sim
 ok = True
 def check(name, cond, extra=""):
     global ok
@@ -88,10 +88,8 @@ for _, f in ipairs(FRAMES) do
 end
 return false''' % label)
 
-# The Catch-up tab's rows on screen, as "text | details", scrolled to the bottom (where "Not available to you" is)
-def shown():
-    return [str(t) for t in do('''local p = S.UI_Page("catchup"); p.offset = 999; S.UI_Update()
-local out = {}; for _, r in ipairs(p.planRows) do if r:IsShown() then out[#out + 1] = (r.text:GetText() or "") .. " | " .. (r.meta:GetText() or "") end end return out''').values()]
+# The Catch-up tab's rows, as "text | details"
+def shown(): return [(str(r["text"]) + " | " + str(r["meta"])) for r in catchlist.rows(do)]
 
 # --- defaults: everything listed, unavailable quests under "Not available to you"
 items, total = plan()
@@ -113,7 +111,7 @@ check("default: no path step for unavailable quests", qids and not (qids & {10, 
 check("default: the options are off", do('return S.Opt("catchupHideGrey", false) == false and S.Opt("catchupHideUnavailable", false) == false'))
 
 # --- the small "hide" on the "Not available to you" heading
-do('S.UI_Options(); S.UI_Page("options").ShowTab("sync"); QuestiesBestiesOptions:Hide(); S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; p.offset = 999; S.UI_Update()')
+do('S.UI_Options(); S.UI_Page("options").ShowTab("sync"); QuestiesBestiesOptions:Hide()'); catchlist.open_all(do, sim.pump); do('S.UI_Page("catchup").offset = 999; S.UI_Update()')
 heads = [str(v) for v in do('''local out = {}; local p = S.UI_Page("catchup")
 for _, r in ipairs(p.planRows) do if r:IsShown() and r.hide:IsShown() then out[#out + 1] = (r.text:GetText() or "") .. " | " .. (r.hide.label:GetText() or "") end end
 return out''').values()]
@@ -173,7 +171,7 @@ click("Hide low-level (grey) quests")
 check("clicked off again: grey quests are back", 20 in plan()[0] and 700 in zones())
 
 # --- the Catch-up tab: a zone that disappears while it's open
-do('S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 700; S.UI_Update()')
+do('S.UI_Toggle(true); S.UI_Tab("catchup"); S.UI_Update()')
 click("Hide low-level (grey) quests")
 do('S.UI_Tab("catchup"); S.UI_Update()')
 click("Hide low-level (grey) quests")

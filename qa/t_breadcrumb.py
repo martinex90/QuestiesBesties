@@ -36,13 +36,13 @@ local all = {}; for id in pairs(Q) do all[id] = true end
 QuestiesBestiesDB.partners = { { name = "%s", on = true, k1 = "aa", k2 = "bb" }, { name = "%s", on = true, k1 = "cc", k2 = "dd" } }
 S.snaps["%s"] = { log = {}, completed = all, rank = {}, seq = 3, at = time(), level = 40, source = "live", name = "%s" }
 S.snaps["%s"] = { log = { [40] = { title = "See the Warden", objs = {} } }, completed = {}, rank = {}, seq = 3, at = time(), level = 40, source = "live", name = "%s" }
-S.CatchupPick("%s"); S.UI_Toggle(true); S.UI_Tab("catchup"); S.UI_Page("catchup").zone = 500; S.UI_Update()''' % (BRAN, YSO, BRAN, BRAN, YSO, YSO, BRAN)); sim.pump(1)
+S.CatchupPick("%s")''' % (BRAN, YSO, BRAN, BRAN, YSO, YSO, BRAN)); catchlist.open_all(do, sim.pump)
 def rows(): return [clean(r["text"]) for r in catchlist.rows(do)]
 def row(name): return next((r for r in catchlist.rows(do) if name in str(r["text"])), None)
 
 r = rows()
 check("the quest it leads to isn't 'Not available to you'", not any("Not available" in t for t in r), r)
-check("it hangs off the breadcrumb in your log, like the rest of the chain", [t for t in r if re.match(r"\d", t)] == ["1.  On Its Own", "2.  See the Warden"] and row("See the Warden")["step"] == "step 1 of 4", r)
+check("it hangs off the breadcrumb in your log, like the rest of the chain", len(r) == 3 and set(r[1:]) == { "On Its Own", "See the Warden" } and row("See the Warden")["step"] == "step 1 of 4", r)
 do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 40 then r.fold._scripts.OnClick(r.fold) end end'); sim.pump(1)
 check("the + shows the steps after it", [clean(x["text"]) for x in catchlist.rows(do) if x["chain"]] == ["2.  The Warden's Work", "3.  More Work", "4.  All Done"], rows())
 item = lambda key: do('for _, it in ipairs(S.CatchupPlan(S.catchupWho, 500).ordered) do if it.qid == 41 then return it.%s end end' % key)
@@ -64,9 +64,9 @@ do('S.StopFollowing()')
 
 # --- handed in: the next one is yours, and it still counts as a step
 P.lua('QLOG[1] = nil'); do('S.ReadCompleted = function() return { [40] = true } end; S.completed = { [40] = true }; S.Refresh(); S.UI_Update()'); sim.pump(1)
-r = catchlist.rows(do); picks = [clean(x["text"]) for x in r[:3]]
-check("handed in: the next one is yours, as step 2", picks == ["You can pick these up (2)", "1.  On Its Own", "2.  The Warden's Work"] and row("The Warden's Work")["step"] == "step 2 of 4", (picks, row("The Warden's Work")))
+picks = rows()
+check("handed in: the next one is yours, as step 2", "On Its Own" in picks and "The Warden's Work" in picks and "See the Warden" not in picks and row("The Warden's Work")["step"] == "step 2 of 4", (picks, row("The Warden's Work")))
 do('S.IsFlaggedDone = function() return false end; S.ReadCompleted = function() return {} end; S.completed = {}; S.Refresh(); S.UI_Update()'); sim.pump(1)
-r = rows(); check("not in your log and never done: both are yours to pick up", "You can pick these up (3)" in r and row("The Warden's Work")["step"] == "step 1 of 3", r)
+r = rows(); check("not in your log and never done: both are yours to pick up", { "On Its Own", "See the Warden", "The Warden's Work" } <= set(r) and not any("(" in t for t in r) and row("The Warden's Work")["step"] == "step 1 of 3", r)
 check("no errors", P.errors() == 0, P.errors())
 print("ALL OK" if ok else "SOME FAILED")

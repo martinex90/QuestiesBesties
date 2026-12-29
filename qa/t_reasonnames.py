@@ -1,6 +1,6 @@
 # "Not available to you" names who a quest is for: "Warrior only", "Hunter or Druid only", "Night Elf only", "Alliance only",
 # "Blacksmithing only", "needs Blacksmithing 150". Too many to name, or nothing to name them by, keeps the plain reason.
-import sim
+import catchlist, sim
 ok = True
 def check(name, cond, extra=""):
     global ok
@@ -75,8 +75,8 @@ p = plan(5)
 check("no faction masks: Alliance races by name (more than three: 'wrong race')", p.get(55) == ("other", "wrong race"), p.get(55))
 
 # the Catch-up tab shows the names
-do('S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; p.offset = 999; S.UI_Update()')
-shown = [str(t) for t in do('local out = {}; local p = S.UI_Page("catchup"); for _, r in ipairs(p.planRows) do if r:IsShown() then out[#out + 1] = (r.text:GetText() or "") .. " | " .. (r.meta:GetText() or "") end end return out').values()]
+catchlist.open_all(do, sim.pump)
+shown = [(str(r["text"]) + " | " + str(r["meta"])) for r in catchlist.rows(do)]
 check("the tab shows 'Blacksmithing only' next to the quest", any("Ingredients for the Forge" in s and "Blacksmithing only" in s for s in shown), shown)
 check("no errors", P.errors() == 0, P.errors())
 print("ALL OK" if ok else "SOME FAILED")

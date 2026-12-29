@@ -1,7 +1,7 @@
 # The main window's corner grip: drag it for a bigger window (920 x 560 at first, 380 to 1300 wide, never more than the screen), and every tab
 # fills the room with more rows. The size is remembered, a double-click puts the standard size back, "Less" on Path still
 # shrinks it, and a locked window has no grip. At the standard size nothing looks different.
-import sim, re
+import catchlist, sim, re
 ok = True
 def check(name, cond, extra=""):
     global ok
@@ -21,19 +21,19 @@ local done = {}
 for i = 1, 60 do done[1000 + i] = true end
 for z = 1, 14 do done[2000 + z] = true end
 S.snaps["PartnerA"] = { log = {}, completed = done, rank = {}, seq = 3, at = time() - 100, level = 39, source = "live", name = "PartnerA" }
-S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; p.manual = true; S.UI_Update()
+S.UI_Toggle(true)
 S.CatchupStart("PartnerA", 500, true)
 '''
 P = player(); L, S = P.L, P.S
 def do(code): return L.eval("function(S) " + code + " end")(S)
-do(SETUP)
+do(SETUP); catchlist.open_all(do, sim.pump)
 
 # The window's size, and the rows each tab shows
 def size(): return (round(do('return QuestiesBestiesFrame:GetWidth()')), round(do('return QuestiesBestiesFrame:GetHeight()')))
 def rows(tab, field="rows"):
     do('S.UI_Tab("%s"); S.UI_Update(); S.UI_Update()' % tab)
     return do('local n = 0; for _, r in ipairs(S.UI_Page("%s").%s) do if r:IsShown() then n = n + 1 end end return n' % (tab, field))
-def counts(): return {"plan": rows("catchup", "planRows"), "zones": rows("catchup", "zoneRows"), "path": rows("path"), "sync": rows("sync")}
+def counts(): return {"plan": rows("catchup", "planRows"), "path": rows("path"), "sync": rows("sync")}
 # Drags the corner to a size, like the game does
 def drag(w, h):
     do('''local m = QuestiesBestiesFrame; local g = m.grip; g._scripts.OnMouseDown(g, "LeftButton")
@@ -53,7 +53,7 @@ return table.concat(bad, " ")''')
 
 base = counts()
 check("standard size at first", size() == (920, 560), size())
-check("the rows it always had", base["zones"] == 5 and base["sync"] == 6, base)
+check("the rows it always had", base["plan"] == 20 and base["sync"] == 6, base)
 check("the grip is there", do('return QuestiesBestiesFrame.grip:IsShown()'))
 do('S.UI_Tab("catchup"); S.UI_Update()')
 

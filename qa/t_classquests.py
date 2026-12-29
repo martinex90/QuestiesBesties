@@ -1,6 +1,6 @@
 # Catch-up must never route you to quests you can't take: another class's or race's quests, profession quests,
 # or the rest of a chain that starts with one. They stay listed under "Not available to you" with the reason.
-import sim
+import catchlist, sim
 ok = True
 def check(name, cond, extra=""):
     global ok
@@ -97,8 +97,8 @@ mine = {int(v.qid): (bool(v.ok), str(v.why or "")) for v in do('return S.ShareCa
 check("share hint: class unknown (older Sterling) is not held against them", mine.get(14, (False,))[0] is True, mine)
 
 # the Catch-up tab shows the reason in the list
-do('S.UI_Toggle(true); S.UI_Tab("catchup"); local p = S.UI_Page("catchup"); p.zone = 500; S.UI_Update()')
-shown = [str(t) for t in do('local out = {}; local p = S.UI_Page("catchup"); for i = 1, 40 do local r = p.PlanRow(i); if r:IsShown() then out[#out + 1] = (r.text:GetText() or "") .. " | " .. (r.meta:GetText() or "") end end return out').values()]
+catchlist.open_all(do, sim.pump)
+shown = [(str(r["text"]) + " | " + str(r["meta"])) for r in catchlist.rows(do)]
 check("the tab lists 'Not available to you'", any("Not available to you" in s for s in shown), shown)
 check("Warrior Calling shows 'Warrior only'", any("Warrior Calling" in s and "Warrior only" in s for s in shown), shown)
 check("no errors", P.errors() == 0, P.errors())

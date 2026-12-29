@@ -440,9 +440,20 @@ local function rowFrame(side, i)
     row.label = row:CreateFontString(nil, "OVERLAY", S.FONT); row.label:SetPoint("RIGHT", -4, 0); row.label:SetJustifyH("LEFT"); row.label:SetWordWrap(false)
     row.sub = row:CreateFontString(nil, "OVERLAY", S.FONT); row.sub:SetPoint("TOPLEFT", 50, -18); row.sub:SetPoint("RIGHT", -4, 0); row.sub:SetJustifyH("LEFT"); row.sub:SetWordWrap(false); row.sub:SetTextColor(.56, .6, .7)
 
+    row.focus = S.UI_FocusButton(row); row.focus:SetPoint("TOPRIGHT", -4, -1)
+
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    row:SetScript("OnEnter", function(self) self.hl:Show(); if self.row then light(side, self.row.place.qid) end end)
-    row:SetScript("OnLeave", function(self) self.hl:Hide(); if side.lit then light(side, nil) end end)
+    row:SetScript("OnEnter", function(self)
+        self.hl:Show()
+
+        if not self.row then return end
+
+        light(side, self.row.place.qid)
+
+        if side.chips and self.row.place.item then S.UI_QuestTip(self, "ANCHOR_LEFT", self.row.place.item) end
+    end)
+
+    row:SetScript("OnLeave", function(self) self.hl:Hide(); GameTooltip:Hide(); if side.lit then light(side, nil) end end)
     row:SetScript("OnClick", function(self, btn) if self.row then side.click(self.row.place, self.row.x, self.row.y, btn) end end)
 
     side.rows[i] = row
@@ -496,7 +507,13 @@ local function drawList(side)
     for _, h in ipairs(side.heads) do h:Hide() end
 
     local y, n = 0, 0
-    local columns = side.chips and S.UI_ChipColumns(content, content:GetWidth() - 12) or nil
+    local columns, items = nil, {}
+
+    if side.chips then
+        for _, zone in ipairs(side.zones) do for _, row in ipairs(zone.rows) do items[#items + 1] = row.place.item end end
+
+        columns = S.UI_ChipColumns(content, content:GetWidth() - 14, items)
+    end
 
     local bare = side.bare and #side.zones == 1 and (side.zones[1].map or side.map) == side.map
 
@@ -521,14 +538,17 @@ local function drawList(side)
             local r = rowFrame(side, n)
             local place = row.place
             local color = MINI_COLOR[place.kind] or MINI_COLOR.both
-            local high = row.sub ~= "" and ROW_H or ROW_1
+            local sub = columns and place.item and "" or row.sub     -- with chips the quest's name is enough: hovering has the rest
+            local high = sub ~= "" and ROW_H or ROW_1
 
             r.row = row
 
             r.mark:SetText(MINI_MARK[place.kind] or ""); r.mark:SetTextColor(color[1], color[2], color[3])
             r.label:SetText(place.quest or ""); r.label:SetPoint("TOPLEFT", place.kind and 50 or 8, -4)
-            r.sub:SetText(row.sub)
+            r.sub:SetText(sub)
             r.badge:SetText(place.n and tostring(place.n) or "")
+            r.focus:Set(columns and place.item and place.qid or nil)
+            r.label:SetPoint("RIGHT", r.focus:IsShown() and -64 or -4, 0)
 
             for _, chip in ipairs(r.chips or {}) do chip:Hide() end
 
