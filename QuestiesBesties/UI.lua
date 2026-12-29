@@ -1961,6 +1961,9 @@ local COUNT_X = 215
 -- Where a row's text starts: clear of the edge of the bar behind a row that opens
 local TEXT_X = 8
 
+-- What the i in front of a quest's name takes, and its picture: the game's own, or a magnifying glass on a client without that one
+local INFO_W, INFO_ATLAS, INFO_FILE = 20, "glueannouncementpopup-icon-info", "Interface\\Common\\UI-Searchbox-Icon"
+
 -- Gives a row or heading that opens what the game's own lists have: a framed bar behind it, and a + or - at the end (setFold
 -- shows them). onClick: for the + or -.
 local function addFold(row, height, onClick)
@@ -1981,7 +1984,7 @@ end
 
 -- Where a line of chips under a quest starts, the space between two, from one line to the next (the pictures on them stick out), and
 -- the least a quest's name keeps with chips on its line
-local CHIP_X, CHIP_GAP, CHIP_LINE, NAME_ROOM = 18, 6, 21, 200
+local CHIP_X, CHIP_GAP, CHIP_LINE, NAME_ROOM = TEXT_X + INFO_W, 6, 21, 200
 
 -- The pictures on a chip, by how far somebody is: the marks the game puts over a quest giver and on its map (an atlas, or the smaller
 -- one from its quest windows), and the tick of its ready check
@@ -2123,13 +2126,33 @@ local function BuildCatchup(page)
         row = CreateFrame("Button", nil, page.plan); row:SetHeight(PH); row:SetPoint("TOPLEFT", 0, -(i - 1) * PH); row:SetPoint("RIGHT", -10, 0)
         row.hl = row:CreateTexture(nil, "HIGHLIGHT"); row.hl:SetAllPoints(); row.hl:SetColorTexture(S.AR, S.AG, S.AB, .1)
 
-        -- the + opens a stop of the path, or the steps of a chain where a partner is ahead; the - closes it
-        addFold(row, PH, function()
+        -- opens a stop of the path, or the steps of a chain where a partner is ahead, and closes it again
+        local function toggle()
             if row.leg then page.unfolded[row.leg.key] = not row.leg.open
             elseif row.it then page.openChains[row.it.qid] = not page.openChains[row.it.qid] or nil end
 
             S.UI_Update()
-        end)
+        end
+
+        -- its details, beside the main window
+        local function details() if row.it then S.UI_QuestDetails(row.it.qid, row.it) end end
+
+        addFold(row, PH, toggle)
+
+        -- the i in front of a quest opens its details, whatever a click on its line does
+        row.info = CreateFrame("Button", nil, row); row.info:SetSize(INFO_W, PH); row.info:Hide()
+        row.info.icon = row.info:CreateTexture(nil, "ARTWORK")
+        row.info.glow = row.info:CreateTexture(nil, "HIGHLIGHT"); row.info.glow:SetBlendMode("ADD"); row.info.glow:SetAlpha(.5)
+
+        for _, texture in ipairs({ row.info.icon, row.info.glow }) do
+            texture:SetSize(15, 15); texture:SetPoint("LEFT", 0, 0)
+
+            if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(INFO_ATLAS) then texture:SetAtlas(INFO_ATLAS) else texture:SetTexture(INFO_FILE) end
+        end
+
+        row.info:SetScript("OnClick", details)
+        row.info:SetScript("OnEnter", function(self) row:LockHighlight(); GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine("Quest details", 1, 1, 1); GameTooltip:Show() end)
+        row.info:SetScript("OnLeave", function() row:UnlockHighlight(); GameTooltip:Hide() end)
 
         -- from the left: the quest or stop, its level, the step of its chain, and why you can't take it or how many steps a stop has
         row.text = row:CreateFontString(nil, "OVERLAY", S.FONT); row.text:SetPoint("LEFT", 4, 0)
@@ -2165,13 +2188,10 @@ local function BuildCatchup(page)
 
         row.hide:SetScript("OnLeave", function(self) self.label:SetTextColor(.54, .58, .66); GameTooltip:Hide() end)
 
-        -- a click opens the quest's details beside the main window
-        row:SetScript("OnClick", function() if row.it then S.UI_QuestDetails(row.it.qid, row.it) end end)
+        -- a line with a + or - opens and closes wherever you click it; any other quest opens its details
+        row:SetScript("OnClick", function() if row.leg or row.opens then toggle() else details() end end)
         row:SetScript("OnEnter", function(self) if row.it then S.UI_QuestTip(self, "ANCHOR_RIGHT", row.it, row.chainStep, row.chainTo) end end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-        -- a click on a stop or a group shows its quests, or hides them again
-        row:HookScript("OnClick", function() if row.leg then page.unfolded[row.leg.key] = not row.leg.open; S.UI_Update() end end)
 
         page.planRows[i] = row
 
@@ -2713,7 +2733,7 @@ local function UpdateCatchup(page)
 
     -- Adds a quest, and when it's opened the steps of its chain where a partner is ahead
     local function putQuest(item, why)
-        local row = { it = item, why = why, x = 20 }
+        local row = { it = item, why = why, x = TEXT_X + INFO_W }
 
         put(row)
 
@@ -2721,7 +2741,7 @@ local function UpdateCatchup(page)
 
         row.open = stepsAhead(names, S.CatchupChain(who, item.qid, item.chain))
 
-        for _, step in ipairs(row.open or {}) do step.x, step.from = 34, item; put(step) end
+        for _, step in ipairs(row.open or {}) do step.x, step.from = row.x + 14, item; put(step) end
     end
 
     -- the stops, in the order the path takes them
@@ -2765,7 +2785,14 @@ local function UpdateCatchup(page)
 
         flat[#flat + 1] = row
 
-        for from = 1, row.it and columns.most and #names + 1 or 0, columns.most or 1 do flat[#flat + 1] = { it = row.it, chips = from } end
+        for from = 1, row.it and columns.most and #names + 1 or 0, columns.most or 1 do flat[#flat + 1] = { it = row.it, chips = from, under = row } end
+    end
+
+    -- Does this quest open to the steps of its chain where a partner is ahead?
+    local function opens(row)
+        local item = row.it
+
+        return row.open ~= nil or not row.step and item.state ~= "other" and stepsAhead(names, S.CatchupChain(who, item.qid, item.chain)) ~= nil
     end
 
     local visible = math.floor((page.plan:GetHeight() or 200) / page.PH)
@@ -2783,6 +2810,11 @@ local function UpdateCatchup(page)
 
         r.it, r.leg = item, row.stop
         r.chainStep, r.chainTo, r.chipLine = row.step, row.to, row.chips
+        r.opens = item ~= nil and opens(row.under or row)
+
+        r.info:SetShown(item ~= nil and not row.chips)
+
+        if row.x then r.info:SetPoint("LEFT", row.x - INFO_W, 0) end
 
         r.hide:SetShown(row.header ~= nil and row.header.key == "other")
         r.hl:SetAlpha(1)
@@ -2805,7 +2837,7 @@ local function UpdateCatchup(page)
 
             fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r", levelText(item), chain and ("step %d of %d"):format(chain.at, #chain) or nil, row.why)
 
-            if row.open or chain and stepsAhead(names, chain) then setFold(r, row.open ~= nil) end
+            if r.opens then setFold(r, row.open ~= nil) end
         end
 
         fillChips(r, columns, (row.chips or not columns.most) and item, row.chips or 1)

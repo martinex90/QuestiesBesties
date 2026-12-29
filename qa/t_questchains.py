@@ -201,6 +201,21 @@ check("no errors", P.errors() == 0 and not any("snag" in str(t) for t in P.chat(
 # --- a step that another one needs as well keeps what it leads to
 check("a step that's there early because another needs it too: what follows on it is there", [str(do('return S.CatchupChain(nil, 90)[%d].name' % i)) for i in range(1, 5)] == ["Opener", "Shared", "Needs Both", "After Shared"])
 
+# --- a line with a + opens wherever you click it, the i in front of a quest opens its details
+def on_row(qid, code, line=False): return do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == %d and not r.chainStep and (r.chipLine ~= nil) == %s then %s end end' % (qid, str(line).lower(), code))
+steps_open = lambda: len([x for x in listed() if x["chain"]])
+details = lambda: do('return QuestiesBestiesDetails:IsShown() and QuestiesBestiesDetails.qid or nil')
+do('QuestiesBestiesDetails:Hide(); QuestiesBestiesDB.opts.size = nil; S.UI_Page("catchup").openChains = {}; S.UI_Update()')
+CLICK = 'r:GetScript("OnClick")(r) return true'
+on_row(63, CLICK); check("a click on a quest with a + opens its chain, not its details", steps_open() > 0 and details() is None, (steps_open(), details()))
+on_row(63, CLICK); check("and another one closes it", steps_open() == 0 and details() is None, steps_open())
+on_row(63, 'r.info:GetScript("OnClick")(r.info) return true'); check("the i opens its details, and leaves the chain as it was", details() == 63 and steps_open() == 0, details())
+do('QuestiesBestiesDetails:Hide()'); on_row(70, CLICK); check("a quest without a + opens its details", details() == 70, details()); do('QuestiesBestiesDetails:Hide()')
+check("every quest has an i, right in front of its name", do('local n = 0; for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() then if (r.it ~= nil and not r.chipLine) ~= r.info:IsShown() then return false end; if r.it and not r.chipLine then n = n + 1; local gap = r.text:GetLeft() - r.info:GetRight(); if gap < -.5 or gap > 4 then return false end end end end return n > 3'))
+do('QuestiesBestiesDB.opts.size = { 380, 700 }; S.UI_Update(); S.UI_Update()')
+on_row(63, CLICK, line=True); check("the line of chips under it does the same", steps_open() > 0 and details() is None, (steps_open(), details()))
+on_row(63, CLICK, line=True); do('QuestiesBestiesDB.opts.size = nil; S.UI_Update(); S.UI_Update()')
+
 # --- an earlier quest Questie doesn't have isn't a step
 check("a quest Questie doesn't know isn't a step", do('return S.CatchupChain(nil, 75) == nil'))
 
