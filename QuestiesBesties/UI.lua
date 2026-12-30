@@ -1,4 +1,4 @@
--- QuestiesBesties UI: one tabbed window (Catch-up / Path / Sync), Compare, Options, the small pop-ups,
+-- QuestiesBesties UI: one tabbed window (Catch-up / Path / Sync), Options, the small pop-ups,
 -- export/import box, minimap button.
 local _, S = ...
 local msg = S.msg
@@ -676,51 +676,6 @@ local function BuildPath(page)
     page.empty = page:CreateFontString(nil, "OVERLAY", S.FONT); page.empty:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -16); page.empty:SetWidth(330); page.empty:SetJustifyH("LEFT"); page.empty:SetTextColor(.56, .6, .7)
 end
 
--- The Compare tab: what differs between your log and a partner's
-local function BuildCompare(page)
-    local sf = CreateFrame("ScrollFrame", "QuestiesBestiesDiffScroll", page, "UIPanelScrollFrameTemplate")
-
-    sf:SetPoint("TOPLEFT", 0, -28); sf:SetPoint("BOTTOMRIGHT", -22, 28)
-
-    page.who = page:CreateFontString(nil, "OVERLAY", "GameFontNormal"); page.who:SetPoint("TOPLEFT", 4, -4); page.who:SetTextColor(.9, .92, 1)
-
-    local content = CreateFrame("Frame", nil, sf); content:SetSize(300, 10); sf:SetScrollChild(content)
-
-    page.content = content; page.lines = {}
-
-    local button = Button(page, "Ask for update", 100); button:SetPoint("BOTTOMLEFT", 0, 0)
-
-    button:SetScript("OnClick", function() S.RequestPartner(); S.Broadcast(true, true); msg("Asked your partners for a fresh snapshot.") end)
-
-    local b2 = Button(page, "Export log", 76); b2:SetPoint("LEFT", button, "RIGHT", 4, 0)
-
-    b2:SetScript("OnClick", function() S.UI_ShowExport() end)
-
-    local b4 = Button(page, "Import", 54); b4:SetPoint("LEFT", b2, "RIGHT", 4, 0)
-
-    b4:SetScript("OnClick", function() S.UI_ShowImport() end)
-
-    local b3 = Button(page, "Everyone", 70); b3:SetPoint("LEFT", b4, "RIGHT", 4, 0)
-
-    b3:SetScript("OnClick", function() S.UI_Everyone() end)
-
-    -- who to compare against
-    page.pick = Dropdown(page, 120, function() return S.partner and S.PartnerLabel(S.partner.name or "?") or "nobody yet" end, function()
-        local items = {}
-
-        for _, partner in ipairs(S.Partners()) do
-            if S.snaps[partner.name] then items[#items + 1] = { text = S.PartnerLabel(partner.name), checked = S.partner and S.partner.name == partner.name, func = function() S.SelectPartner(partner.name); S.UI_Update() end } end
-        end
-
-        if #items == 0 then items[1] = { text = "Nobody synced yet", disabled = true } end
-
-        return items
-    end)
-
-    page.pick:SetPoint("TOPRIGHT", 0, 0)
-    page.who:SetPoint("RIGHT", page.pick, "LEFT", -8, 0); page.who:SetJustifyH("LEFT"); page.who:SetWordWrap(false)
-end
-
 -- A checkbox tied to an option
 local function Check(parent, label, key, default, y, onchange, get)
     local checkbox = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
@@ -1119,7 +1074,7 @@ local function BuildSync(page)
         row.name = row:CreateFontString(nil, "OVERLAY", S.FONT); row.name:SetPoint("TOPLEFT", 58, -3); row.name:SetPoint("RIGHT", row.ver, "LEFT", -8, 0); row.name:SetJustifyH("LEFT"); row.name:SetWordWrap(false)
         row.st = row:CreateFontString(nil, "OVERLAY", S.FONT); row.st:SetPoint("TOPLEFT", 58, -18); row.st:SetPoint("RIGHT", row.last, "LEFT", -8, 0); row.st:SetJustifyH("LEFT"); row.st:SetTextColor(.6, .64, .74); row.st:SetWordWrap(false)
 
-        -- click: select; right-click: menu (sync on/off, compare, details...)
+        -- click: select; right-click: menu (sync on/off, details...)
         row.hit = CreateFrame("Button", nil, row); row.hit:SetPoint("TOPLEFT", 26, 0); row.hit:SetPoint("BOTTOMRIGHT", 0, 0)
 
         row.hit:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -1180,6 +1135,18 @@ local function BuildSync(page)
 
     page.syncAll:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+    -- your quest log as text, and a friend's
+    page.export = Button(page, "Export", 58); page.export:SetPoint("BOTTOMLEFT", 0, 0)
+    page.import = Button(page, "Import", 58); page.import:SetPoint("LEFT", page.export, "RIGHT", 4, 0)
+
+    for button, text in pairs({ [page.export] = "Your quest log as text. Send it to anyone, any way you like.", [page.import] = "Paste the text a friend sent you." }) do
+        button:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(self:GetText(), 1, 1, 1); GameTooltip:AddLine(text, .7, .74, .84, true); GameTooltip:Show() end)
+        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+
+    page.export:SetScript("OnClick", function() S.UI_ShowExport() end)
+    page.import:SetScript("OnClick", function() S.UI_ShowImport() end)
+
     page.autoNote = page:CreateFontString(nil, "OVERLAY", S.FONT); page.autoNote:SetPoint("BOTTOMLEFT", 4, 26); page.autoNote:SetPoint("RIGHT", -4, 0); page.autoNote:SetJustifyH("LEFT"); page.autoNote:SetJustifyV("BOTTOM"); page.autoNote:SetTextColor(.5, .55, .65); page.autoNote:SetWordWrap(true)
 end
 
@@ -1236,7 +1203,7 @@ function S.UI_PartnerTooltip(owner, partner, attention)
         GameTooltip:AddLine("They're not on your in-game friends list, in your guild or in your group, so the game won't say. Add them as a friend in game and the light turns green when they log in. Sync still works if they're online.", .7, .74, .84, true)
     end
 
-    GameTooltip:AddLine("Right-click for sync, compare, details and more.", .42, .46, .55)
+    GameTooltip:AddLine("Right-click for sync, details and more.", .42, .46, .55)
     GameTooltip:Show()
 end
 
@@ -1256,7 +1223,6 @@ function S.UI_PartnerMenu(name)
         { text = label .. (label ~= name and ("  |cff8a93a8" .. name .. "|r") or ""), isTitle = true },
         { text = "Sync now", func = function() S.SyncNow(name) end },
         { text = "Offline sync...", func = function() S.UI_Offline(name) end },
-        { text = "Compare", disabled = S.snaps[name] == nil, func = function() S.UI_Compare(name) end },
         { text = "Quest sharing...", disabled = not inGrp, func = function() if S.UI_ShareWindow then S.UI_ShareWindow(name) end end },
         { text = "Show detailed info", func = function() S.UI_PartnerInfo(name) end },
         { text = "Show in Catch-up, tooltips and log", checked = partner and S.PartnerShown(partner), func = function() if partner then toggleEye(partner) end end },
@@ -2727,7 +2693,7 @@ local function UpdateCatchup(page)
     local zones = who and S.CatchupZones(who)
 
     if not S.HasAddon("Questie") or who and not zones then
-        page.planEmpty:SetText("|cffffd100Catch-up needs Questie|r\nIt reads Questie's quest database to work out what you're missing. Install or enable Questie, then /reload. Sync and Compare work without it.")
+        page.planEmpty:SetText("|cffffd100Catch-up needs Questie|r\nIt reads Questie's quest database to work out what you're missing. Install or enable Questie, then /reload. Sync works without it.")
 
         return
     end
@@ -4183,81 +4149,6 @@ local function UpdatePath(page)
     page.tlline:SetHeight(math.max(1, shown * (page.lastGap or ROW) - 6))
 end
 
--- The next free line in the Compare tab
-local function Line(page, idx)
-    local l = page.lines[idx]
-
-    if not l then l = page.content:CreateFontString(nil, "OVERLAY", S.FONT); l:SetWidth(300); l:SetJustifyH("LEFT"); page.lines[idx] = l end
-
-    l:Show(); return l
-end
-
--- Fills the Compare tab
-local function UpdateCompare(page)
-    for _, line in ipairs(page.lines) do line:Hide() end
-
-    local d = S.Diff()
-    local y, n = -2, 0
-
-    -- Adds a line of text
-    local function add(text, r, g, b, indent)
-        n = n + 1; local l = Line(page, n); l:ClearAllPoints(); l:SetPoint("TOPLEFT", page.content, "TOPLEFT", indent or 0, y)
-        l:SetText(text); l:SetTextColor(r, g, b); y = y - (l:GetStringHeight() + 4)
-    end
-
-    local nsn = 0; for _ in pairs(S.snaps) do nsn = nsn + 1 end
-
-    page.pick:Refresh()
-
-    if not d then
-        page.who:SetText("Compare: nobody yet")
-        add("No partner data yet.", .9, .9, .9)
-        add("Add a partner in the Sync tab, or import a quest-log export.", .64, .67, .75)
-    else
-        local snap = S.partner
-
-        page.who:SetText(("You (lvl %d) vs %s (lvl %d), %s"):format(UnitLevel("player"), snap.name, snap.level, snap.source == "live" and "live" or (snap.source == "import" and "imported" or ("saved " .. ago(snap.at)))))
-
-        y = y - 2
-
-        -- A heading with its list of quests
-        local function section(title, list, fmt, r, g, b)
-            add(title .. "  (" .. #list .. ")", r, g, b)
-
-            if #list == 0 then add("nothing", .5, .55, .65, 12) end
-
-            for _, q in ipairs(list) do add(fmt(q), .85, .87, .92, 12) end
-
-            y = y - 8
-        end
-
-        -- current quest logs only; finished-quest history lives in Everyone
-        section("In their log, not yours", d.theyHave, function(quest)
-            local done = S.IsFlaggedDone(quest.qid)
-
-            return quest.title .. (quest.complete and "  |cff7ee2a2(they're ready to turn in)|r" or "") .. (done and "  |cff8a93a8(you finished it)|r" or "") end, S.AR, S.AG, S.AB)
-        section("In your log, not theirs", d.youHave, function(quest)
-            return quest.title .. (quest.complete and "  |cff7ee2a2(you're ready to turn in)|r" or "") .. (snap.completed[quest.qid] and "  |cff8a93a8(they finished it)|r" or "") end, .95, .77, .42)
-        add("Both have, different progress  (" .. #d.shared .. ")", .76, .66, 1)
-
-        if #d.shared == 0 then add("nothing", .5, .55, .65, 12) end
-
-        for _, quest in ipairs(d.shared) do
-            add(quest.title .. (quest.theyDone and not quest.youDone and "  |cff7ee2a2(they're ready to turn in)|r" or (quest.youDone and not quest.theyDone and "  |cfff3c56b(you're ready to turn in)|r" or "")), .85, .87, .92, 12)
-
-            for _, o in ipairs(quest.diff) do add("you: " .. tostring(o.you or "-") .. "   they: " .. tostring(o.they or "-"), .6, .64, .74, 24) end
-        end
-
-        y = y - 8
-
-        local ahead, behind = #d.theyFinished, #d.youFinished
-
-        add(("History: they've finished %d quest%s you haven't, you've finished %d they haven't. Everyone shows them."):format(ahead, ahead == 1 and "" or "s", behind), .5, .55, .65)
-    end
-
-    page.content:SetHeight(-y + 10)
-end
-
 -- The strip above the window. Red: a partner can't sync with you until someone updates.
 -- Amber: everything still syncs, but your copy is the older one.
 local function versionNotice()
@@ -4316,7 +4207,6 @@ function S.UI_Update()
     elseif current == "catchup" then if catchupNow() then S.Safe("the Catch-up tab", UpdateCatchup, pages.catchup) end
     end
 
-    if pages.compare and pages.compare:IsShown() then UpdateCompare(pages.compare) end
     if addWin and addWin:IsShown() and addWin.refresh then S.Safe("the Add window", addWin.refresh) end
     if pages.options and pages.options:IsShown() then
         local page = pages.options.inner
@@ -4327,27 +4217,6 @@ function S.UI_Update()
     end
 
     refreshProfile()
-end
-
--- Compare: its own window, opened from a partner's right-click menu (or /qb compare)
-local cmpWin
-
--- Opens the Compare window for a partner
-function S.UI_Compare(name)
-    if name then S.SelectPartner(name) end
-    if not cmpWin then
-        cmpWin = Window("QuestiesBestiesCompare", 370, STD_H, "Compare")
-
-        local page = CreateFrame("Frame", nil, cmpWin); page:SetPoint("TOPLEFT", 12, -38); page:SetPoint("BOTTOMRIGHT", -12, 12)
-        local inset = S.Inset(cmpWin); if inset then inset:SetPoint("TOPLEFT", 6, -30); inset:SetPoint("BOTTOMRIGHT", -6, 6); page:SetFrameLevel(inset:GetFrameLevel() + 2) end
-
-        pages.compare = page
-
-        BuildCompare(page)
-        cmpWin:HookScript("OnShow", function() S.UI_Update() end)
-    end
-
-    cmpWin:Show(); S.UI_Update()
 end
 
 -- Options: a wider window of its own, so the page has room and scales
@@ -4395,197 +4264,6 @@ end
 function S.UI_Toggle(show)
     if show == nil then show = not main:IsShown() end
     if show then main:Show(); S.UI_Tab(current) else main:Hide() end
-end
-
----------------------------------------------------------------------------
--- Everyone: one table, every quest anyone has or finished, a column per person
----------------------------------------------------------------------------
-local every
-local COLW = 78
-
--- The text and colour for one partner's cell in the Everyone window
-local function cellFor(state)
-    -- st: nil | { done=true } | { inLog=true, complete=bool, prog="3/8" }
-    if not state then return "-", .45, .48, .56 end
-    if state.done then return "done", .49, .89, .64 end
-    if state.complete then return "ready", .95, .85, .4 end
-
-    return state.prog or "in log", S.AR, S.AG, S.AB
-end
-
--- The Everyone window: every quest in anyone's log, one column per partner
-function S.UI_Everyone()
-    if not every then
-        every = Window("QuestiesBestiesEveryone", 560, 420, "Everyone's quests")
-
-        every:SetFrameStrata("HIGH")
-
-        every.sf = CreateFrame("ScrollFrame", "QuestiesBestiesEveryoneScroll", every, "UIPanelScrollFrameTemplate")
-
-        every.sf:SetPoint("TOPLEFT", 14, -70); every.sf:SetPoint("BOTTOMRIGHT", -36, 34)
-
-        every.content = CreateFrame("Frame", nil, every.sf); every.content:SetSize(500, 10); every.sf:SetScrollChild(every.content)
-
-        every.sf:SetScript("OnSizeChanged", function(self, w) every.content:SetWidth(w) end)
-
-        every.head = CreateFrame("Frame", nil, every); every.head:SetPoint("TOPLEFT", 14, -38); every.head:SetPoint("RIGHT", -36, 0); every.head:SetHeight(30)
-        every.head.bg = every.head:CreateTexture(nil, "BACKGROUND"); every.head.bg:SetAllPoints(); every.head.bg:SetColorTexture(.24, .2, .13)
-        every.head.cols = {}
-        every.rows = {}
-        every.legend = every:CreateFontString(nil, "OVERLAY", S.FONT); every.legend:SetPoint("BOTTOMLEFT", 14, 10); every.legend:SetPoint("RIGHT", -14, 0); every.legend:SetJustifyH("LEFT"); every.legend:SetTextColor(.56, .6, .7)
-
-        every.legend:SetText("|cff7ee2a2done|r  |cfff3c56bready|r (complete, not turned in)  |cff8ab8ff3/8|r in log  |cff737a88-|r never had it.   Rows: |cffff9b92red|r = someone finished it and you haven't,  |cfff3c56byellow|r = you finished it and someone hasn't.  Dim columns are logs older than a day.")
-
-        -- in the title bar beside the X, on the same layer and at the same size as the main window's Options button
-        every.refresh = Button(every.top, "Refresh", 62); every.refresh:SetPoint("RIGHT", -4, 0); every.refresh:SetScale(.85)
-
-        every.refresh:SetScript("OnClick", function() S.RequestPartner(); S.UI_Everyone() end)
-        every.right:ClearAllPoints(); every.right:SetPoint("RIGHT", every.refresh, "LEFT", -8, 0)
-        every:HookScript("OnShow", function() S.UI_Everyone() end)
-    end
-
-    -- columns: you + every partner (enabled or not) that has a log, in partner order
-    local people = { { name = S.MyName(), me = true } }
-    local listed = {}
-
-    for _, partner in ipairs(S.Partners()) do listed[partner.name] = true; if partner.on and S.snaps[partner.name] then people[#people + 1] = { name = partner.name, snap = S.snaps[partner.name] } end end
-    for n, sn in pairs(S.snaps) do if not listed[n] then people[#people + 1] = { name = n, snap = sn } end end   -- imports with no partner entry
-    for _, person in ipairs(people) do if person.snap then person.stale = person.snap.source ~= "live" and (time() - (person.snap.at or 0)) > 86400 end end
-
-    S.Refresh()
-
-    -- gather quests
-    local quests, order = {}, {}
-
-    -- Adds a quest to the table (once)
-    local function touch(qid, title)
-        if not quests[qid] then quests[qid] = { qid = qid, title = title, st = {} }; order[#order + 1] = qid end
-        if title and (not quests[qid].title or quests[qid].title:find("^Quest #")) then quests[qid].title = title end
-
-        return quests[qid]
-    end
-
-    for qid, quest in pairs(S.log) do
-        local objs = {}
-
-        if S.ObjectiveList then for _, o in ipairs(S.ObjectiveList(qid, quest.index)) do local a, b = tostring(o.text or ""):match("(%d+)%s*/%s*(%d+)"); if a then objs[#objs + 1] = a .. "/" .. b end end end
-
-        touch(qid, quest.title).st[1] = { inLog = true, complete = quest.complete, prog = #objs > 0 and table.concat(objs, " ") or nil }
-    end
-
-    for qid in pairs(S.completed) do touch(qid, S.QuestName(qid)).st[1] = { done = true } end
-    for i = 2, #people do
-        local snap = people[i].snap
-
-        for qid, quest in pairs(snap.log) do
-            local objs = {}
-
-            for _, objective in ipairs(quest.objs or {}) do local a, b = tostring(objective):match("(%d+)%s*/%s*(%d+)"); if a then objs[#objs + 1] = a .. "/" .. b end end
-
-            touch(qid, quest.title).st[i] = { inLog = true, complete = quest.complete, prog = #objs > 0 and table.concat(objs, " ") or nil }
-        end
-
-        for qid in pairs(snap.completed) do if not quests[qid] or not quests[qid].st[i] then touch(qid, nil).st[i] = { done = true } end end
-    end
-
-    -- only quests that matter: anyone has it in the log, or it's done by some but not all
-    local rows = {}
-
-    for _, qid in ipairs(order) do
-        local quest = quests[qid]
-        local anyLog, doneCount = false, 0
-
-        for i = 1, #people do local state = quest.st[i]; if state and state.inLog then anyLog = true end; if state and state.done then doneCount = doneCount + 1 end end
-
-        if anyLog or (doneCount > 0 and doneCount < #people) then
-            local me = quest.st[1]
-
-            quest.behind = (not (me and me.done)) and (function() for i = 2, #people do if quest.st[i] and quest.st[i].done then return true end end return false end)()
-            quest.ahead = (me and me.done) and (function() for i = 2, #people do if not (quest.st[i] and quest.st[i].done) then return true end end return false end)()
-            quest.title = quest.title or S.QuestName(qid)
-            rows[#rows + 1] = quest
-        end
-    end
-
-    table.sort(rows, function(a, b)
-        local ra, rb = (a.behind and 0 or a.ahead and 1 or 2), (b.behind and 0 or b.ahead and 1 or 2)
-
-        if ra ~= rb then return ra < rb end
-
-        return (a.title or "") < (b.title or "")
-    end)
-
-    -- header
-    for _, col in ipairs(every.head.cols) do col:Hide() end
-
-    -- the window grows with the number of people (up to 860 wide), then the columns narrow, so ten
-    -- partners still fit without anything running off the side
-    local np = #people
-    local W = math.max(560, math.min(860, 50 + 170 + np * COLW))
-
-    every:SetWidth(W)
-
-    local headW = W - 50
-    local COLW = math.max(44, math.min(COLW, math.floor((headW - 150) / np)))
-    local nameW = math.max(120, headW - COLW * np - 8)
-
-    for i, person in ipairs(people) do
-        local c = every.head.cols[i]
-
-        if not c then c = every.head:CreateFontString(nil, "OVERLAY", "GameFontNormal"); every.head.cols[i] = c end
-
-        c:ClearAllPoints(); c:SetPoint("LEFT", every.head, "LEFT", nameW + (i - 1) * COLW, 0); c:SetWidth(COLW); c:SetJustifyH("CENTER"); c:SetWordWrap(false)
-        c:SetText(person.me and "You" or (S.PartnerLabel(person.name) .. (person.stale and "\n|cff8891a5" .. agoShort(person.snap.at) .. "|r" or ""))); c:SetTextColor(S.TR, S.TG, S.TB); c:Show()
-    end
-
-    for i = np + 1, #every.head.cols do every.head.cols[i]:Hide() end
-
-    -- rows
-    for _, row in ipairs(every.rows) do row:Hide() end
-
-    local y = 0
-
-    for n, row in ipairs(rows) do
-        local r = every.rows[n]
-
-        if not r then
-            r = CreateFrame("Frame", nil, every.content); r:SetHeight(ROW)
-            r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
-            r.title = r:CreateFontString(nil, "OVERLAY", S.FONT); r.title:SetPoint("LEFT", 4, 0); r.title:SetJustifyH("LEFT"); r.title:SetWordWrap(false)
-            r.cells = {}
-            every.rows[n] = r
-        end
-
-        r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", 0, 0)
-        r.title:SetWidth(nameW - 8); r.title:SetText((row.behind and S.Mark("bad") or (row.ahead and S.Mark("warn") or "")) .. row.title)
-
-        if row.behind then r.bg:SetColorTexture(1, .3, .3, .12); r.title:SetTextColor(1, .75, .72)
-        elseif row.ahead then r.bg:SetColorTexture(1, .8, .2, .1); r.title:SetTextColor(1, .92, .7)
-        else r.bg:SetColorTexture(1, 1, 1, n % 2 == 0 and .03 or 0); r.title:SetTextColor(.9, .92, 1) end
-        for i = 1, #people do
-            local cell = r.cells[i]
-
-            if not cell then cell = r:CreateFontString(nil, "OVERLAY", S.FONT); r.cells[i] = cell end
-
-            cell:ClearAllPoints(); cell:SetPoint("LEFT", r, "LEFT", nameW + (i - 1) * COLW, 0); cell:SetWidth(COLW); cell:SetJustifyH("CENTER")
-
-            local t, cr, cg, cb = cellFor(row.st[i])
-
-            if people[i].stale then cr, cg, cb = cr * .55, cg * .55, cb * .55 end
-
-            cell:SetText(t); cell:SetTextColor(cr, cg, cb); cell:Show()
-        end
-
-        for i = #people + 1, #r.cells do r.cells[i]:Hide() end
-
-        r:Show()
-
-        y = y + ROW + 1
-    end
-
-    every.content:SetHeight(math.max(y, 10))
-    every.right:SetText(#rows .. " quests  |  " .. (#people - 1) .. " partner" .. (#people == 2 and "" or "s"))
-    every:Show()
 end
 
 ---------------------------------------------------------------------------
@@ -4940,7 +4618,7 @@ local function offlineImport(f)
 
     if not packed then
         if need > 0 then f.result:SetText("|cfff3c56b" .. S.Mark("warn") .. "Got part " .. got .. " of " .. need .. ".|r Paste the other part" .. (need - got == 1 and "" or "s") .. " after it (any order), then Import.")
-        else f.result:SetText("|cffff9b92" .. S.Mark("bad") .. "No offline sync string in there.|r It starts with QBO1: (a quest-log string goes in Import in the Compare window).") end
+        else f.result:SetText("|cffff9b92" .. S.Mark("bad") .. "No offline sync string in there.|r It starts with QBO1: (a quest-log string goes in Import on the Sync tab).") end
         return
     end
 
@@ -5207,7 +4885,7 @@ function S.UI_Rebuild()
 
     S.windows, S.menus = {}, {}
     main, tabs, pages, builders = nil, {}, {}, {}
-    save, box, info, share, ask, cmpWin, optWin, profWin, every, details = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+    save, box, info, share, ask, optWin, profWin, details = nil, nil, nil, nil, nil, nil, nil, nil
     addWin, invWin, offWin = nil, nil, nil
 
     if S.GuideReset then S.GuideReset() end

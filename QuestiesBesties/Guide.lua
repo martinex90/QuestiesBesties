@@ -211,7 +211,7 @@ local TIPS =
 {
     catchup = { "Catch-up", "The quests your friends did that you haven't, zone by zone. Start path turns the list into steps you can follow. For one zone, open the game's map: our tab is on its edge. The eye on the Sync tab says which friends count." },
     path = { "Path", "Your next step is on the card, with the rest listed under it. Start one on the Catch-up tab. Auto arrow points at each step in turn." },
-    sync = { "Sync", "Your partners. + Add invites a friend; they accept and your quest logs stay in step whenever you're both online. Right-click a partner for Compare, Offline sync and more." },
+    sync = { "Sync", "Your partners. + Add invites a friend; they accept and your quest logs stay in step whenever you're both online. Right-click a partner for Offline sync and more." },
 }
 
 -- Shows a one-time tip for a tab
@@ -417,7 +417,7 @@ local HELP =
         { p = "Your quest log, your finished quests (in the order you did them), and your level. The first sync sends everything; after that only changes go out. Auto sync runs at login, when a partner comes online or joins your group, and every 5 minutes. If something still looks wrong, right-click them > Sync now: you both send everything again. Sync all does that with everyone online." },
         { h = "The partner list" },
         { l = { "Eye: who you see. With it off, a partner doesn't count for Catch-up and isn't on tooltips or in the quest log. They still sync.",
-                "Right-click: Sync now, Offline sync, Compare, quest sharing, nickname, remove.",
+                "Right-click: Sync now, Offline sync, quest sharing, nickname, remove.",
                 "Online needs them on your friends list, in your guild or in your group. Otherwise it says Can't tell; sync still works." } },
         { h = "Version notices" },
         { l = { "|cfff3c56bOutdated|r: their copy is older than yours. Sync still works. Newer features may not until they update.",

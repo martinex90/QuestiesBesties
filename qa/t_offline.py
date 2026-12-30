@@ -119,6 +119,15 @@ A.S.SyncWith("Brannoc Ashvale", "quick"); sim.pump(20)
 ac = [clean(c) for c in A.chat()]
 check("a live sync after offline strings completes", any("Sync complete" in c for c in ac), ac)
 check("no Lua errors", A.errors() + B.errors() + C.errors() == 0)
+# Export and Import on the Sync tab: your quest log as text, for anyone
+press = lambda P, key: P.L.eval('function(S, key) S.UI_Toggle(true); S.UI_Tab("sync"); S.UI_Update(); S.UI_Page("sync")[key]:Click() end')(P.S, key)
+press(A, "export"); text = str(A.ev('QuestiesBestiesBoxFrame.eb:GetText()'))
+check("Export shows your quest log as text", A.ev('QuestiesBestiesBoxFrame:IsShown()') and text.startswith("QBQ1^Kaelith Emberfall"), text[:60])
+press(C, "import"); C.L.eval('function(text) QuestiesBestiesBoxFrame.eb:SetText(text); QuestiesBestiesBoxFrame.ok:Click() end')(text)
+ids = lambda P, what: P.L.eval('function(S) local out = {}; for id in pairs(' + what + ') do out[#out + 1] = id end; table.sort(out); return #out .. ":" .. table.concat(out, ",") end')(P.S)
+theirs, yours = ([ids(P, base + one) for one in ("log", "completed")] for P, base in ((C, 'S.snaps["Kaelith Emberfall"].'), (A, "S.")))
+check("Import takes it in: a partner with their quests", C.L.eval('function(S) return S.FindPartner("Kaelith Emberfall") ~= nil end')(C.S) and theirs == yours and yours[1] != "0:", (theirs, yours))
+check("and they count for Catch-up", C.L.eval('function(S) for _, name in ipairs(S.ShownPartners()) do if name == "Kaelith Emberfall" or type(name) == "table" and name.name == "Kaelith Emberfall" then return true end end return false end')(C.S))
 # removing a partner clears their offline state
 A.S.RemovePartner("Brannoc Ashvale")
 check("removing a partner clears offline state", A.ev('QuestiesBestiesDB.offline["Brannoc Ashvale"] == nil'))

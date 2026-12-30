@@ -20,5 +20,5 @@ for _, k in ipairs({ "sync", "path", "catchup", "sync" }) do
     for _, tab in ipairs({ "sync", "path", "catchup" }) do S.UI_Tab(tab); S.UI_Update() end
 end
 
-print("windows after:", #S.windows, "compare:", pcall(S.UI_Compare), "profile:", pcall(S.UI_Profile), "share:", pcall(S.UI_ShareWindow))
+print("windows after:", #S.windows, "profile:", pcall(S.UI_Profile), "share:", pcall(S.UI_ShareWindow))
 print("snags:", snag)

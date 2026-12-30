@@ -12,7 +12,7 @@ S.UI_Toggle(true)
 
 for _, tab in ipairs({ "path", "sync", "catchup" }) do S.UI_Tab(tab); S.UI_Update() end
 
-S.UI_Options(); S.UI_Compare("Brannoc Ashvale"); S.UI_PartnerInfo("Brannoc Ashvale"); S.UI_ShareWindow("Brannoc Ashvale")
+S.UI_Options(); S.UI_PartnerInfo("Brannoc Ashvale"); S.UI_ShareWindow("Brannoc Ashvale")
 
 local p = S.UI_OptionsPage
 

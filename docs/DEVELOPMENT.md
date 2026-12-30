@@ -106,7 +106,7 @@ All Lua in `QuestiesBesties/` and `qa/` follows one style:
 
 ## How it works, version by version
 
-Syncs quest logs between any number of partners, compares them, plans what to catch up on (Catch-up, through Questie), walks you along that path with a TomTom arrow, a Path checklist and a map of its own, and shows partner quest status on tooltips and in the quest log.
+Syncs quest logs between any number of partners, plans what to catch up on (Catch-up, through Questie), walks you along that path with a TomTom arrow, a Path checklist and a map of its own, and shows partner quest status on tooltips and in the quest log.
 
 - Folder `QuestiesBesties`. Load order: Libs (LibStub, ChatThrottleLib, LibDeflate), Core.lua (data, sync, offline sync, path engine, slash), Theme.lua (skin, fonts, tabs), Viewer.lua (tab on the game's map, small zone maps), UI.lua (windows, tabs, Options, menus), Status.lua (partner quest status on tooltips and quest log), Catchup.lua (Catch-up planner), Guide.lua (welcome, tour, tips, Help), Bindings.xml, Media.
 - **Names (1.0.0):** everything visible says QuestiesBesties, and so do the code names: saved data, frames (`QuestiesBesties*`), keybinds (`QUESTIESBESTIES_*`) and the global `QuestiesBesties`. Commands are `/qb`, `/besties` and `/questiesbesties`.
@@ -116,7 +116,7 @@ Syncs quest logs between any number of partners, compares them, plans what to ca
 - **Partner quest status (5.32, Status.lua):** under each quest title Questie adds to a mob/object/item tooltip, a line per state (nothing if no partner started it). In the quest log, a block under the quest title. Data comes from synced snaps (`S.snaps[name].log` / `.completed`). Tooltips: titles matched by name (Questie's "[37]" prefix stripped), tagged so they're never added twice; hooks `GameTooltip:Show` and TooltipDataProcessor post-calls.
 - **Map pin tooltips (5.33):** Questie's world map and minimap pins render into GameTooltip (`MapIconTooltip.lua`, rows via `TooltipLayout`), with each quest title led by a texture: its blank spacer `|TInterface\Minimap\UI-bonusobjectiveblob-inside.blp:1:<w>|t` or the reputation icon. The title matcher strips `|T..|t` and `|A..|a`; the status line reuses the spacers.
 - Questie's source is on the PC (`AddOns\Questie`); stage files from it to check formats instead of guessing.
-- **Nicknames and partner info (5.35):** right-click a partner in the Sync list for Set nickname / Clear nickname / Compare / Remove. `SterlingQuestDB.nicknames[charName]`; `S.PartnerLabel(name)` = your nickname, else their chosen profile name, else character first name.
+- **Nicknames and partner info (5.35):** right-click a partner in the Sync list for Set nickname / Clear nickname / Remove. `SterlingQuestDB.nicknames[charName]`; `S.PartnerLabel(name)` = your nickname, else their chosen profile name, else character first name.
 - **Partner status only covers the Sync list (5.34):** never yourself; saved snapshots of anyone not in the Sync list are dropped at login.
 - **Bug fixed in 5.35:** 5.32's `S.PartnerStatus(qid)` in Status.lua overwrote Core's `S.PartnerStatus(name)` (online check). Quest status is now `S.QuestPartnerStatus`. Lesson: grep for an `S.` name before defining it in a new file.
 - Character names on Forever can have spaces ("Kaelith Emberfall", "Brannoc Ashvale").
@@ -153,7 +153,7 @@ Syncs quest logs between any number of partners, compares them, plans what to ca
 - **6.0 (Nov 13, released on GitHub, tested in game by the author):**
   - **Older-version marking:** a partner on an older Sterling shows "v5.42 (older)" in red on their row, and the hover card says to update in WowUp. A newer one shows amber "(newer)". `S.CompareVer(a, b)` compares part by part (5.42 < 5.83 < 6.0).
   - **Window layering:** every `Window()` is `SetToplevel(true)` and calls `Raise()` on show and mouse down.
-  - **HookScript on windows:** Options, Compare, Profile and Everyone used `SetScript("OnShow")`, which wiped the placement hook. Now `HookScript`.
+  - **HookScript on windows:** Options and Profile used `SetScript("OnShow")`, which wiped the placement hook. Now `HookScript`.
   - **Side window placement (`S.PlaceSide(w)`):**
     - Runs when a side window or the main window opens.
     - A spot you dragged a window to is always kept.
@@ -211,7 +211,7 @@ Syncs quest logs between any number of partners, compares them, plans what to ca
   - **Reset all settings:** `S.ResetSettings()` clears options and window positions, keeps partners and data.
   - **Combat:** pop-ups (invite, welcome, tips, tour) wait for `PLAYER_REGEN_ENABLED` (`S.AfterCombat`); the Catch-up list rebuilds at most every 3 seconds in a fight; the tooltip hook is wrapped so an error can't leave it switched off.
   - **Layout rules (found by measuring every window):**
-    - Windows with a sunken panel (main, Options, Compare, Profile, Help, Welcome): content 12 from the sides, 38 from the top, 12 from the bottom.
+    - Windows with a sunken panel (main, Options, Profile, Help, Welcome): content 12 from the sides, 38 from the top, 12 from the bottom.
     - Small dialogs and tool windows: 14 from the sides, buttons 10 from the bottom; pop-up buttons are a centred pair.
     - Bottom button rows: 21 high, 4 apart, on the same baseline in every tab.
     - Any text beside a button gets a right anchor and `SetWordWrap(false)`, so a wider font truncates instead of overlapping.
@@ -221,7 +221,7 @@ Syncs quest logs between any number of partners, compares them, plans what to ca
     - **See-through while you move** (`fade` in UI.lua): `PLAYER_STARTED_MOVING` starts it, `opts.moveAlpha` (Options > General, 50%) is how far, the lower one of it and Window opacity counts. The window under the cursor stays as it is, like the game's own map, and so do Path's small card and pop-ups that ask something. Dragging the slider shows it. `qa/t_movefade.py`.
     - Title bar: title left; version, Help and Options right-aligned; a long title is cut short.
     - Options: every control and label starts 4 in; section titles sit 8 inside their bar.
-    - With more than 6 partners the "N more" line sits under the list (it used to land on + Add). The Everyone window widens and narrows its columns up to 10 partners.
+    - With more than 6 partners the "N more" line sits under the list (it used to land on + Add). There are no Compare and Everyone windows any more: Catch-up with everybody's chips says the same and more. Export and Import (the quest log as text) are on the Sync tab.
   - **Test harness (in `qa/`):** `wow.lua` is a stub with real geometry (anchors, scale, visibility, scroll children); `sim.py` loads the addon from its toc with the real libraries and wires any number of players together; `audit.lua` reports overlaps, things outside the window, text cut off, tight buttons and ambiguous anchors; `render.py` draws rough previews (`python3 qa/shots.py`). `run.py` runs everything: sync, offline, packing, ten partners, guide, smoke, 6.29 interop, layout at normal and 25% wider fonts in both looks, the 19 older scenario files, and a lint.
 - **0.2.31 (Nov 14, released): stops the repeated full syncs.** the author's Sync tab showed 8 full copies out in one session; a simulated idle hour gave 15 full copies and 367 messages (now 1 and 66). `qa/t_resync.py` covers it.
   - Cause 1: `FRIENDLIST_UPDATE` / `GUILD_ROSTER_UPDATE` with the list momentarily empty counted as "went offline", which called `S.ResetSync` and cleared `pinged`, so the next contact sent the whole log again. Now the sync state is kept (the receiver's SINCE sorts out anything missed) and a partner only counts as "came online" after 3 minutes of looking offline (`S.offSince`).

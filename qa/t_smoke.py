@@ -24,7 +24,7 @@ for run, cb, tomtom in (("plain", False, True), ("no TomTom", False, False), ("c
     do('''S.UI_Toggle(true)
       for _, tab in ipairs({ "path", "sync", "catchup" }) do S.UI_Tab(tab); S.UI_Update() end
       S.CatchupStart("Brannoc Ashvale", 500)
-      S.UI_Options(); S.UI_Compare("Brannoc Ashvale"); S.UI_PartnerInfo("Brannoc Ashvale"); S.UI_ShareWindow("Brannoc Ashvale"); S.UI_Profile(); S.UI_AddPartner(); S.UI_Everyone()
+      S.UI_Options(); S.UI_PartnerInfo("Brannoc Ashvale"); S.UI_ShareWindow("Brannoc Ashvale"); S.UI_Profile(); S.UI_AddPartner()
       S.UI_Offline("Brannoc Ashvale"); S.UI_Help("start"); S.UI_Welcome(); S.UI_ShowExport("log"); S.UI_ShowImport()''')
     res = do('''
       local skip = { ["Reset check-offs"] = true, ["Remove"] = true, ["Delete"] = true, ["Reset counters"] = true, ["Stop following"] = true, ["Sure?"] = true, ["Discard"] = true, ["Apply"] = true, ["Reset"] = true, ["Clear"] = true }

@@ -1,4 +1,4 @@
--- QuestiesBesties: quest state, compare, live sync, and the path engine.
+-- QuestiesBesties: quest state, live sync, and the path engine.
 -- Based on Sterling Quest Sync by Sterling (MIT license, see LICENSE).
 local ADDON, S = ...
 
@@ -474,7 +474,7 @@ function S.MapName(map)
 end
 
 ---------------------------------------------------------------------------
--- Snapshot (quest log only) for Compare
+-- Your quest log as text: what a sync sends, and Export and Import
 ---------------------------------------------------------------------------
 local function clean(s) return (tostring(s or ""):gsub("[|;,~%^:]", " ")) end
 
@@ -660,64 +660,8 @@ function S.ImportString(str)
     if not S.AddPartner(snap.name, false) then return end
 
     S.StoreSnap(snap.name, snap, str)
-    S.SelectPartner(snap.name)
     msg("Imported " .. snap.name .. "'s quest log (level " .. snap.level .. ").")
     S.UI_Update()
-end
-
----------------------------------------------------------------------------
--- Compare
----------------------------------------------------------------------------
-function S.Diff()
-    local snap = S.partner
-
-    if not snap then return nil end
-
-    S.Refresh()
-
-    local d = { theyHave = {}, youHave = {}, theyFinished = {}, youFinished = {} }
-
-    for qid, quest in pairs(snap.log) do
-        if not S.log[qid] then d.theyHave[#d.theyHave + 1] = { qid = qid, title = quest.title, complete = quest.complete } end
-    end
-
-    for qid, quest in pairs(S.log) do
-        if not snap.log[qid] then d.youHave[#d.youHave + 1] = { qid = qid, title = quest.title, complete = quest.complete } end
-    end
-
-    for qid in pairs(snap.completed) do
-        if not S.IsFlaggedDone(qid) then d.theyFinished[#d.theyFinished + 1] = { qid = qid, title = S.QuestName(qid), inLog = S.log[qid] ~= nil } end
-    end
-
-    for qid in pairs(S.completed) do
-        if not snap.completed[qid] then d.youFinished[#d.youFinished + 1] = { qid = qid, title = S.QuestName(qid), inLog = snap.log[qid] ~= nil } end
-    end
-
-    d.shared = {}
-
-    for qid, quest in pairs(S.log) do
-        local theirQuest = snap.log[qid]
-
-        if theirQuest then
-            local mine = {}
-
-            for _, o in ipairs(S.ObjectiveList(qid, quest.index)) do mine[#mine + 1] = clean(o.text):gsub("%s+", " ") end
-
-            local diff = {}
-
-            for i = 1, math.max(#mine, #(theirQuest.objs or {})) do
-                local a, b = mine[i], theirQuest.objs and theirQuest.objs[i]
-
-                if a ~= b and (a or b) then diff[#diff + 1] = { you = a, they = b } end
-            end
-
-            if #diff > 0 or quest.complete ~= theirQuest.complete then d.shared[#d.shared + 1] = { qid = qid, title = quest.title, youDone = quest.complete, theyDone = theirQuest.complete, diff = diff } end
-        end
-    end
-
-    for _, list in pairs(d) do table.sort(list, function(a, b) return a.title < b.title end) end
-
-    return d
 end
 
 ---------------------------------------------------------------------------
@@ -978,9 +922,6 @@ function S.RemovePartner(name, byYou)
 
     S.FreshCount(name)
 
-    if QuestiesBestiesDB.compareWith and sameName(QuestiesBestiesDB.compareWith, name) then QuestiesBestiesDB.compareWith = nil end
-
-    S.SelectPartner(nil)
 end
 
 -- Keeps a partner's quest log after a sync, and tells the windows to update
@@ -1001,29 +942,6 @@ function S.StoreSnap(name, snap, str)
 
     QuestiesBestiesDB.snaps = QuestiesBestiesDB.snaps or {}
     QuestiesBestiesDB.snaps[name] = str
-end
-
--- Pick which partner the Compare tab looks at. nil = best available (selected, else first live, else any).
-function S.SelectPartner(name)
-    if name then QuestiesBestiesDB.compareWith = shortName(name) end
-
-    local want = QuestiesBestiesDB.compareWith
-
-    if want and S.snaps[want] then S.partner = S.snaps[want] return S.partner end
-
-    local best
-
-    for _, partner in ipairs(S.Partners()) do
-        local snap = S.snaps[partner.name]
-
-        if snap and (not best or (snap.source == "live" and best.source ~= "live")) then best = snap end
-    end
-
-    if not best then for _, snap in pairs(S.snaps) do best = best or snap end end
-
-    S.partner = best
-
-    return best
 end
 
 -- Is this person in your party or raid?
@@ -2098,7 +2016,6 @@ function S.ApplyFull(short, whole, sender, source)
     if not S.AddPartner(short) then return nil end
 
     S.StoreSnap(short, snap, whole)
-    S.SelectPartner(nil)
 
     return snap, first
 end
@@ -2143,7 +2060,6 @@ function S.ApplyDelta(short, whole)
     snap.level = level or snap.level; snap.seq = seq; snap.at = time(); snap.label = f[7] ~= "" and f[7] or snap.label
 
     S.StoreSnap(short, snap, S.SnapshotToString(snap))
-    S.SelectPartner(nil)
 
     local nc = 0
 
@@ -3862,8 +3778,6 @@ frame:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4)
             if snap then snap.source = "saved"; snap.name = name; S.snaps[name] = snap end
         end
 
-        S.SelectPartner(nil)
-
         S.Safe("window", S.UI_Init)
 
         return
@@ -4245,7 +4159,6 @@ SlashCmdList.QUESTIESBESTIES = function(input)
     elseif cmd == "hide" then S.UI_Toggle(false)
     elseif cmd == "export" then S.UI_ShowExport()
     elseif cmd == "import" then S.UI_ShowImport()
-    elseif cmd == "diff" or cmd == "compare" then S.UI_Compare()
     elseif cmd == "map" then S.UI_PathMap()
     elseif cmd == "add" then if S.UI_AddPartner then S.UI_AddPartner() end
     elseif cmd == "invite" then if rest ~= "" then S.Invite(rest) else msg("Use /qb invite Name") end
@@ -4256,7 +4169,6 @@ SlashCmdList.QUESTIESBESTIES = function(input)
         elseif sub == "remove" or sub == "del" then S.RemovePartner(who, true); msg("Removed " .. who .. "."); S.UI_Update()
         elseif sub == "off" then S.AddPartner(who, false); msg(who .. ": sync off.")
         elseif sub == "on" then S.AddPartner(who, true); msg(who .. ": sync on.")
-        elseif sub == "compare" then S.SelectPartner(who); msg("Compare tab now shows " .. who .. "."); S.UI_Update()
         elseif rest ~= "" then
             if S.AddPartner(rest, true) then
                 msg("Added partner " .. rest .. ". Your quests sync quietly whenever you're both online (add them as a friend so it can tell).")
@@ -4270,7 +4182,7 @@ SlashCmdList.QUESTIESBESTIES = function(input)
 
             for _, partner in ipairs(S.Partners()) do list[#list + 1] = partner.name .. (partner.on and "" or " (off)") .. (S.PartnerOnline(partner.name) and " online" or " offline") end
 
-            msg("Partners: " .. (#list > 0 and table.concat(list, ", ") or "none") .. ".  /qb partner Name | remove Name | on/off Name | compare Name | clear")
+            msg("Partners: " .. (#list > 0 and table.concat(list, ", ") or "none") .. ".  /qb partner Name | remove Name | on/off Name | clear")
         end
     elseif cmd == "since" then
         local who, n = rest:match("^(%S+)%s+(%S+)$")
@@ -4337,6 +4249,6 @@ SlashCmdList.QUESTIESBESTIES = function(input)
 
         S.UI_Update()
     else
-        msg("Commands: /qb | help | tour | export | import | compare | map | add | partner Name | invite Name | offline Name | sync | path | path clear | done | undo | reset | send | scale | lock | options | minimap")
+        msg("Commands: /qb | help | tour | export | import | map | add | partner Name | invite Name | offline Name | sync | path | path clear | done | undo | reset | send | scale | lock | options | minimap")
     end
 end

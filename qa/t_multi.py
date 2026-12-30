@@ -80,10 +80,6 @@ for i, n in enumerate(names[1:]):
 sim.pump(15)
 got = sum(1 for i, n in enumerate(names[1:]) if me.L.eval('function(S, n, q) return S.snaps[n].completed[q] == true end')(me.S, n, 9000 + i))
 check("a change from each of ten partners at once all arrive", got == 10, got)
-# Everyone window with 11 columns
-me.L.eval('function(S) S.UI_Everyone() end')(me.S)
-out = me.L.eval('function() return table.concat(AUDIT(QuestiesBestiesEveryone, "everyone x10"), "\\n") end')()
-print("   everyone window findings:", out.replace("\n", " | ")[:400] or "none")
 tot = sum(p.errors() for p in P.values()) + x.errors()
 check("no Lua errors on any of the 12 clients", tot == 0, tot)
 snags = [clean(c) for p in list(P.values()) + [x] for c in p.L.globals().CHAT.values() if "snag" in c]
