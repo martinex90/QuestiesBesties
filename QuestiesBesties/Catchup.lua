@@ -8,6 +8,7 @@
 --   S.CatchupStart(partner, zone)  turns the plan into a Path (pick-ups, then turn-ins)
 --   S.CatchupNext()                where to go once that path is finished
 --   S.ALL_ZONES as the zone        one path through every zone, worked out over a few frames
+--   S.CatchupTheirs(who)           the quests you did and they didn't, zone by zone
 --   S.ShareCandidates(partner)     what they could share with you, and you with them, when grouped
 local ADDON, S = ...
 local msg = S.msg
@@ -647,8 +648,8 @@ function S.QuestLevelColor(level)
 end
 
 -- Marks the listed quests this one needs first, all the way up its chain. Every quest of preQuestGroup is needed;
--- any one of preQuestSingle will do, so none of those once you've done one.
-local function markNeeded(qid, listed, needed, depth)
+-- any one of preQuestSingle will do, so none of those once you've done one. completed: a partner's finished quests, to go by those.
+local function markNeeded(qid, listed, needed, depth, completed)
     if depth > 30 then return end
 
     local grp, pre = Q(qid, "preQuestGroup"), Q(qid, "preQuestSingle")
@@ -658,7 +659,7 @@ local function markNeeded(qid, listed, needed, depth)
     if type(pre) == "table" then
         local doneOne = false
 
-        for _, preQid in ipairs(pre) do if preQid > 0 and S.IsFlaggedDone(preQid) then doneOne = true end end
+        for _, preQid in ipairs(pre) do if preQid > 0 and (completed and completed[preQid] or not completed and S.IsFlaggedDone(preQid)) then doneOne = true end end
 
         if not doneOne then for _, preQid in ipairs(pre) do wants[#wants + 1] = preQid end end
     end
@@ -667,7 +668,7 @@ local function markNeeded(qid, listed, needed, depth)
         if preQid > 0 and listed[preQid] and not needed[preQid] then
             needed[preQid] = true
 
-            markNeeded(preQid, listed, needed, depth + 1)
+            markNeeded(preQid, listed, needed, depth + 1, completed)
         end
     end
 end
@@ -2874,6 +2875,20 @@ local function theirRaceOK(qid, race)
     return false
 end
 
+-- Why a quest is over for a partner who never did it: they have or did one that comes after it, or one that replaces it. nil when it isn't.
+local function overFor(qid, snap)
+    for _, field in ipairs({ "nextQuestInChain", "breadcrumbForQuestId" }) do
+        local later = Q(qid, field)
+
+        if later and later ~= 0 and snap.completed[later] then return "they already did " .. name(later) end
+        if later and later ~= 0 and snap.log[later] then return "they already have " .. name(later) end
+    end
+
+    local others = Q(qid, "exclusiveTo")
+
+    if type(others) == "table" then for _, other in ipairs(others) do if snap.completed[other] or snap.log[other] then return "they did " .. name(other) .. " instead" end end end
+end
+
 -- Does a quest's requirements look met for a partner, going by their snapshot, class and race?
 local function theirDoable(qid, snap, classToken, raceToken)
     if not classOK(qid, classToken) then return false, classText(qid) or "wrong class" end
@@ -2882,13 +2897,9 @@ local function theirDoable(qid, snap, classToken, raceToken)
     -- their professions aren't synced, so it says what the quest takes instead of guessing that they have it
     if type(Q(qid, "requiredSkill")) == "table" then return false, "Requires: " .. (professionText(qid, true) or "needs a profession"):gsub("^needs ", "") end
 
-    -- it's gone once they've the quest after it, or the one it only leads to
-    for _, field in ipairs({ "nextQuestInChain", "breadcrumbForQuestId" }) do
-        local later = Q(qid, field)
+    local over = overFor(qid, snap)
 
-        if later and later ~= 0 and snap.completed[later] then return false, "they already did " .. name(later) end
-        if later and later ~= 0 and snap.log[later] then return false, "they already have " .. name(later) end
-    end
+    if over then return false, over end
 
     -- some are only there while another quest is in the log
     local parent = Q(qid, "parentQuest")
@@ -2924,10 +2935,6 @@ local function theirDoable(qid, snap, classToken, raceToken)
 
     if crumb then return false, "Requires: " .. name(crumb), crumb end
 
-    local ex = Q(qid, "exclusiveTo")
-
-    if type(ex) == "table" then for _, eq in ipairs(ex) do if snap.completed[eq] or snap.log[eq] then return false, "they did " .. name(eq) .. " instead" end end end
-
     return true
 end
 
@@ -2956,6 +2963,157 @@ function S.CatchupCan(who, qid)
     end
 
     return unpack(known[qid], 1, 3)
+end
+
+---------------------------------------------------------------------------
+-- What your partners still need: the quests you did and they didn't
+---------------------------------------------------------------------------
+-- Is a quest out of reach for a partner whatever they do first, as far as we know? Another class or race, a profession (theirs aren't
+-- synced), over for them, a holiday that isn't on, or behind a quest like that. memo keeps the answers for one partner.
+local function neverFor(qid, snap, class, race, memo, depth)
+    if snap.completed[qid] or snap.log[qid] or depth > 30 then return false end
+    if memo[qid] ~= nil then return memo[qid] end
+
+    memo[qid] = false     -- for a circle in the data
+
+    local never = not classOK(qid, class) or not theirRaceOK(qid, race) or type(Q(qid, "requiredSkill")) == "table" or overFor(qid, snap) ~= nil
+        or doable(qid) == false and briefReason((whyNot(qid))) == "event inactive"
+
+    local pre, grp = Q(qid, "preQuestSingle"), Q(qid, "preQuestGroup")
+
+    if not never and type(pre) == "table" and #pre > 0 then
+        never = true
+
+        for _, preQid in ipairs(pre) do never = never and neverFor(preQid, snap, class, race, memo, depth + 1) end
+    elseif not never and type(grp) == "table" then
+        for _, entry in ipairs(grp) do
+            local preQid = math.abs(entry)
+
+            never = never or neverFor(preQid, snap, class, race, memo, depth + 1) and not (entry > 0 and replacedByDone(preQid, snap.completed))
+        end
+    end
+
+    memo[qid] = never
+
+    return never
+end
+
+-- Puts quests in order: the lowest level first, and what follows on a quest right after it. root = the quest one follows on, all the way back
+local function inChains(items)
+    local byId, after, first, out, seen = {}, {}, {}, {}, {}
+
+    table.sort(items, function(a, b)
+        if a.level ~= b.level then return a.level < b.level end
+        if a.qlevel ~= b.qlevel then return a.qlevel < b.qlevel end
+        if a.name ~= b.name then return a.name < b.name end
+
+        return a.qid < b.qid
+    end)
+
+    for _, item in ipairs(items) do byId[item.qid] = item end
+
+    for _, item in ipairs(items) do
+        local before
+
+        eachEarlier(item.qid, EARLIER, function(preQid) before = before or byId[preQid] and preQid end)
+
+        local list = first
+
+        if before then after[before] = after[before] or {}; list = after[before] end
+
+        list[#list + 1] = item
+    end
+
+    -- Adds a quest and what follows on it
+    local function add(item, root)
+        if seen[item.qid] then return end
+
+        seen[item.qid] = true; out[#out + 1] = item; item.root = root
+
+        for _, following in ipairs(after[item.qid] or {}) do add(following, root) end
+    end
+
+    for _, item in ipairs(first) do add(item, item.qid) end
+    for _, item in ipairs(items) do add(item, item.qid) end     -- quests that need each other
+
+    return out
+end
+
+-- What S.CatchupTheirs found out last: { stamp =, zones = }
+local theirs = {}
+
+-- The quests you did that at least one of these partners still needs, zone by zone: { { key =, map =, name =, levels =, quests = { items like
+-- the ones in a plan, with the state "done" }, need = { [partner] = how many of them } }, ... } by name. For each partner without what's
+-- out of reach for them and what's grey for them, unless something that isn't grey needs it first.
+function S.CatchupTheirs(who)
+    if not S.HasQuestie() then return {} end
+
+    S.Refresh()
+
+    local people, stamp = {}, { who or "", myStamp() }
+
+    for i, one in ipairs(S.CatchupMembers(who)) do
+        local snap, partner = S.snaps[one], S.FindPartner(one)
+
+        people[i] = { name = one, snap = { completed = snap.completed or {}, log = snap.log or {} }, level = snap.level or 0, class = partner and partner.class,
+            race = S.PartnerLooks(partner) or partner and partner.race }
+
+        stamp[#stamp + 1] = table.concat({ tostring(snap), snap.seq or 0, people[i].level, people[i].class or "", people[i].race or "" }, ":")
+    end
+
+    stamp = table.concat(stamp, "|")
+
+    if theirs.stamp == stamp then return theirs.zones end
+
+    local byPlace, zones = {}, {}
+
+    for _, one in ipairs(people) do
+        local range = one.level > 0 and (askRange(UnitQuestTrivialLevelRange, one.name) or greyRange())
+        local listed, grey, needed, memo = {}, {}, {}, {}
+
+        for qid in pairs(S.completed) do
+            if not one.snap.completed[qid] and Q(qid, "name") and not neverFor(qid, one.snap, one.class, one.race, memo, 0) then
+                listed[qid] = true
+
+                if range and not one.snap.log[qid] and isGrey(qid, one.level, range) then grey[qid] = true end
+            end
+        end
+
+        if next(grey) then for qid in pairs(listed) do if not grey[qid] then markNeeded(qid, listed, needed, 0, one.snap.completed) end end end
+
+        for qid in pairs(listed) do
+            local area = (needed[qid] or not grey[qid]) and zoneOf(qid)
+
+            if area then
+                local map = uiMapFor(area)
+                local place = map or -area
+                local zone = byPlace[place]
+
+                if not zone then
+                    zone = { key = area, map = map, name = S.CatchupZoneName(area), quests = {}, need = {}, has = {} }
+                    byPlace[place] = zone; zones[#zones + 1] = zone
+                end
+
+                zone.need[one.name] = (zone.need[one.name] or 0) + 1
+
+                if not zone.has[qid] then
+                    zone.has[qid] = true
+                    zone.quests[#zone.quests + 1] = { qid = qid, name = name(qid), level = Q(qid, "requiredLevel") or 0, qlevel = Q(qid, "questLevel") or 0, zone = zone.name, state = "done" }
+                end
+            end
+        end
+    end
+
+    for _, zone in ipairs(zones) do
+        zone.quests = inChains(zone.quests)
+        zone.levels = levelSpan(zone.quests, function(item) return item.qlevel end, UnitLevel("player") or 0)
+    end
+
+    table.sort(zones, function(a, b) return a.name < b.name end)
+
+    theirs = { stamp = stamp, zones = zones }
+
+    return zones
 end
 
 -- Quests either of you could share with the other while grouped. Your two hide options for Catch-up count here too:

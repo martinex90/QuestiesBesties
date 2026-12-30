@@ -453,6 +453,8 @@ local HELP =
         { p = "\"Step 2 of 4\" means the quest is part of a chain. A + at the end of the line means a partner is ahead of you in it: click the line to see the steps they did, or are on, that you haven't done." },
         { h = "Several partners" },
         { p = "Everyone with the eye on (Sync tab) counts: the list has every quest at least one of them did." },
+        { h = "What your friends still need" },
+        { p = "Tick Show my completed quests: the quests you've done that they haven't join the list, in their own zone. The line of a zone says how many each of them still needs there. Your path stays the same." },
         { h = "Path order" },
         { l = { "Shortest: the shortest walk from where you stand, picking up before doing before turning in.",
                 "Their order: the order your partner finished them in, when only one has the eye on." } },

@@ -2005,6 +2005,7 @@ local STATE_COLOR =
 }
 
 STATE_COLOR.ready = STATE_COLOR.log
+STATE_COLOR.need = STATE_COLOR.cannot     -- on a zone's line: how many quests they still need there
 
 -- What the marks mean
 local LEGEND = { { "|T" .. MARK_ICON.done.file .. ":16|t", "turned in", "done" }, { "3/8", "in the log, 3 of 8 done", "log" }, { "|T" .. MARK_ICON.ready.file .. ":16|t", "in the log, ready to turn in", "ready" },
@@ -2082,9 +2083,26 @@ local function BuildCatchup(page)
     local y = 0
 
     -- how many quests there are to go
-    page.summary = page:CreateFontString(nil, "OVERLAY", S.FONT); page.summary:SetPoint("TOPLEFT", S.BESIDE_PORTRAIT, -5); page.summary:SetPoint("RIGHT", -4, 0); page.summary:SetJustifyH("LEFT"); page.summary:SetTextColor(.7, .74, .84); page.summary:SetWordWrap(false)
+    page.summary = page:CreateFontString(nil, "OVERLAY", S.FONT); page.summary:SetPoint("TOPLEFT", S.BESIDE_PORTRAIT, -5); page.summary:SetJustifyH("LEFT"); page.summary:SetTextColor(.7, .74, .84); page.summary:SetWordWrap(false)
 
     page:HookScript("OnShow", function() page.here = nil end)
+
+    -- adds the quests you did that a partner still needs, zone by zone
+    page.mine = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate"); page.mine:SetSize(22, 22)
+    page.mine.text = page.mine:CreateFontString(nil, "OVERLAY", S.FONT); page.mine.text:SetPoint("LEFT", page.mine, "RIGHT", 1, 0); page.mine.text:SetText("Show my completed quests"); page.mine.text:SetTextColor(.84, .86, .92)
+
+    local mineW = math.ceil(page.mine.text:GetStringWidth()) + 5
+
+    page.mine:SetPoint("TOPRIGHT", -mineW, 1); page.mine:SetHitRectInsets(0, -mineW, 0, 0)
+    page.summary:SetPoint("RIGHT", page.mine, "LEFT", -4, 0)
+    page.mine:SetScript("OnClick", function(self) QuestiesBestiesDB.opts.catchupMine = self:GetChecked() and true or false; S.UI_Update() end)
+    page.mine:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine("Show my completed quests", 1, 1, 1)
+        GameTooltip:AddLine("Adds the quests you've done that your friends still need. A zone's line says how many.", .56, .6, .7, true)
+        GameTooltip:Show()
+    end)
+
+    page.mine:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- hovering it says what the marks and colours on the chips mean
     page.legend = CreateFrame("Frame", nil, page); page.legend:SetAllPoints(page.summary)
@@ -2266,9 +2284,10 @@ end
 
 -- Measures the chips that say how far everyone is with the quests in a list: yours first, then the partners'. Each is as wide as the
 -- widest one under it, so a partner is in the same place under every quest. When they don't fit on one line they're all as wide.
--- items: the quests in the list. Returns { names = the partners, heads = their names on the chips, widths =, at = where each starts
+-- items: the quests in the list. need: the most quests a partner still needs in a zone, by name, for the numbers on its line, or nil.
+-- Returns { names = the partners, heads = their names on the chips, widths =, at = where each starts
 -- on its line, both in that order, per = how many on a line, total = how wide a line is }
-local function chipColumns(parent, room, items)
+local function chipColumns(parent, room, items, need)
     local names = S.CatchupMembers(S.CatchupWho())
     local heads, needs = chipParts(parent, names)
     local columns = { names = names, heads = heads, widths = {}, at = {}, per = #names + 1, total = -CHIP_GAP }
@@ -2283,6 +2302,8 @@ local function chipColumns(parent, room, items)
 
             if state == "log" then width = math.max(width, needs(head, state, progress)) end
         end
+
+        if name and need and need[name] then width = math.max(width, needs(head, "log", tostring(need[name]))) end
 
         columns.at[i], columns.widths[i] = columns.total + CHIP_GAP, width
         columns.total = columns.total + CHIP_GAP + width; widest = math.max(widest, width)
@@ -2300,8 +2321,8 @@ end
 
 -- The chips on the Catch-up tab. They're on the quest's own line when that leaves enough room for its name, else on lines of their own
 -- under it. Adds most = how many on a line of their own, or nil on the quest's line, and width = what the quest's line loses to them.
-local function listChips(page, items)
-    local columns = chipColumns(page, page.plan:GetWidth() - 10 - CHIP_X - 4, items)
+local function listChips(page, items, need)
+    local columns = chipColumns(page, page.plan:GetWidth() - 10 - CHIP_X - 4, items, need)
     local fits = columns.per > #columns.names and columns.total + 8 <= rowRoom(page) - TEXT_X - NAME_ROOM
 
     columns.most = not fits and columns.per or nil
@@ -2315,7 +2336,7 @@ local function setMark(chip, state, progress, color)
     local icon = MARK_ICON[state]
 
     chip.icon:SetShown(icon ~= nil)
-    chip.mark:SetText(icon and "" or state == "log" and (progress or "log") or "-"); chip.mark:SetTextColor(color[1], color[2], color[3])
+    chip.mark:SetText(icon and "" or state == "need" and progress or state == "log" and (progress or "log") or "-"); chip.mark:SetTextColor(color[1], color[2], color[3])
 
     if not icon then return end
 
@@ -2361,6 +2382,8 @@ local CHIP_SAYS =
     cannot = { "This quest isn't available to %s.", "This quest isn't available to %s." },
     because = { "This quest isn't available to %s: %s.", "This quest isn't available to %s: %s." },
     unknown = { "%s hasn't started this quest.", "%s haven't started this quest." },
+    need = { "%s still needs %s quests here that you've done." },
+    needOne = { "%s still needs %s quest here that you've done." },
 }
 
 -- What somebody (nil = you) still has to do for a quest in their log, as the game writes it: "0/30 Undead Ravager slain"
@@ -2411,6 +2434,8 @@ end
 local function chipTip(chip)
     local name, qid, says = chip.who, chip.qid, chip.state
     local more, lines
+
+    if says == "need" then more = chip.mark:GetText(); says = more == "1" and "needOne" or "need" end
 
     -- only Questie knows who can pick it up
     if (says == "cannot" or says == "can" and name) and not S.HasQuestie() then says = "unknown"
@@ -2546,13 +2571,15 @@ function S.UI_LogChips(frame, list, qid, room)
 end
 
 -- Puts the chips for a quest in a row, from number `from` on: 1 is yours, then the partners. Without a quest they go away.
-local function fillChips(r, columns, item, from)
+-- need: for a zone's row instead of a quest, how many quests each partner still needs there.
+local function fillChips(r, columns, item, from, need)
     for _, chip in ipairs(r.chips) do chip:Hide() end
 
     local last = #columns.names + 1
 
-    for n = from, item and math.min(last, from + (columns.most or last) - 1) or 0 do
+    for n = from, (item or need) and math.min(last, from + (columns.most or last) - 1) or 0 do
         local i, name, x = n - from + 1, columns.names[n - 1], columns.at[n]
+        local head = name and columns.heads[n - 1] or "You"
 
         r.chips[i] = r.chips[i] or newChip(r)
 
@@ -2562,7 +2589,8 @@ local function fillChips(r, columns, item, from)
 
         if columns.most then chip:SetPoint("LEFT", CHIP_X + x, 0) else chip:SetPoint("LEFT", r, "RIGHT", x + 8 - columns.width - FOLD_W, 0) end
 
-        setChip(chip, name, name and columns.heads[n - 1] or "You", item, columns.widths[n])
+        if item then setChip(chip, name, head, item, columns.widths[n])
+        elseif name and need[name] then paintChip(chip, name, nil, head, "need", tostring(need[name]), columns.widths[n]) end
     end
 end
 
@@ -2694,7 +2722,7 @@ local function UpdateCatchup(page)
 
     page.psb:Hide(); page.toSync:Hide()
     page.start:SetEnabled(false); page.start:SetText("Start path"); page.map:SetEnabled(false); page.stop:SetShown(S.catchupLabel ~= nil)
-    page.summary:SetText("")
+    page.summary:SetText(""); page.mine:Hide()
 
     local zones = who and S.CatchupZones(who)
 
@@ -2705,12 +2733,22 @@ local function UpdateCatchup(page)
     end
 
     if not who then page.planEmpty:SetText(nobodyText()); page.toSync:Show() return end
-    if #zones == 0 then page.planEmpty:SetText("You're caught up with " .. (#names > 1 and "your " or "") .. S.CatchupLabel(who) .. " everywhere.") return end
 
-    local plan = S.CatchupPlan(who, S.ALL_ZONES)
+    local caughtUp = "You're caught up with " .. (#names > 1 and "your " or "") .. S.CatchupLabel(who) .. " everywhere."
+    local mine = S.Opt("catchupMine", false) and S.CatchupTheirs(who) or {}
+
+    page.mine:Show(); page.mine:SetChecked(S.Opt("catchupMine", false))
+
+    if #zones == 0 and #mine == 0 then page.planEmpty:SetText(caughtUp) return end
+
+    local plan = #zones > 0 and S.CatchupPlan(who, S.ALL_ZONES) or { groups = {}, legs = {}, total = 0 }
     local legs = plan.legs or {}
+    local toGo, stops = ("|cffd6dbe8%d quest%s to go|r"):format(plan.total, plan.total == 1 and "" or "s"), #legs > 0 and (" in %d stop%s"):format(#legs, #legs == 1 and "" or "s") or ""
 
-    page.summary:SetText(("|cffd6dbe8%d quest%s to go|r%s"):format(plan.total, plan.total == 1 and "" or "s", #legs > 0 and (" in %d stop%s"):format(#legs, #legs == 1 and "" or "s") or ""))
+    page.summary:SetText(#zones == 0 and caughtUp or toGo .. stops)
+
+    -- a narrow window has no room for the stops
+    if #zones > 0 and page.summary:GetStringWidth() > page:GetWidth() - S.BESIDE_PORTRAIT - 30 - page.mine.text:GetStringWidth() then page.summary:SetText(toGo) end
 
     -- the map a zone's quests are at, like a stop's
     local function mapOf(zone) return zone and (zone.map or -zone.key) end
@@ -2736,14 +2774,23 @@ local function UpdateCatchup(page)
 
         put(row)
 
-        if not page.openChains[item.qid] then return end
+        if not page.openChains[item.qid] or item.state == "done" then return end
 
         row.open = stepsAhead(names, S.CatchupChain(who, item.qid, item.chain))
 
         for _, step in ipairs(row.open or {}) do step.x, step.from = row.x + 14, item; put(step) end
     end
 
-    -- the stops, in the order the path takes them
+    -- your completed quests by map; the most a partner needs in one zone
+    local byMap, most = {}, {}
+
+    for _, zone in ipairs(plan.legs and mine or {}) do
+        byMap[mapOf(zone)] = zone
+
+        for one, count in pairs(zone.need) do most[one] = math.max(most[one] or 0, count) end
+    end
+
+    -- the stops, in the order the path takes them; your completed quests are at the first stop in their zone
     local seen = {}
 
     for i, leg in ipairs(legs) do
@@ -2758,14 +2805,30 @@ local function UpdateCatchup(page)
 
         if stop.open == nil then stop.open = i == first end
 
-        put({ leg = leg, n = i, stop = stop, top = leg.map == show and seen[leg.map] == 1 })
+        local zone = byMap[leg.map]
+
+        byMap[leg.map] = nil
+
+        put({ leg = leg, n = i, stop = stop, need = zone and zone.need, top = leg.map == show and seen[leg.map] == 1 })
 
         -- a later step of a chain that starts at this stop is behind the + of the first one
         for _, item in ipairs(leg.quests or {}) do here[item.qid] = true end
         for _, item in ipairs(stop.open and leg.quests or {}) do if not (item.under and here[item.under.qid]) then putQuest(item) end end
+        for _, item in ipairs(stop.open and zone and zone.quests or {}) do putQuest(item) end
     end
 
     if plan.legs then page.show = nil end
+
+    -- the zones where only your partners have something left
+    for _, zone in ipairs(mine) do
+        if byMap[mapOf(zone)] then
+            local stop = { key = "mine:" .. zone.key, open = page.unfolded["mine:" .. zone.key] == true }
+
+            put({ zone = zone, stop = stop, need = zone.need })
+
+            for _, item in ipairs(stop.open and zone.quests or {}) do putQuest(item) end
+        end
+    end
 
     -- and what the path leaves out, closed to begin with
     for _, group in ipairs(plan.groups) do
@@ -2777,7 +2840,7 @@ local function UpdateCatchup(page)
     end
 
     -- lines for the chips under a quest when they don't fit on its row
-    local columns, flat = listChips(page, items), {}
+    local columns, flat = listChips(page, items, most), {}
 
     for _, row in ipairs(list) do
         if row.top then page.offset = #flat end
@@ -2785,13 +2848,22 @@ local function UpdateCatchup(page)
         flat[#flat + 1] = row
 
         for from = 1, row.it and columns.most and #names + 1 or 0, columns.most or 1 do flat[#flat + 1] = { it = row.it, chips = from, under = row } end
+
+        -- a zone's numbers too, on the lines that have one
+        for from = 1, row.need and columns.most and #names + 1 or 0, columns.most or 1 do
+            local any = false
+
+            for n = math.max(from, 2), from + columns.most - 1 do any = any or row.need[names[n - 1]] ~= nil end
+
+            if any then flat[#flat + 1] = { chips = from, need = row.need, stop = row.stop } end
+        end
     end
 
     -- Does this quest open to the steps of its chain where a partner is ahead?
     local function opens(row)
         local item = row.it
 
-        return row.open ~= nil or not row.step and item.state ~= "other" and stepsAhead(names, S.CatchupChain(who, item.qid, item.chain)) ~= nil
+        return row.open ~= nil or not row.step and item.state ~= "other" and item.state ~= "done" and stepsAhead(names, S.CatchupChain(who, item.qid, item.chain)) ~= nil
     end
 
     local visible = math.floor((page.plan:GetHeight() or 200) / page.PH)
@@ -2826,20 +2898,26 @@ local function UpdateCatchup(page)
         elseif row.leg then
             local leg = row.leg
 
-            fitRow(page, r, nil, TEXT_X, row.n .. ".  |cfff3c56b" .. leg.title .. "|r", spanText(leg.levels), nil, ("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"), COUNT_X)
+            fitRow(page, r, row.need and columns or nil, TEXT_X, row.n .. ".  |cfff3c56b" .. leg.title .. "|r", spanText(leg.levels), nil, ("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"), COUNT_X)
+            setFold(r, row.stop.open)
+        elseif row.zone then
+            fitRow(page, r, columns, TEXT_X, "|cfff3c56b" .. row.zone.name .. "|r", spanText(row.zone.levels))
             setFold(r, row.stop.open)
         elseif row.step then
             -- a step of an open chain, with its zone when that's another one
             fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r", levelText(item), ("step %d of %d"):format(row.step, row.of), item.zone ~= row.from.zone and item.zone or nil)
         else
-            local chain = item.state ~= "other" and S.CatchupChain(who, item.qid, item.chain)
+            local chain = item.state ~= "other" and S.CatchupChain(who, item.root or item.qid, item.chain)
 
-            fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r", levelText(item), chain and ("step %d of %d"):format(chain.at, #chain) or nil, row.why)
+            -- your completed quests all count from the first one of their chain in the list: a chain that branches is longer from there
+            for k, step in ipairs(item.root and chain or {}) do if step.qid == item.qid then r.chainStep, r.chainOf = k, #chain end end
+
+            fitRow(page, r, columns, row.x, (item.state == "done" and "|cff9c9a92" or S.TEXT_HEX) .. item.name .. "|r", levelText(item), chain and ("step %d of %d"):format(r.chainStep or chain.at, #chain) or nil, row.why)
 
             if r.opens then setFold(r, row.open ~= nil) end
         end
 
-        fillChips(r, columns, (row.chips or not columns.most) and item, row.chips or 1)
+        fillChips(r, columns, (row.chips or not columns.most) and item, row.chips or 1, (row.chips or not columns.most) and row.need)
 
         r:Show()
     end
@@ -2847,8 +2925,8 @@ local function UpdateCatchup(page)
     page.psb:Set(page.offset, visible, #flat)
     page.planEmpty:SetText(#flat > 0 and "" or plan.legs and "Nothing you can do right now." or "Working out the path...")
 
-    page.start:SetEnabled(true); page.start:SetText(active and "Restart" or "Start path")
-    page.map:SetEnabled(plan.legs ~= nil)
+    page.start:SetEnabled(#zones > 0); page.start:SetText(active and "Restart" or "Start path")
+    page.map:SetEnabled(#zones > 0 and plan.legs ~= nil)
 end
 
 ---------------------------------------------------------------------------
