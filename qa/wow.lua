@@ -288,7 +288,7 @@ function methods.SetColorTexture(self, r, g, b, a) self._tex = "color"; self._co
 function methods.SetAtlas(self, v) self._atlas = v end
 
 ITEM_QUALITY_COLORS = { [0] = { r = .6, g = .6, b = .6 }, { r = 1, g = 1, b = 1 }, { r = .1, g = 1, b = 0 }, { r = 0, g = .4, b = .9 }, { r = .6, g = .2, b = .9 } }
-C_Texture = { GetAtlasInfo = function(name) return name:find("^common%-button%-list") and { width = 20, height = name:find("minus") and 6 or 20 } or nil end }
+C_Texture = { GetAtlasInfo = function(name) return (name:find("^common%-button%-list") or name:find("^common%-dropdown%-icon")) and { width = 20, height = name:find("minus") and 6 or 20 } or nil end }
 
 function methods.GetAtlas(self) return self._atlas end
 function methods.SetBackdrop(self, b) self._backdrop = b end

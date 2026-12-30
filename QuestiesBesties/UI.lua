@@ -1964,10 +1964,19 @@ end
 local FOLD_W = 34
 
 -- Where the number of quests or steps behind a zone's name starts, in both lists: a column, unless the name is longer
-local COUNT_X = 215
+local COUNT_X = 232
 
 -- Where a row's text starts: clear of the edge of the bar behind a row that opens
 local TEXT_X = 8
+
+-- The button in front of a line of the Catch-up list that starts its path, or stops it: where it ends and the line itself starts, and
+-- its pictures. The game's own, or older ones on a client without those.
+local LINE_X = 26
+local GO_ICON =
+{
+    go = { atlas = "common-dropdown-icon-play", file = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up" },
+    stop = { atlas = "common-dropdown-icon-stop", file = "Interface\\Buttons\\UI-GroupLoot-Pass-Up" }
+}
 
 -- What the i in front of a quest's name takes, and its picture: the game's own, or a magnifying glass on a client without that one
 local INFO_W, INFO_ATLAS, INFO_FILE = 20, "glueannouncementpopup-icon-info", "Interface\\Common\\UI-Searchbox-Icon"
@@ -1999,7 +2008,7 @@ end
 
 -- Where a line of chips under a quest starts, the space between two, from one line to the next (the pictures on them stick out), and
 -- the least a quest's name keeps with chips on its line
-local CHIP_X, CHIP_GAP, CHIP_LINE, NAME_ROOM = TEXT_X + INFO_W, 6, 21, 200
+local CHIP_X, CHIP_GAP, CHIP_LINE, NAME_ROOM = LINE_X + INFO_W, 6, 21, 200
 
 -- The pictures on a chip, by how far somebody is: the marks the game puts over a quest giver and on its map (an atlas, or the smaller
 -- one from its quest windows), and the tick of its ready check
@@ -2133,8 +2142,7 @@ local function BuildCatchup(page)
 
     local mineW = math.ceil(page.mine.text:GetStringWidth()) + 5
 
-    page.mine:SetPoint("TOPRIGHT", -mineW, 1); page.mine:SetHitRectInsets(0, -mineW, 0, 0)
-    page.summary:SetPoint("RIGHT", page.mine, "LEFT", -4, 0)
+    page.mine:SetHitRectInsets(0, -mineW, 0, 0)
     page.mine:SetScript("OnClick", function(self) QuestiesBestiesDB.opts.catchupMine = self:GetChecked() and true or false; S.UI_Update() end)
     page.mine:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine("Show my completed quests", 1, 1, 1)
@@ -2143,6 +2151,34 @@ local function BuildCatchup(page)
     end)
 
     page.mine:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- the path through every zone
+    page.start = Button(page, "Start path", 86); page.start:SetPoint("LEFT", page.summary, "RIGHT", 10, 0)
+
+    page.start:SetScript("OnClick", function()
+        if S.CatchupOn() == S.ALL_ZONES then S.StopFollowing(); S.UI_Update()
+        elseif S.CatchupWho() and S.CatchupStart(S.CatchupWho(), S.ALL_ZONES) then S.UI_Tab("path") end
+    end)
+
+    -- Puts the line above the list together: how much there is to go, Start path and the checkbox. In a narrow window the checkbox has a
+    -- line of its own, and the number of stops goes when there's no room for it.
+    page.SetTop = function(text, stops)
+        local room = page:GetWidth() - S.BESIDE_PORTRAIT - (stops and 96 or 0)
+
+        page.summary:SetWidth(0); page.summary:SetText(text)
+
+        local wrap = page.summary:GetStringWidth() + 6 > room - mineW - 26
+
+        if wrap then page.mine:SetPoint("TOPRIGHT", -mineW, -21) else page.mine:SetPoint("TOPRIGHT", -mineW, 1) end
+
+        page.plan:SetPoint("TOPLEFT", 0, wrap and -50 or -30)
+        page.summary:SetText(text .. (stops or ""))
+
+        if page.summary:GetStringWidth() + 6 > room - (wrap and 0 or mineW + 26) then page.summary:SetText(text) end
+
+        page.summary:SetWidth(math.min(math.ceil(page.summary:GetStringWidth()) + 1, room))
+        page.start:SetShown(stops ~= nil)
+    end
 
     -- hovering it says what the marks and colours on the chips mean
     page.legend = CreateFrame("Frame", nil, page); page.legend:SetAllPoints(page.summary)
@@ -2193,7 +2229,7 @@ local function BuildCatchup(page)
         end
 
         -- its details, beside the main window
-        local function details() if row.it then S.UI_QuestDetails(row.it.qid, row.it, row.chainStep, row.chainOf) end end
+        local function showDetails() if row.it then S.UI_QuestDetails(row.it.qid, row.it, row.chainStep, row.chainOf) end end
 
         addFold(row, PH, toggle)
 
@@ -2208,9 +2244,40 @@ local function BuildCatchup(page)
             if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(INFO_ATLAS) then texture:SetAtlas(INFO_ATLAS) else texture:SetTexture(INFO_FILE) end
         end
 
-        row.info:SetScript("OnClick", details)
+        row.info:SetScript("OnClick", showDetails)
         row.info:SetScript("OnEnter", function(self) row:LockHighlight(); GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine("Quest details", 1, 1, 1); GameTooltip:Show() end)
         row.info:SetScript("OnLeave", function() row:UnlockHighlight(); GameTooltip:Hide() end)
+
+        -- in front of everything: starts the path for this line, or stops it
+        row.go = CreateFrame("Button", nil, row); row.go:SetPoint("LEFT", 0, 0); row.go:SetSize(LINE_X - 1, PH); row.go:Hide()
+        row.go.icon = row.go:CreateTexture(nil, "ARTWORK")
+        row.go.glow = row.go:CreateTexture(nil, "HIGHLIGHT"); row.go.glow:SetBlendMode("ADD"); row.go.glow:SetAlpha(.5)
+
+        for _, texture in ipairs({ row.go.icon, row.go.glow }) do texture:SetSize(17, 17); texture:SetPoint("LEFT", 5, 0) end
+
+        -- Shows it for this path (S.CatchupGo), as a stop button when you're on it, or hides it for nil
+        row.SetGo = function(pick, on, tip)
+            row.go.pick, row.go.on, row.go.tip = pick, on, tip
+
+            row.go:SetShown(pick ~= nil)
+
+            local icon = GO_ICON[on and "stop" or "go"]
+
+            for _, texture in ipairs({ row.go.icon, row.go.glow }) do
+                if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(icon.atlas) then texture:SetAtlas(icon.atlas) else texture:SetTexture(icon.file) end
+            end
+        end
+
+        row.go:SetScript("OnClick", function(self) if self.on then S.StopFollowing() else S.CatchupGo(S.CatchupWho(), self.pick) end; S.UI_Update() end)
+        row.go:SetScript("OnEnter", function(self)
+            row:LockHighlight(); GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(self.on and "Stop path" or "Start path", 1, 1, 1)
+
+            if not self.on then GameTooltip:AddLine(self.tip, .7, .74, .84, true) end
+
+            GameTooltip:Show()
+        end)
+
+        row.go:SetScript("OnLeave", function() row:UnlockHighlight(); GameTooltip:Hide() end)
 
         -- from the left: the quest or stop, its level, the step of its chain, and why you can't take it or how many steps a stop has
         row.text = row:CreateFontString(nil, "OVERLAY", S.FONT); row.text:SetPoint("LEFT", 4, 0)
@@ -2255,7 +2322,7 @@ local function BuildCatchup(page)
         -- a line with a + or - opens and closes wherever you click it; any other quest opens its details. A right-click: its menu.
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row:SetScript("OnClick", function(_, btn)
-            if btn == "RightButton" and row.it then questMenu(row.it, details) elseif row.leg or row.opens then toggle() else details() end
+            if btn == "RightButton" and row.it then questMenu(row.it, showDetails) elseif row.leg or row.opens then toggle() else showDetails() end
         end)
 
         row:SetScript("OnEnter", function(self) if row.it then S.UI_QuestTip(self, "ANCHOR_RIGHT", row.it, row.chainStep, row.chainOf) end end)
@@ -2278,15 +2345,9 @@ local function BuildCatchup(page)
     page.toSync:SetScript("OnLeave", function(self) self.label:SetTextColor(1, .82, 0) end)
 
     -- buttons
-    page.start = Button(page, "Start path", 86); page.start:SetPoint("BOTTOMLEFT", 0, 0)   -- same spot and spacing as the Path row
-
-    page.start:SetScript("OnClick", function() if S.CatchupWho() and S.CatchupStart(S.CatchupWho(), S.ALL_ZONES) then S.UI_Tab("path") end end)
-
-    page.map = Button(page, "Show on map", 92); page.map:SetPoint("LEFT", page.start, "RIGHT", 4, 0)
+    page.map = Button(page, "Show on map", 92); page.map:SetPoint("BOTTOMLEFT", 0, 0)   -- same spot as the Path row
 
     page.map:SetScript("OnClick", function() S.UI_ShowMap(page.stopMap) end)
-
-    page.stop = Button(page, "Stop", 48); page.stop:SetPoint("LEFT", page.map, "RIGHT", 4, 0)
 
     -- path order: the order your partner did them, or the shortest walk
     page.order = Dropdown(page, 92, function() return S.CatchupOrder(S.CatchupWho()) == "theirs" and "Their order" or "Shortest" end, function()
@@ -2302,7 +2363,6 @@ local function BuildCatchup(page)
     page.order:SetPoint("BOTTOMRIGHT", 0, 0); page.order:SetHeight(21)   -- same height as the buttons it shares the row with
     page.order:HookScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Path order"); GameTooltip:AddLine("Their order: the order your partner finished these quests. Shortest route: the nearest next stop each time. Changing it rebuilds a running path.", 1, 1, 1, true); GameTooltip:Show() end)
     page.order:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    page.stop:SetScript("OnClick", function() S.StopFollowing(); S.UI_Update() end)
 end
 
 -- The room on a row for everything in front of its +
@@ -2373,7 +2433,7 @@ end
 -- under it. Adds most = how many on a line of their own, or nil on the quest's line, and width = what the quest's line loses to them.
 local function listChips(page, items, need)
     local columns = chipColumns(page, page.plan:GetWidth() - 10 - CHIP_X - 4, items, need)
-    local fits = columns.per > #columns.names and columns.total + 8 <= rowRoom(page) - TEXT_X - NAME_ROOM
+    local fits = columns.per > #columns.names and columns.total + 8 <= rowRoom(page) - LINE_X - NAME_ROOM
 
     columns.most = not fits and columns.per or nil
     columns.width = fits and columns.total + 8 or 0
@@ -2772,8 +2832,7 @@ local function UpdateCatchup(page)
     for _, r in ipairs(page.planRows) do r:Hide() end
 
     page.psb:Hide(); page.toSync:Hide()
-    page.start:SetEnabled(false); page.start:SetText("Start path"); page.map:SetEnabled(false); page.stop:SetShown(S.catchupLabel ~= nil)
-    page.summary:SetText(""); page.mine:Hide()
+    page.map:SetEnabled(false); page.SetTop(""); page.mine:Hide()
 
     local zones = who and S.CatchupZones(who)
 
@@ -2798,10 +2857,7 @@ local function UpdateCatchup(page)
     local legs = plan.legs or {}
     local toGo, stops = ("|cffd6dbe8%d quest%s to go|r"):format(plan.total, plan.total == 1 and "" or "s"), #legs > 0 and (" in %d stop%s"):format(#legs, #legs == 1 and "" or "s") or ""
 
-    page.summary:SetText(#zones == 0 and caughtUp or toGo .. stops)
-
-    -- a narrow window has no room for the stops
-    if #zones > 0 and page.summary:GetStringWidth() > page:GetWidth() - S.BESIDE_PORTRAIT - 30 - page.mine.text:GetStringWidth() then page.summary:SetText(toGo) end
+    if #zones == 0 then page.SetTop(caughtUp) else page.SetTop(toGo, stops) end
 
     -- the map a zone's quests are at, like a stop's
     local function mapOf(zone) return zone and (zone.map or -zone.key) end
@@ -2809,8 +2865,9 @@ local function UpdateCatchup(page)
     -- open to begin with: the stop where you are when you open the tab, else the first; the first as well when you're on the path
     if page.here == nil then page.here = mapOf(S.CatchupHere(zones)) or false end
 
-    local catchup = QuestiesBestiesDB.catchup
-    local active = S.catchupLabel and catchup and catchup.who == who and catchup.zone == S.ALL_ZONES
+    -- the path you're on: through every zone, or its line in the list
+    local onMap, onQuests = S.CatchupOn()
+    local active = onMap == S.ALL_ZONES
     local first, show = 1, nil
 
     -- and the map button goes to that one's zone
@@ -2832,7 +2889,7 @@ local function UpdateCatchup(page)
 
     -- Adds a quest, and when it's opened the steps of its chain where a partner is ahead
     local function putQuest(item, why)
-        local row = { it = item, why = why, x = TEXT_X + INFO_W }
+        local row = { it = item, why = why, x = LINE_X + INFO_W }
 
         put(row)
 
@@ -2937,6 +2994,44 @@ local function UpdateCatchup(page)
         return row.open ~= nil or not row.step and not item.hidden and item.state ~= "other" and item.state ~= "done" and stepsAhead(names, S.CatchupChain(who, item.qid, item.chain)) ~= nil
     end
 
+    local onLeg
+
+    -- a zone can have two stops: the one with that path's quests
+    for i = #legs, 1, -1 do
+        local shares = onQuests == nil
+
+        for _, item in ipairs(legs[i].quests or {}) do for _, qid in ipairs(onQuests or {}) do shares = shares or qid == item.qid end end
+
+        if onMap == legs[i].map and shares then onLeg = legs[i] end
+    end
+
+    -- The path a line starts, whether you're on it, and what its tooltip says. nil when there's nothing you can do for it now.
+    local function goOf(row)
+        local item, leg = row.it, row.leg
+
+        if row.chips then return nil end
+        if leg then
+            local on = leg == onLeg
+
+            if not on and not S.CatchupCanBegin(leg) then return nil end
+
+            local quests = {}
+
+            for _, one in ipairs(leg.quests or {}) do quests[#quests + 1] = one.qid end
+
+            return { quests = quests, map = leg.map, name = leg.title }, on, "The quests listed here that you can do now, in " .. leg.title .. "."
+        end
+
+        if not item or item.hidden then return nil end
+
+        local before = S.CatchupFirst(who, item.qid)
+
+        if not before then return nil end
+
+        return { quests = { item.qid }, name = item.name }, onMap == nil and onQuests ~= nil and onQuests[1] == item.qid,
+            #before > 0 and "Takes you to this quest, by way of the ones you need first." or "Takes you to this quest."
+    end
+
     local visible = math.floor((page.plan:GetHeight() or 200) / page.PH)
 
     page.offset = math.max(0, math.min(page.offset or 0, math.max(0, #flat - visible)))
@@ -2958,21 +3053,22 @@ local function UpdateCatchup(page)
 
         if row.x then r.info:SetPoint("LEFT", row.x - INFO_W, 0) end
 
+        r.SetGo(goOf(row))
         r.SetLink(row.header and LINKS[row.header.key], r.text)
         r.hl:SetAlpha(1)
         setFold(r, nil)
 
         if row.chips then fitRow(page, r, nil, 4, "")
         elseif row.header then
-            fitRow(page, r, nil, TEXT_X, "|cffffd100" .. row.header.title .. " (" .. #row.header.items .. ")|r")
+            fitRow(page, r, nil, LINE_X, "|cffffd100" .. row.header.title .. " (" .. #row.header.items .. ")|r")
             setFold(r, row.stop.open, true)
         elseif row.leg then
             local leg = row.leg
 
-            fitRow(page, r, row.need and columns or nil, TEXT_X, row.n .. ".  |cfff3c56b" .. leg.title .. "|r", spanText(leg.levels), nil, ("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"), COUNT_X)
+            fitRow(page, r, row.need and columns or nil, LINE_X, row.n .. ".  |cfff3c56b" .. leg.title .. "|r", spanText(leg.levels), nil, ("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"), COUNT_X)
             setFold(r, row.stop.open, true)
         elseif row.zone then
-            fitRow(page, r, columns, TEXT_X, "|cfff3c56b" .. row.zone.name .. "|r", spanText(row.zone.levels))
+            fitRow(page, r, columns, LINE_X, "|cfff3c56b" .. row.zone.name .. "|r", spanText(row.zone.levels))
             setFold(r, row.stop.open, true)
         elseif row.step then
             -- a step of an open chain, with its zone when that's another one
@@ -2997,7 +3093,7 @@ local function UpdateCatchup(page)
     page.psb:Set(page.offset, visible, #flat)
     page.planEmpty:SetText(#flat > 0 and "" or plan.legs and "Nothing you can do right now." or "Working out the path...")
 
-    page.start:SetEnabled(#zones > 0); page.start:SetText(active and "Restart" or "Start path")
+    page.start:SetText(active and "Stop path" or "Start path")
     page.map:SetEnabled(page.stopMap ~= nil)
 end
 

@@ -120,7 +120,7 @@ local STEPS =
         body = "Click |cffffd100+ Add|r and type a friend's character name, or pick someone it found in your party, guild or friends list (Battle.net too).\n\nThey get a prompt to accept. After that your quest logs sync by themselves whenever you're both online. Never online together? Right-click a partner for Offline sync." },
     { tab = "catchup", title = "Catch up",
         target = function(page) return page.plan end, pad = 3,
-        body = "The quests your friends did that you haven't, zone by zone in the best order. Click a zone to see its quests.\n\n|cffffd100Start path|r turns that list into steps. For one zone, open the game's map: our tab on its edge has the quests there.",
+        body = "The quests your friends did that you haven't, zone by zone in the best order. Click a zone to see its quests.\n\n|cffffd100Start path|r turns that list into steps. The button in front of a zone or quest does that for just that one.",
         extra = function() if not S.HasAddon("Questie") then return "\n\n|cfff3c56bThis tab needs Questie, which isn't installed.|r" end end },
     { tab = "path", title = "Follow the path",
         target = function(page) return page.card end, pad = 3,
@@ -209,7 +209,7 @@ function S.TourRunning() return tour ~= nil end
 -- One-time tips: the first time a tab opens, if the tour didn't already cover it.
 local TIPS =
 {
-    catchup = { "Catch-up", "The quests your friends did that you haven't, zone by zone. Start path turns the list into steps you can follow. For one zone, open the game's map: our tab is on its edge. It counts the friends who are ticked on the Sync tab." },
+    catchup = { "Catch-up", "The quests your friends did that you haven't, zone by zone. Start path turns the list into steps you can follow; the button in front of a zone or quest does that for just that one. It counts the friends who are ticked on the Sync tab." },
     path = { "Path", "Your next step is on the card, with the rest listed under it. Start one on the Catch-up tab. Auto arrow points at each step in turn." },
     sync = { "Sync", "Your partners. + Add invites a friend; they accept and your quest logs stay in step whenever you're both online. Right-click a partner for Offline sync and more." },
 }
@@ -462,11 +462,11 @@ local HELP =
         { h = "Path order" },
         { l = { "Shortest: the shortest walk from where you stand, picking up before doing before turning in.",
                 "Their order: the order your partner finished them in, when only one is ticked." } },
-        { p = "The i in front of a quest opens its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log, and Focus shows in Questie where to do it. Start path sends the list to the Path tab. Show on map puts the list's numbers on the game's map." },
+        { p = "The i in front of a quest opens its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log, and Focus shows in Questie where to do it. Start path sends the whole list to the Path tab. The button in front of a zone or quest starts a path for just that one, with the quests you need first; click it again to stop. Show on map puts the list's numbers on the game's map." },
     } },
     { "path", "Path",
     {
-        { p = "A list of steps to follow. Start path on the Catch-up tab makes it." },
+        { p = "A list of steps to follow. Start path on the Catch-up tab makes it, or the button in front of a zone or quest there." },
         { h = "The card" },
         { l = { "Shows the current step: what to do, where, and who to talk to.",
                 "Click the /way to put the arrow there.",

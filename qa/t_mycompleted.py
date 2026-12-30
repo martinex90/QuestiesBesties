@@ -107,7 +107,7 @@ check("no + on one: there's nothing to open", not any(r["fold"] for r in listed(
 
 do('QuestiesBestiesDB.opts.size = { 380, 700 }; S.UI_Update(); S.UI_Update()'); narrow = rows()
 check("a narrow window: the numbers are under the zone", row("Riverglades", narrow)[2] == { "Brannoc": "4" } and row("Riverpaw Hollow", narrow)[2] == { "Brannoc": "2", "Ysolde": "1" }, narrow)
-check("and the line above the list keeps clear of the checkbox", do('local p = S.UI_Page("catchup"); return p.summary:GetLeft() + p.summary:GetStringWidth() <= p.mine:GetLeft() + 1'), do('local p = S.UI_Page("catchup"); return tostring(p.summary:GetLeft() + p.summary:GetStringWidth()) .. " " .. p.mine:GetLeft()'))
+check("and the line above the list keeps clear of the checkbox", do('local p = S.UI_Page("catchup"); return p.summary:GetBottom() >= p.mine:GetTop() - 4 or p.summary:GetLeft() + p.summary:GetStringWidth() <= p.mine:GetLeft() + 1'), do('local p = S.UI_Page("catchup"); return tostring(p.summary:GetLeft() + p.summary:GetStringWidth()) .. " " .. p.mine:GetLeft()'))
 do('QuestiesBestiesDB.opts.size = nil; S.UI_Update(); S.UI_Update()')
 check("the tick counts here too", (do('for _, p in ipairs(QuestiesBestiesDB.partners) do p.on = p.name ~= "%s" end' % BRAN), row("Riverpaw Hollow")[2])[1] == { "Ysolde": "1" }, rows())
 do('for _, p in ipairs(QuestiesBestiesDB.partners) do p.on = true end')
@@ -119,7 +119,7 @@ check("they hand one in: it goes, and the number with it", "Step Two" not in nam
 
 do('MINE[1] = true'); do('S.Refresh()'); sim.pump(2); done = rows()
 check("nothing left for you: it says so, and what they need is still there", summary() == "You're caught up with your 2 partners everywhere." and [r[0] for r in done] == ["Riverglades", "Riverpaw Hollow"], (summary(), done))
-check("and there's no path to start", not do('return S.UI_Page("catchup").start:IsEnabled()'))
+check("and there's no path to start", not do('return S.UI_Page("catchup").start:IsShown()'))
 tick(); check("off again: just that you're caught up", names() == [] and "caught up" in str(do('return S.UI_Page("catchup").planEmpty:GetText()')) and do('return S.UI_Page("catchup").mine:IsShown()'), rows())
 check("it's remembered", do('return QuestiesBestiesDB.opts.catchupMine') is False)
 check("no errors", P.errors() == 0 and not any("snag" in str(t) for t in P.chat()), P.chat())

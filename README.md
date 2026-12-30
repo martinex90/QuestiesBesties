@@ -20,7 +20,7 @@ Or unzip the file from [Releases](https://github.com/martinex90/QuestiesBesties/
 ## First steps
 
 1. **Sync** tab > **+ Add**: pick someone from the list (it finds friends, Battle.net friends, guildmates and your group), or type a character name. They get a prompt to accept.
-2. **Catch-up** tab: **Start path**. It counts every friend who's ticked on the Sync tab. **Show my completed quests** adds what your friends still need. Right-click a quest to hide it.
+2. **Catch-up** tab: **Start path** for everything, or the button in front of one zone or quest. It counts every friend who's ticked on the Sync tab. **Show my completed quests** adds what your friends still need. Right-click a quest to hide it.
 3. The **Path** tab takes you from there.
 
 Never online together? At a mailbox, **Send sync** mails your friends what they're missing, and **Read sync** takes in what they sent you.

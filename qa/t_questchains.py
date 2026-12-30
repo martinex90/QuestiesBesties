@@ -181,7 +181,7 @@ check("they're indented under the quest", len({ x["left"] for x in steps }) == 1
 # --- a step's hover and details
 tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 61 and not r.chainStep then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
 check("hover the quest: its place in the chain", "Step 2 of 7 of its chain" in tip, tip)
-do('QuestiesBestiesDB.opts.size = { 520, 700 }; S.UI_Update(); S.UI_Update()')
+do('QuestiesBestiesDB.opts.size = { 540, 700 }; S.UI_Update(); S.UI_Update()')
 tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 3 then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
 check("hover a step: where it starts, and nothing about people", any(t.startswith("Starts at  Far Guy") for t in tip) and not any(n in t for n in ("You", "Brannoc", "Ysolde") for t in tip), tip)
 def chips_say(step):

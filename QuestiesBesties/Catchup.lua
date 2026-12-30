@@ -689,7 +689,8 @@ function S.HideQuest(qid, hide)
 
     local catchup = QuestiesBestiesDB.catchup
 
-    if S.catchupLabel and catchup then S.CatchupStart(catchup.who, catchup.zone, true) end
+    -- hiding the quest a path is for ends it
+    if S.catchupLabel and catchup and not S.CatchupStart(catchup.who, catchup.zone, true) and catchup.zone == S.PICKED then S.StopFollowing() end
 
     S.UI_Update()
 end
@@ -1829,31 +1830,27 @@ local function dist(a, b)
     return math.sqrt(dx * dx + dy * dy)
 end
 
--- Shortest walk: always the nearest stop you're allowed to do next (pick up before doing before turning in,
--- and a locked quest only after the quests it needs are turned in).
-local function routeOrder(leg, stops, byQ, here)
-    local list, done = {}, {}
+-- Can this stop be done yet? Turn-ins wait for the quest's objectives, follow-ups for the quests they need
+local function canDo(s, byQ, done)
+    local q = s.q
 
-    for _, stop in ipairs(stops) do for _, k in ipairs({ "pick", "doit", "turn" }) do if stop[k] then list[#list + 1] = stop[k] end end end
-
-    local seq = {}
-
-    -- Can this stop be done yet? Turn-ins wait for the quest's objectives, follow-ups for their prerequisite
-    local function ready(s)
-        local q = s.q
-
-        if s.kind == "pickup" then
-            for _, preQid in ipairs(q.needs) do if not done[byQ[preQid].turn] then return false end end
-
-            return true
-        end
-
-        if s.kind == "do" then return not q.pick or done[q.pick] end
-        if s.kind == "turnin" then return (not q.pick or done[q.pick]) and (not q.doit or done[q.doit]) end
+    if s.kind == "pickup" then
+        for _, preQid in ipairs(q.needs) do if not done[byQ[preQid].turn] then return false end end
 
         return true
     end
 
+    return (not q.pick or done[q.pick]) and (s.kind == "do" or not q.doit or done[q.doit]) or false
+end
+
+-- Shortest walk: always the nearest stop you're allowed to do next (pick up before doing before turning in,
+-- and a locked quest only after the quests it needs are turned in). only: is this stop part of the path? (nil: all are)
+local function routeOrder(leg, stops, byQ, here, only)
+    local list, done = {}, {}
+
+    for _, stop in ipairs(stops) do for _, k in ipairs({ "pick", "doit", "turn" }) do if stop[k] and (not only or only(stop[k])) then list[#list + 1] = stop[k] end end end
+
+    local seq = {}
     local cur = here
     local order = { pickup = 1, ["do"] = 2, turnin = 3 }
 
@@ -1861,7 +1858,7 @@ local function routeOrder(leg, stops, byQ, here)
         local best, bd
 
         for _, s in ipairs(list) do
-            if not done[s] and ready(s) then
+            if not done[s] and canDo(s, byQ, done) then
                 local d = dist(cur, s.sp)
 
                 if not best or d < bd - 0.01 or (math.abs(d - bd) <= 0.01 and order[s.kind] < order[best.kind]) then best, bd = s, d end
@@ -1923,6 +1920,36 @@ local function theirOrder(stops, byQ, rank)
     return out
 end
 
+-- Puts a leg's steps in the order you chose: your partner's, or the shortest walk from where you are. Second: is it theirs?
+local function orderSteps(leg, stops, byQ, partner, quiet, only)
+    local snap = snapOf(partner)
+    local ranked = snap and snap.ordered and snap.rank
+
+    if S.CatchupOrder(partner) == "theirs" then
+        if ranked then
+            local seq, done = {}, {}
+
+            for _, stop in ipairs(theirOrder(stops, byQ, ranked)) do
+                if not only or only(stop) and canDo(stop, byQ, done) then done[stop] = true; seq[#seq + 1] = stop end
+            end
+
+            emitAll(leg, seq)
+
+            return "in " .. S.PartnerLabel(partner) .. "'s order"
+        end
+
+        if not quiet then msg(S.PartnerLabel(partner) .. "'s version doesn't send the order they did quests in. Using the shortest route instead.") end
+    end
+
+    local m, x, y
+
+    if S.PlayerPos then m, x, y = S.PlayerPos() end
+
+    routeOrder(leg, stops, byQ, m and { map = m, x = x, y = y } or nil, only)
+
+    return "shortest route"
+end
+
 -- Is this quest one you can do now: in your log, or there to pick up?
 local function openNow(qid, myLevel)
     return S.log[qid] ~= nil or ((Q(qid, "requiredLevel") or 0) <= myLevel and doable(qid) == true)
@@ -1978,11 +2005,46 @@ local function firstFor(left, partner, hereName)
     return name(best), (zone and zone ~= hereName) and (", in " .. zone) or ""
 end
 
+-- The zone with the most to do now, for chat and shorter for the Path card, or nil. hereKey: the zone you just did; here: what's
+-- left to do there comes first.
+local function nextZone(partner, hereKey, here)
+    local myLevel = UnitLevel("player") or 0
+    local best, bestNear, bestCount
+
+    for _, zone in ipairs(S.CatchupZones(partner) or {}) do
+        local near, count = 0, 0
+
+        for _, qid in ipairs((zone.key ~= hereKey or here) and zone.quests or {}) do
+            if openNow(qid, myLevel) then
+                local level = Q(qid, "questLevel") or 0
+
+                count = count + 1
+
+                -- quests far under your level don't make a zone the next one, unless there's nothing else
+                if level <= 0 or level > myLevel - 10 then near = near + 1 end
+            end
+        end
+
+        if count > 0 and zone.key == hereKey then
+            local text = ("%d more quest%s you can do now in %s"):format(count, count == 1 and "" or "s", zone.name)
+
+            return text .. ".", text
+        end
+
+        if count > 0 and (not best or near > bestNear or (near == bestNear and count > bestCount)) then best, bestNear, bestCount = zone, near, count end
+    end
+
+    if not best then return nil end
+
+    local todo = ("%s, %d quest%s you can do now"):format(best.name, bestCount, bestCount == 1 and "" or "s")
+
+    return "Next zone: " .. todo .. ".", "Next: " .. todo
+end
+
 -- What comes after a finished catch-up path, for chat and shorter for the Path card: quests that opened up in this zone since,
 -- else the quest the rest of it waits for, else the zone with the most to do now. nil = nothing.
 local function whatNext(partner, zoneKey, hereName)
     local plan = S.CatchupPlan(partner, zoneKey)
-    local myLevel = UnitLevel("player") or 0
 
     if plan then
         local stops, _, left = buildStops(plan, plan.zone.map)
@@ -1994,7 +2056,7 @@ local function whatNext(partner, zoneKey, hereName)
         if opened > 0 then
             local text = ("%d more quest%s opened up in %s"):format(opened, opened == 1 and "" or "s", hereName)
 
-            return text .. ": press Restart on the Catch-up tab.", text
+            return text .. ".", text
         end
 
         local first, where = firstFor(left, partner, hereName)
@@ -2002,30 +2064,7 @@ local function whatNext(partner, zoneKey, hereName)
         if first then return ("More in %s needs %s first%s."):format(hereName, first, where), "Next: " .. first .. where end
     end
 
-    local best, bestNear, bestCount
-
-    for _, zone in ipairs(S.CatchupZones(partner) or {}) do
-        local near, count = 0, 0
-
-        for _, qid in ipairs(zone.key ~= zoneKey and zone.quests or {}) do
-            if openNow(qid, myLevel) then
-                local level = Q(qid, "questLevel") or 0
-
-                count = count + 1
-
-                -- quests far under your level don't make a zone the next one, unless there's nothing else
-                if level <= 0 or level > myLevel - 10 then near = near + 1 end
-            end
-        end
-
-        if count > 0 and (not best or near > bestNear or (near == bestNear and count > bestCount)) then best, bestNear, bestCount = zone, near, count end
-    end
-
-    if not best then return nil end
-
-    local todo = ("%s, %d quest%s you can do now"):format(best.name, bestCount, bestCount == 1 and "" or "s")
-
-    return "Next zone: " .. todo .. ".", "Next: " .. todo
+    return nextZone(partner, zoneKey)
 end
 
 -- Where to go when the catch-up path is finished: a line for chat and a shorter one for the Path card, or nil. Worked out once,
@@ -2049,6 +2088,19 @@ function S.CatchupNext()
         if not first then return nil end
 
         return "The rest needs " .. first .. " first" .. where .. ".", "Next: " .. first .. where
+    end
+
+    if catchup.zone == S.PICKED then
+        local here
+
+        -- one quest: what you do next is up to you
+        if not (catchup.pick and catchup.pick.map) then return nil end
+
+        for _, zone in ipairs(c.zones) do if (zone.map or -zone.key) == catchup.pick.map then here = here or zone.key end end
+
+        if not c.after then c.after = { nextZone(catchup.who, here, true) } end
+
+        return c.after[1], c.after[2]
     end
 
     if not c.after then c.after = { whatNext(catchup.who, catchup.zone, catchup.name) } end
@@ -2212,6 +2264,17 @@ local function leftOut(all)
     return groups
 end
 
+-- Gives a quest's stops their place, and the map they're part of: stop.at, stop.home. home: the map of the quest's zone.
+local function locate(q, home)
+    -- a stop Questie has no spot for goes with the rest of its quest, else with the quest's zone
+    home = (q.pick and q.pick.sp and q.pick.sp.map) or (q.turn.sp and q.turn.sp.map) or home or 0
+
+    for _, stop in ipairs({ q.pick or false, q.doit or false, q.turn }) do
+        -- a dungeon is a stop of its own, not part of the zone its entrance is in
+        if stop then stop.at = placeOf(stop.sp); stop.home = stop.sp and stop.sp.dungeon and -stop.sp.dungeon or stop.at and stop.at.map or home end
+    end
+end
+
 -- Everything there is to do in every zone, kept until your quests or your partner's change. From a job only.
 -- nil when they changed meanwhile, false when there's nothing to read.
 local function gatherAll(partner)
@@ -2240,17 +2303,7 @@ local function gatherAll(partner)
 
     all.stops, all.byQ, all.left = buildStops(all)
 
-    for _, q in ipairs(all.stops) do
-        breathe()
-
-        -- a stop Questie has no spot for goes with the rest of its quest, else with the quest's zone
-        local home = (q.pick and q.pick.sp and q.pick.sp.map) or (q.turn.sp and q.turn.sp.map) or all.homes[q.it.qid] or 0
-
-        for _, stop in ipairs({ q.pick or false, q.doit or false, q.turn }) do
-            -- a dungeon is a stop of its own, not part of the zone its entrance is in
-            if stop then stop.at = placeOf(stop.sp); stop.home = stop.sp and stop.sp.dungeon and -stop.sp.dungeon or stop.at and stop.at.map or home end
-        end
-    end
+    for _, q in ipairs(all.stops) do breathe(); locate(q, all.homes[q.it.qid]) end
 
     -- looks at your quests and theirs again: did anything change since the start?
     S.CatchupZones(partner)
@@ -2844,8 +2897,154 @@ function S.TripText(step)
     return (step.place and ", at " .. step.place or "") .. ", in " .. S.MapName(map) .. ((ok and type(seconds) == "number") and (", about %d min away"):format(math.max(1, math.floor(seconds / 60 + .5))) or "")
 end
 
+---------------------------------------------------------------------------
+-- A path for one line of the Catch-up list: one quest with what you need before it, or what's listed at one stop, there only.
+-- What it's for is kept as pick = { quests = { qid, ... }, map = the stop's map (below zero for a dungeon, nil for one quest), name = }.
+---------------------------------------------------------------------------
+S.PICKED = "picked"
+
+-- What has to be handed in before you can take a quest: none for one you have or can take now. nil when you can't get there: a
+-- level too low, another class, or an earlier quest with that. memo: answers so far.
+local function needsFirst(qid, theirs, memo, depth)
+    if memo[qid] ~= nil then return memo[qid] or nil end
+
+    memo[qid] = false     -- so a chain that goes round in a circle ends
+
+    local first = {}
+    local held = S.log[qid] ~= nil
+
+    if not held and (Q(qid, "requiredLevel") or 0) > (UnitLevel("player") or 0) then return nil end
+    if not held and doable(qid) ~= true then
+        local any, all = waitsFor(qid)
+
+        if depth > 40 or not (any or all) or outOfReach(qid, 0, {}) then return nil end
+
+        -- one of these will do: one your partner did before one they skipped
+        for _, wanted in ipairs({ true, false }) do
+            for _, preQid in ipairs(any or {}) do
+                if #first == 0 and (theirs[preQid] ~= nil) == wanted and needsFirst(preQid, theirs, memo, depth + 1) then first[1] = preQid end
+            end
+        end
+
+        if any and #first == 0 then return nil end
+
+        for _, preQid in ipairs(all or {}) do
+            if not needsFirst(preQid, theirs, memo, depth + 1) then return nil end
+
+            first[#first + 1] = preQid
+        end
+    end
+
+    memo[qid] = first
+
+    return first
+end
+
+-- The same for one quest on the Catch-up list, kept until your quests or your partner's change
+function S.CatchupFirst(partner, qid)
+    local c = S.CatchupZones(partner) and cache[partner]
+    local snap = snapOf(partner)
+
+    if not (c and snap) or S.IsFlaggedDone(qid) then return nil end
+
+    c.first = c.first or {}
+
+    return needsFirst(qid, snap.completed or {}, c.first, 0)
+end
+
+-- Is there something you can do now at this stop of the list, without doing another one first?
+function S.CatchupCanBegin(leg)
+    local myLevel = UnitLevel("player") or 0
+
+    for _, step in ipairs(leg.steps) do
+        local held = S.log[step.qid]
+
+        if step.kind == "do" then if held then return true end
+        elseif step.kind == "turnin" then if held and (held.complete or not hasObjectives(step.qid)) then return true end
+        elseif openNow(step.qid, myLevel) then return true end
+    end
+
+    return false
+end
+
+-- What the path you're on is for, while there's something left of it: S.ALL_ZONES, or a stop's map and its quests (nil for a zone's
+-- path from the game's map), or nil and one quest. Nothing without a path.
+function S.CatchupOn()
+    local catchup = QuestiesBestiesDB.catchup
+
+    if not (S.catchupLabel and catchup) or not (S.steps[S.CurrentIndex()] or S.CatchupBusy()) then return nil end
+    if catchup.pick then return catchup.pick.map, catchup.pick.quests end
+    if catchup.zone == S.ALL_ZONES then return S.ALL_ZONES end
+
+    return uiMapFor(catchup.zone) or -catchup.zone
+end
+
+-- Starts such a path
+local function startPicked(partner, pick, quiet)
+    if job and job.show then job = nil end
+    if not pick or not S.CatchupZones(partner) then return false end
+
+    local plan, homes, seen = { ordered = {}, maps = {} }, {}, {}
+    local myLevel = UnitLevel("player") or 0
+
+    -- Adds a quest, after the ones it needs when the path is for one quest
+    local function add(qid)
+        if seen[qid] or S.IsFlaggedDone(qid) then return end
+
+        seen[qid] = true
+
+        for _, preQid in ipairs(not pick.map and S.CatchupFirst(partner, qid) or {}) do add(preQid) end
+
+        local zone = zoneOf(qid)
+        local item = { qid = qid, name = name(qid), level = Q(qid, "requiredLevel") or 0, qlevel = Q(qid, "questLevel") or 0, giver = spot(Q(qid, "startedBy")), turnin = spot(Q(qid, "finishedBy")) }
+
+        item.state = S.log[qid] and "inlog" or item.level > myLevel and "level" or doable(qid) and "ready" or "locked"
+
+        plan.ordered[#plan.ordered + 1] = item
+        plan.maps[qid] = zone and uiMapFor(zone); homes[qid] = plan.maps[qid] or zone and -zone
+    end
+
+    for _, qid in ipairs(pick.quests) do if not S.QuestHidden(qid) then add(qid) end end
+
+    local stops, byQ = buildStops(plan)
+    local leg = { n = 1, title = pick.name, sub = "Catching up to " .. S.CatchupLabel(partner), time = "", steps = {} }
+
+    for _, q in ipairs(stops) do locate(q, homes[q.it.qid]) end
+
+    local order
+
+    if pick.map or byQ[pick.quests[1]] then order = orderSteps(leg, stops, byQ, partner, quiet, pick.map and function(stop) return stop.home == pick.map end or nil) end
+
+    if #leg.steps == 0 then
+        if not quiet then msg(pick.map and "Nothing you can do in " .. pick.name .. " yet: other stops come first." or "You can't do " .. pick.name .. " yet.") end
+
+        return false
+    end
+
+    if cache[partner] then cache[partner].after = nil end
+
+    QuestiesBestiesDB.catchup = { who = partner, zone = S.PICKED, name = pick.name, pick = pick }
+    S.catchupLabel = "Catching up to " .. S.CatchupLabel(partner) .. (pick.map and " in " or ": ") .. pick.name
+
+    S.SetLegs({ leg })
+
+    if quiet then return true end
+
+    local count, before = #leg.steps, #plan.ordered - 1
+    local steps = ("Catch-up path: %d step%s"):format(count, count == 1 and "" or "s")
+
+    if pick.map then msg(steps .. (" in %s, %s."):format(pick.name, order))
+    else msg(steps .. (" for %s%s."):format(pick.name, before > 0 and (", with %d quest%s you need first"):format(before, before == 1 and "" or "s") or "")) end
+
+    return true
+end
+
+-- Starts the path for a line of the Catch-up list. pick: see above.
+function S.CatchupGo(partner, pick) return startPicked(partner, pick) end
+
 -- Build a Path from the plan, in the chosen order.
 function S.CatchupStart(partner, zoneKey, quiet)
+    if zoneKey == S.PICKED then return startPicked(partner, QuestiesBestiesDB.catchup and QuestiesBestiesDB.catchup.pick, quiet) end
     if zoneKey == S.ALL_ZONES then
         local zones = S.CatchupZones(partner)
 
@@ -2872,23 +3071,7 @@ function S.CatchupStart(partner, zoneKey, quiet)
 
     local leg = { n = 1, title = plan.zone.name, sub = "Catching up to " .. S.CatchupLabel(partner), time = "", steps = {} }
     local stops, byQ, left = buildStops(plan, plan.zone.map)
-    local snap = snapOf(partner)
-    local mode = S.CatchupOrder(partner)
-
-    if mode == "theirs" and not (snap and snap.ordered and snap.rank) then
-        mode = "route"
-
-        if not quiet then msg(S.PartnerLabel(partner) .. "'s version doesn't send the order they did quests in. Using the shortest route instead.") end
-    end
-
-    if mode == "theirs" then emitAll(leg, theirOrder(stops, byQ, snap.rank))
-    else
-        local m, x, y
-
-        if S.PlayerPos then m, x, y = S.PlayerPos() end
-
-        routeOrder(leg, stops, byQ, m and { map = m, x = x, y = y } or nil)
-    end
+    local order = orderSteps(leg, stops, byQ, partner, quiet)
 
     if #leg.steps == 0 then
         if quiet then return false end
@@ -2911,7 +3094,7 @@ function S.CatchupStart(partner, zoneKey, quiet)
     if not quiet then
         local later = #left == 1 and " 1 quest stays out until you've done the one it needs." or (" %d quests stay out until you've done the ones they need."):format(#left)
 
-        msg(("Catch-up path: %d steps in %s, %s."):format(#leg.steps, plan.zone.name, mode == "theirs" and "in " .. S.PartnerLabel(partner) .. "'s order" or "shortest route") .. (#left > 0 and later or ""))
+        msg(("Catch-up path: %d steps in %s, %s."):format(#leg.steps, plan.zone.name, order) .. (#left > 0 and later or ""))
     end
 
     return true
