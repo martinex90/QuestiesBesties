@@ -3819,7 +3819,7 @@ end
 
 -- The prompt the other player sees when you invite them.
 local invQueue = {}
-local invClosed = {}   -- code -> GetTime() when its prompt was closed without an answer
+local invClosed = {}   -- code (or name, without one) -> GetTime() when its prompt was closed without an answer
 
 -- Shows the next invite prompt
 local function showInvite()
@@ -3837,7 +3837,7 @@ local function showInvite()
 
         invWin.yes:SetPoint("BOTTOMRIGHT", invWin, "BOTTOM", -3, 10); invWin.no:SetPoint("BOTTOMLEFT", invWin, "BOTTOM", 3, 10)
         invWin:HookScript("OnHide", function()
-            if not invWin.answered and invWin.item then invClosed[invWin.item.code] = GetTime() end
+            if not invWin.answered and invWin.item then invClosed[invWin.item.code or invWin.item.from] = GetTime() end
 
             C_Timer.After(0.3, showInvite)
         end)
@@ -3852,14 +3852,16 @@ local function showInvite()
     invWin:Show()
 end
 
--- Someone invited you to sync
+-- Someone invited you to sync. Without a code: their invite didn't come, but they have you on their list.
 function S.UI_InvitePrompt(from, code)
-    if invClosed[code] and GetTime() - invClosed[code] < S.INVITE_CLOSED then return end   -- closed it a moment ago: it's not asked again by itself
+    local closed = invClosed[code or from]
 
-    for _, item in ipairs(invQueue) do if item.from == from then item.code = code return end end
+    if closed and GetTime() - closed < S.INVITE_CLOSED then return end   -- closed it a moment ago: it's not asked again by itself
+
+    for _, item in ipairs(invQueue) do if item.from == from then item.code = code or item.code return end end
 
     -- sent again while the prompt is up: one prompt is enough
-    if invWin and invWin:IsShown() and invWin.item and invWin.item.from == from then invWin.item.code = code return end
+    if invWin and invWin:IsShown() and invWin.item and invWin.item.from == from then invWin.item.code = code or invWin.item.code return end
 
     invQueue[#invQueue + 1] = { from = from, code = code }
 

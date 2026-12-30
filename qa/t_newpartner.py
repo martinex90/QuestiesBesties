@@ -56,7 +56,7 @@ R3.L.eval('function(S) S.AddPartner("Tovak Stoneroot", true); S.SyncWith("Tovak 
 sim.pump(30)
 rc = [clean(c) for c in R3.chat()]; dc = [clean(c) for c in D3.chat()]
 check("Tovak isn't told she's ignoring Kaelith", not any("Ignoring" in c for c in dc), dc)
-check("Tovak is told Kaelith is trying to sync", any("trying to sync" in c for c in dc), dc)
+check("Tovak gets a prompt: Kaelith wants to sync", D3.ev('QuestiesBestiesInvite ~= nil and QuestiesBestiesInvite:IsShown()'), dc)
 check("Kaelith is told Tovak hasn't added him", any("hasn't added you" in c for c in rc), rc)
 # Tovak adds Kaelith with + Add (adds and invites); Kaelith's copy answers by itself
 D3.L.eval('function(S) SlashCmdList.QUESTIESBESTIES("partner Kaelith Emberfall"); S.Invite("Kaelith Emberfall") end')(D3.S)
@@ -156,6 +156,24 @@ check("accepted", both(a, b))
 sim.pump(3)
 check("sent twice, one prompt", not prompt(a))
 
+# He invites me while I'm not online. When I come on, his add-on wants to sync: that brings the prompt, not just a line in chat.
+def late(**more):
+    sim.reset(); b = sim.Player(HIM, [(200, "Raptor")], [185], account=ACC, pre=FRIEND % ME); tap(b); sim.pump(40)
+    call(b, "S.AddPartner(a, true); S.Invite(a)", ME); sim.pump(5); call(b, "S.InviteAway(a)", ME); sim.pump(300)
+    a = sim.Player(ME, [(200, "Raptor")], [185, 186], account=ACC, pre=FRIEND % HIM, **more); tap(a); return a, b
+a, b = late(); check("setup: his invite is still open, and never came", call(b, "return S.PendingInvite(a)", ME) and not prompt(a))
+a.lose = []; b.lose = ["INV"]; call(b, "S.RequestPartner(a)", ME); sim.pump(3)
+check("his add-on asks to sync: the prompt is up, even without the invite", prompt(a) and not has(a, "trying to sync"), said(a))
+a.lua('QuestiesBestiesInvite.yes:Click()'); check("accepted: linked both ways", both(a, b), (said(a), said(b)))
+check("he's told, and his invite is closed", has(b, "accepted. Syncing now") and not call(b, "return S.PendingInvite(a)", ME), said(b))
+a, b = late(); n = len(b.out["INV"]); call(b, "S.RequestPartner(a)", ME); sim.pump(3)
+check("his invite goes out once more by itself, the same one", len(b.out["INV"]) == n + 1 and len(set(b.out["INV"])) == 1, b.out["INV"])
+a.lua('QuestiesBestiesInvite.no:Click()'); sim.pump(5); check("not now: he's told", has(b, "said not now") and not listed(a, HIM), said(b))
+call(a, "S.knocked = nil"); call(b, "S.RequestPartner(a)", ME); sim.pump(70); check("the next time his add-on tries: no prompt, a line in chat", not prompt(a) and has(a, "trying to sync"), said(a))
+a, b = late(); b.lose = ["INV"]; call(b, "S.RequestPartner(a)", ME); sim.pump(3); a.lua('QuestiesBestiesInvite.no:Click()'); sim.pump(3)
+check("not now without his invite: he can't be told yet", not has(b, "said not now")); call(b, "S.Invite(a)", ME); sim.pump(3); check("with his next one he is, without asking me", has(b, "said not now") and not prompt(a), said(b))
+call(b, "S.Invite(a)", ME); sim.pump(3); check("still quiet this session", not prompt(a))
+
 # Consent: nobody gets in without it
 a, b = newpc(wait=40)
 check("I had an invite open to him", call(a, "return S.PendingInvite(a)", HIM))
@@ -163,7 +181,7 @@ call(a, "S.RemovePartner(a)", HIM); b.lua('QuestiesBestiesInvite.yes:Click()'); 
 check("I remove him, then he accepts: he stays off my list", not listed(a, HIM), said(a))
 a, b = newpc()
 call(a, "S.RemovePartner(a)", HIM); call(b, "S.AddPartner(a, true)", ME); sim.pump(5); call(b, "S.RequestPartner(a)", ME); sim.pump(5)
-check("someone I never invited isn't added", not listed(a, HIM) and has(a, "is trying to sync with you"), said(a))
+check("someone I never invited isn't added, but I'm asked", not listed(a, HIM) and prompt(a), said(a))
 a, b = newpc()
 call(a, "S.RemovePartner(a)", HIM); call(a, 'S.Invites()[a] = { code = "123456", at = time() }', HIM)
 a.fire("CHAT_MSG_ADDON", a.S.PREFIX, "REQ\t%d" % a.S.VERSION, "PARTY", HIM)

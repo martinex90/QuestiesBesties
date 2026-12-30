@@ -2628,7 +2628,7 @@ end
 
 -- Lets someone you removed or hid invite you again
 function S.AllowAgain(name)
-    for _, list in ipairs({ QuestiesBestiesDB.blocked or {}, QuestiesBestiesDB.removed or {}, declined }) do
+    for _, list in ipairs({ QuestiesBestiesDB.blocked or {}, QuestiesBestiesDB.removed or {}, QuestiesBestiesDB.notNow or {}, declined }) do
         for n in pairs(list) do if sameName(n, name) then list[n] = nil end end
     end
 end
@@ -2871,7 +2871,7 @@ function S.Invite(name, auto)
     if partner and not auto then partner.saidNo = nil end
     if not auto then S.FreshCount(name) end
 
-    local invite = { code = code, at = time() }
+    local invite = { code = code, at = time(), back = auto }
 
     S.Invites()[name] = invite
     invitedNow[name] = true
@@ -2892,7 +2892,13 @@ end
 function S.InviteBack(partner)
     local age = S.InviteAge(partner.name)
 
-    if partner.on == false or partner.saidNo or invitedNow[partner.name] or (age and age < 600) then return end
+    if partner.on == false or partner.saidNo then return end
+
+    -- the open one went out while they weren't there: it goes once more, now that they are
+    local _, open = S.FindInvite(partner.name)
+
+    if open and not open.back then open.back = true; open.away = nil; send("INV\t" .. open.code, { chan = "WHISPER", target = partner.name }) return end
+    if invitedNow[partner.name] or (age and age < 600) then return end
 
     S.Invite(partner.name, true)
 end
@@ -2911,30 +2917,36 @@ local function link(name, note)
     return partner
 end
 
--- Accepting an invite: adds them and tells them yes
+-- Accepting an invite: adds them and tells them yes. No code: their invite never came, but they have you on their list (knock).
 function S.AcceptInvite(name, code)
     if not S.AddPartner(name, true) then S.DeclineInvite(name, code) return end
+    if code then send("INVOK\t" .. code, { chan = "WHISPER", target = name }) end
 
-    send("INVOK\t" .. code, { chan = "WHISPER", target = name })
     link(name, "Added " .. name .. ". Syncing now.")
 
     if S.UI_Update then S.UI_Update() end
 end
 
--- Saying no to an invite (and staying quiet about them for the session)
+-- Saying no to an invite (and staying quiet about them for the session). It's remembered, so a sync they try later doesn't
+-- ask again: "told" when they know, "tell" when that waits for an invite of theirs, for its code.
 function S.DeclineInvite(name, code)
     declined[name] = true
 
-    send("INVNO\t" .. code, { chan = "WHISPER", target = name })
+    QuestiesBestiesDB.notNow = QuestiesBestiesDB.notNow or {}; QuestiesBestiesDB.notNow[name] = code and "told" or "tell"
+
+    if code then send("INVNO\t" .. code, { chan = "WHISPER", target = name }) end
 end
 
--- Says once a session that someone who isn't on your list wants to sync
-local function knock(short)
+-- Someone who isn't on your list wants to sync, so they have you on theirs. Once a session: the same prompt as for an invite,
+-- which may have come while you weren't there, or a line in chat when you took them off or said no before.
+local function knock(short, whispered)
     S.knocked = S.knocked or {}
 
     if S.knocked[short] then return end
 
     S.knocked[short] = true
+
+    if whispered and S.UI_InvitePrompt and not S.WasRemoved(short) and not declined[short] and not (QuestiesBestiesDB.notNow or {})[short] then S.UI_InvitePrompt(short) return end
 
     msg(short .. " is trying to sync with you. To accept, add them in the Sync tab (+ Add).")
 end
@@ -2986,6 +2998,7 @@ function S.OnDiscovery(short, text, chan)
 
         if S.FindPartner(short) then acceptForYou(short, code) return true end
         if S.FindInvite(short) then S.AcceptInvite(short, code) return true end   -- you invited each other: that's a yes from both
+        if (QuestiesBestiesDB.notNow or {})[short] == "tell" then S.DeclineInvite(short, code) return true end
         if declined[short] then return true end
         if S.WasRemoved(short) then knock(short) return true end
         if S.UI_InvitePrompt then S.UI_InvitePrompt(short, code) end
@@ -3154,11 +3167,16 @@ local function onAddonMessage(prefix, text, chan, sender)
     -- want this. Their answer to the invite may never come (one lost message used to leave it open for a day).
     if not listed and asks and chan == "WHISPER" and S.FindInvite(short) then listed = link(short, short .. " already has you on their Sync list. Syncing now.") end
 
+    -- the same when they were on it already: the invite is answered
+    local answered = listed and asks and chan == "WHISPER" and S.FindInvite(short)
+
+    if answered then S.Invites()[answered] = nil; msg(short .. " accepted. Syncing now.") end
+
     -- Only people on your Sync list.
     if not listed then
         -- not on your Sync list: nothing is taken from them, but say once that they're trying,
         -- and tell their copy (at most once a minute) so it stops sending and explains
-        if asks then knock(short) end
+        if asks then knock(short, chan == "WHISPER") end
 
         S.notpAt = S.notpAt or {}
 
