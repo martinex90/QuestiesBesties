@@ -383,8 +383,8 @@ local function pathRowsFit(page)
     return n
 end
 
--- The standard window size, the same for every tab; only "Less" on Path collapses it, to SMALL_W wide. It's what the map with
--- its list needs. Dragging the corner makes it bigger or narrower (opts.size): from MIN_W to MAX_W wide, within the screen.
+-- The standard window size, the same for every tab; only "Less" on Path collapses it, to SMALL_W wide.
+-- Dragging the corner makes it bigger or narrower (opts.size): from MIN_W to MAX_W wide, within the screen.
 local STD_W, STD_H = 920, 560
 local MIN_W, MAX_W, SMALL_W = 380, 1300, 380
 local PAGES_TOP = -34   -- where a tab's page starts, under the title row
@@ -666,7 +666,7 @@ local function BuildPath(page)
 
     page.b3 = Button(page, "Map", 42); page.b3:SetPoint("BOTTOMRIGHT", 0, 0)
 
-    page.b3:SetScript("OnClick", function() S.UI_ShowMap({ what = "path" }) end)
+    page.b3:SetScript("OnClick", function() S.UI_ShowMap() end)
 
     page.more = Button(page, "More", 44); page.more:SetPoint("RIGHT", page.b3, "LEFT", -4, 0)
     page.scrollHint = page:CreateFontString(nil, "OVERLAY", S.FONT); page.scrollHint:SetPoint("BOTTOM", page.undo, "TOP", 0, 6); page.scrollHint:SetPoint("LEFT", 0, 0); page.scrollHint:SetJustifyH("LEFT"); page.scrollHint:SetTextColor(.42, .46, .55)
@@ -2234,7 +2234,7 @@ local function BuildCatchup(page)
 
     page.map = Button(page, "Show on map", 92); page.map:SetPoint("LEFT", page.start, "RIGHT", 4, 0)
 
-    page.map:SetScript("OnClick", function() S.UI_ShowMap({ what = "list", who = S.CatchupWho(), zone = S.ALL_ZONES }) end)
+    page.map:SetScript("OnClick", function() S.UI_ShowMap(page.stopMap) end)
 
     page.stop = Button(page, "Stop", 48); page.stop:SetPoint("LEFT", page.map, "RIGHT", 4, 0)
 
@@ -2760,7 +2760,16 @@ local function UpdateCatchup(page)
     local active = S.catchupLabel and catchup and catchup.who == who and catchup.zone == S.ALL_ZONES
     local first, show = 1, nil
 
-    for i = #legs, 1, -1 do if not active and legs[i].map == page.here then first = i end end
+    -- and the map button goes to that one's zone
+    page.stopMap = nil
+
+    for i = #legs, 1, -1 do
+        if not active and legs[i].map == page.here then first = i end
+        if legs[i].map > 0 then page.stopMap = legs[i].map end
+    end
+
+    if legs[first] and legs[first].map > 0 then page.stopMap = legs[first].map end
+
     for _, zone in ipairs(zones) do if zone.key == page.show then show = mapOf(zone) end end
 
     local list, items = {}, {}     -- the rows, and the quests on them
@@ -2926,13 +2935,11 @@ local function UpdateCatchup(page)
     page.planEmpty:SetText(#flat > 0 and "" or plan.legs and "Nothing you can do right now." or "Working out the path...")
 
     page.start:SetEnabled(#zones > 0); page.start:SetText(active and "Restart" or "Start path")
-    page.map:SetEnabled(#zones > 0 and plan.legs ~= nil)
+    page.map:SetEnabled(page.stopMap ~= nil)
 end
 
 ---------------------------------------------------------------------------
--- What the Map tab shows: the Catch-up list or the catch-up path you're on, as numbered pins, or one quest's places.
--- Its tag says which: { what = "list", who =, zone = }, { what = "path" }, { what = "quest" } or { what = "none" }, plus sig, to
--- spot changes.
+-- What our tab on the game's map shows: your path, or what there is to catch up on, as numbered places
 ---------------------------------------------------------------------------
 -- The quests of a zone as numbered places: where to pick each one up, or once it's in your log where to do it, and then where to hand
 -- it in. Faded when it can't be picked up yet. "Not available to you" isn't here.
@@ -2969,13 +2976,9 @@ local function listPlaces(plan)
     return here
 end
 
--- The steps left on the path as places, with their step numbers and a line from each to the next in the same zone. With the
--- All zones list: the steps it would take, with the numbers of its stops.
-local function pathPlaces(plan)
-    local places, last, steps = {}, nil, {}
-
-    for n, leg in ipairs(plan and plan.legs or {}) do for _, step in ipairs(leg.steps) do steps[#steps + 1] = { step = step, n = n } end end
-    for i = S.CurrentIndex(), plan and 0 or #S.steps do if not QuestiesBestiesDB.manual[i] then steps[#steps + 1] = { step = S.steps[i], n = i } end end
+-- The steps left on the path as places, with their step numbers and a line from each to the next in the same zone
+local function pathPlaces()
+    local places, last = {}, nil
 
     -- Adds a stop
     local function add(i, step, kind, npc, map, x, y)
@@ -2992,10 +2995,10 @@ local function pathPlaces(plan)
         places[#places + 1] = p
     end
 
-    for _, one in ipairs(steps) do
-        local step, i = one.step, one.n
+    for i = S.CurrentIndex(), #S.steps do
+        local step = S.steps[i]
 
-        if not S.StepSatisfied(step) then
+        if not QuestiesBestiesDB.manual[i] and not S.StepSatisfied(step) then
             if step.kind == "deliver" then
                 local from, to = (step.npc or ""):match("^(.-) >> (.*)$")
 
@@ -3009,42 +3012,8 @@ local function pathPlaces(plan)
     return places
 end
 
--- What to show for a tag: title, places, the map to open on, and what to say when there are no places; nil when there's no such list or path any more
-local function listMapContent(tag)
-    local title, places, map
-    local note = "Nothing left to show."
-
-    if tag.what == "none" then return "Map", {}, nil, "Your path shows here, or the list of the Catch-up tab."
-    elseif tag.what == "path" then
-        if not S.catchupLabel then return nil end
-
-        title, places = S.catchupLabel, pathPlaces()
-    else
-        local plan = S.CatchupPlan(tag.who, tag.zone)
-
-        if not plan then return nil end
-
-        title, map = "Catch up to " .. S.CatchupLabel(tag.who) .. ": " .. plan.zone.name, plan.zone.map
-
-        if tag.zone == S.ALL_ZONES then places, note = pathPlaces(plan), not plan.legs and "Working out the path..." or nil else places = listPlaces(plan) end
-    end
-
-    -- open on the first zone that has something, the list's own zone if it does (its places come first)
-    for _, p in ipairs(places) do if p.map then map = p.map break end end
-
-    local bits = {}
-
-    for _, p in ipairs(places) do
-        bits[#bits + 1] = table.concat({ p.kind, p.qid or 0, p.n, p.later and "later" or "now", p.map or 0, p.spawns and p.spawns[1].x or 0, p.spawns and p.spawns[1].y or 0, p.note or "" }, ":")
-    end
-
-    tag.sig = title .. "|" .. table.concat(bits, "|")
-
-    return title, places, map, note
-end
-
 -- What our tab on the game's map shows (Viewer.lua) while that map has this zone: your path, else what there is to catch up on there,
--- else (or with all) the zones that have something. { title =, places = see S.ViewerShowPlaces; one with open = a map leads to that
+-- else (or with all) the zones that have something. { title =, places = see setPlaces there; one with open = a map leads to that
 -- zone, note =, start = the zone key Start path takes, chips = with everyone's chips, one = it isn't about all zones }
 function S.UI_GameMap(map, onPath, all)
     local who = S.CatchupWho()
@@ -3079,53 +3048,21 @@ function S.UI_ShowCatchup(zone)
     main:Show(); S.UI_Tab(zone and "catchup" or "path")
 end
 
--- The Catch-up list's tag, also when that tab hasn't been open yet; nil without anything on it
-local function listTag()
-    local who = S.CatchupWho()
-    local zones = who and S.CatchupZones(who)
+-- Opens the game's map with our tab on your path, or on this zone, the one you're in without one. With a path it opens where the next step is.
+function S.UI_ShowMap(zone)
+    local map = zone or C_Map.GetBestMapForUnit("player")
 
-    return zones and #zones > 0 and { what = "list", who = who, zone = S.ALL_ZONES } or nil
+    if S.catchupLabel and not zone then for _, place in ipairs(pathPlaces()) do if place.map then map = place.map break end end end
+
+    S.GameMapShow(map, nil, zone == nil)
 end
 
-local function sameTag(a, b) return a and b and a.what == b.what and a.who == b.who and a.zone == b.zone end
-
--- Fills the Map tab: with what a tag says, else with the path you're on, else the Catch-up list. What it shows already keeps
--- its zone and zoom.
-local function fillMap(tag)
-    built("map")
-
-    tag = tag or S.catchupLabel and { what = "path" } or listTag() or { what = "none" }
-
-    local was = S.ViewerTag()
-    local title, places, map, note = listMapContent(tag)
-
-    if not title then tag = { what = "none" }; title, places, map, note = listMapContent(tag) end
-    if sameTag(tag, was) and not was.empty then map = nil else map = map or C_Map.GetBestMapForUnit("player") end
-
-    tag.empty = #places == 0
-
-    S.ViewerShowPlaces(title, places, map, tag, note)
-end
-
--- Opens the Map tab, on what a tag says if you give one
-function S.UI_ShowMap(tag) fillMap(tag); main:Show(); S.UI_Tab("map") end
-
--- The minimap button's right-click, /qb map and the key binding: the Map tab, or closed again when it's open
-function S.UI_PathMap() if main:IsShown() and current == "map" then main:Hide() else S.UI_ShowMap() end end
-
--- A click on the tab itself: it's about what you were looking at, the path or the Catch-up list
-local function clickMapTab()
-    local tag = S.ViewerTag()
-
-    if current == "path" and S.catchupLabel then fillMap({ what = "path" })
-    elseif current == "catchup" then fillMap(listTag())
-    elseif tag and tag.what == "list" and tag.who ~= S.CatchupWho() then fillMap(listTag())     -- somebody's eye went on or off
-    elseif not tag or current == "map" and tag.what == "quest" then fillMap() end
-end
+-- The minimap button's right-click, /qb map and the key binding: our tab on the game's map, or the quest log there when it's open already
+function S.UI_PathMap() if S.GameMapOpen() then S.GameMapLeave() else S.UI_ShowMap() end end
 
 ---------------------------------------------------------------------------
 -- Quest details: a chip for you and each partner, levels, reason and chain, what the quest asks and gives, then where it starts
--- and ends, each with a small map (click it for the Map tab). The place line puts the arrow there.
+-- and ends, each with a small map (a click opens the game's map on it). The place line puts the arrow there.
 ---------------------------------------------------------------------------
 local details
 local DETAILS_W, MAP_W, MAP_H = 330, 306, 160
@@ -3454,10 +3391,7 @@ local function fillPlaces()
 
                 block.show()
 
-                block.map.onClick = function(map)
-                    built("map"); S.ViewerShowPlaces(quest, places, map, { what = "quest" })
-                    main:Show(); S.UI_Tab("map")
-                end
+                block.map.onClick = function(map) S.GameMapShow(map, { title = quest, places = places }) end
             end
         end
     end
@@ -4038,14 +3972,10 @@ local function BuildMain()
     -- tabs: Blizzard's bottom tabs, hanging under the window
     main.Tabs = {}
 
-    for i, t in ipairs({ { "catchup", "Catch-up" }, { "path", "Path" }, { "map", "Map" }, { "sync", "Sync" } }) do
+    for i, t in ipairs({ { "catchup", "Catch-up" }, { "path", "Path" }, { "sync", "Sync" } }) do
         local button = S.BlizzTab(main, "QuestiesBestiesFrameTab" .. i, i, t[2])
 
-        button:SetScript("OnClick", function()
-            if t[1] == "map" then clickMapTab() end
-
-            S.UI_Tab(t[1])
-        end)
+        button:SetScript("OnClick", function() S.UI_Tab(t[1]) end)
 
         main.Tabs[i] = button; tabs[t[1]] = button; tabOrder[t[1]] = i
     end
@@ -4068,7 +3998,7 @@ local function BuildMain()
 
     main.notice:Hide()
 
-    for _, key in ipairs({ "path", "map", "sync", "catchup" }) do
+    for _, key in ipairs({ "path", "sync", "catchup" }) do
         local page = CreateFrame("Frame", nil, main); page:SetPoint("TOPLEFT", 12, PAGES_TOP - 4); page:SetPoint("BOTTOMRIGHT", -12, 12); page:Hide()
 
         page:SetFrameLevel(main:GetFrameLevel() + 3)
@@ -4078,7 +4008,7 @@ local function BuildMain()
 
     BuildPath(pages.path)
 
-    builders.sync, builders.catchup, builders.map = BuildSync, BuildCatchup, S.ViewerBuild
+    builders.sync, builders.catchup = BuildSync, BuildCatchup
 
     -- Options button in the title bar, left of the X
     main.optBtn = Button(main.top, "Options", 62); main.optBtn:SetPoint("RIGHT", -4, 0); main.optBtn:SetScale(.85)
@@ -4105,26 +4035,6 @@ local function BuildMain()
     local acc = 0
 
     main:SetScript("OnUpdate", function(_, dt) acc = acc + dt; if acc > 1 then acc = 0; if main:IsShown() and current == "sync" then S.UI_Update() end end end)
-end
-
--- Keeps the Map tab in step: quests picked up or handed in, a path that starts or stops
-local function UpdateMap()
-    fitWindow(); main.right:SetText("")
-
-    local tag = S.ViewerTag()
-
-    if not tag then fillMap()
-    elseif tag.what ~= "quest" then
-        if S.InCombat() then dirtyAfterCombat = true
-        elseif tag.what == "none" then fillMap()
-        else
-            local before = tag.sig
-
-            if not listMapContent(tag) then fillMap() elseif tag.sig ~= before then fillMap(tag) end
-        end
-    end
-
-    S.ViewerFit()
 end
 
 -- Fills the Path tab
@@ -4402,7 +4312,6 @@ function S.UI_Update()
     built(current)
 
     if current == "path" then S.Safe("the Path tab", UpdatePath, pages.path)
-    elseif current == "map" then S.Safe("the Map tab", UpdateMap)
     elseif current == "sync" then S.Safe("the Sync tab", UpdateSync, pages.sync)
     elseif current == "catchup" then if catchupNow() then S.Safe("the Catch-up tab", UpdateCatchup, pages.catchup) end
     end
@@ -5262,7 +5171,7 @@ end
 -- Key bindings (Bindings.xml)
 BINDING_HEADER_QUESTIESBESTIES = "QuestiesBesties"
 BINDING_NAME_QUESTIESBESTIES_DONE = "Mark current step done"
-BINDING_NAME_QUESTIESBESTIES_MAP = "Toggle map"
+BINDING_NAME_QUESTIESBESTIES_MAP = "Open the map"
 BINDING_NAME_QUESTIESBESTIES_WINDOW = "Toggle window"
 
 -- The key bindings

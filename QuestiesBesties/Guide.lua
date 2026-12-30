@@ -476,9 +476,9 @@ local HELP =
                 "Undo: takes back your last Done or jump.",
                 "Clear: takes the path away. You can start it again on the Catch-up tab.",
                 "Less / More: a small view with only the current step.",
-                "Map: the path's steps on the Map tab." } },
-        { h = "The Map tab" },
-        { p = "Shows your path, or the Catch-up list when that's the tab you come from, with the same numbers. Next to the map is the list of quests: hover one to see its pins, click it to go there. Scroll to zoom, drag to move the map, and click a pin to put the arrow on it." },
+                "Map: the path's steps on the game's map." } },
+        { h = "On the map" },
+        { p = "The map (M) has a QuestiesBesties tab beside the quest log. It shows your path, or what there is to catch up on in the zone on the map, with the same numbers. Hover a quest to see its pins; click a quest or a pin to put the arrow there. All zones lists every zone that has something." },
     } },
     { "status", "Quest status",
     {

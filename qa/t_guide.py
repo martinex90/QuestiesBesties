@@ -105,9 +105,9 @@ check("it shows when combat ends", C.ev('QuestiesBestiesInvite:IsShown()'))
 do('S.UI_Help("start"); S.ResetSettings(); S.UI_Help("sync"); S.TourStart()')
 check("after a reset, Help and the tour still work", P.ev('QuestiesBestiesHelp:IsShown()') and P.ev('QuestiesBestiesCoach:IsShown()'))
 do('S.TourEnd(false)')
-# the Map tab and the window's X, in a fight
-C.L.eval('function(S) INCOMBAT = true; S.UI_ShowMap() end')(C.S)
-check("the Map tab opens in combat, also with nothing to show", C.ev('QuestiesBestiesFrame:IsShown()') and C.L.eval('function(S) return S.UI_Page("map"):IsVisible() end')(C.S))
+# the window's X, in a fight
+C.L.eval('function(S) INCOMBAT = true; S.UI_Toggle(true) end')(C.S)
+check("the window opens in combat", C.ev('QuestiesBestiesFrame:IsShown()'))
 C.lua('QuestiesBestiesFrame.close:Click()')
 check("the X closes it in combat too", not C.ev('QuestiesBestiesFrame:IsShown()'))
 C.lua('INCOMBAT = false')

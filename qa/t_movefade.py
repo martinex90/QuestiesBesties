@@ -40,8 +40,8 @@ do('QuestiesBestiesDB.opts.alpha = nil; S.UI_ApplyOptions()')
 
 # what you need on the way doesn't fade
 do('QuestiesBestiesDB.opts.expanded = false; S.UI_Tab("path")'); move(True); check("the small step card stays solid", alpha() == 1, alpha()); move(False)
-do('QuestiesBestiesDB.opts.expanded = true; S.UI_Tab("map"); S.UI_Confirm("Sure?", "Really?", "Yes", function() end)'); move(True)
-check("the Map tab fades, a question doesn't", alpha() == .5 and alpha("QuestiesBestiesSaveFrame") == 1, (alpha(), alpha("QuestiesBestiesSaveFrame"))); move(False)
+do('QuestiesBestiesDB.opts.expanded = true; S.UI_Tab("sync"); S.UI_Confirm("Sure?", "Really?", "Yes", function() end)'); move(True)
+check("the Sync tab fades, a question doesn't", alpha() == .5 and alpha("QuestiesBestiesSaveFrame") == 1, (alpha(), alpha("QuestiesBestiesSaveFrame"))); move(False)
 do('S.ResetSettings()'); sim.pump(1); move(True); check("after a reset it works on the new windows", alpha() == .5, alpha()); move(False); check("both ways", alpha() == 1, alpha())
 check("no errors", P.errors() == 0, P.errors())
 print("ALL OK" if ok else "SOME FAILED")

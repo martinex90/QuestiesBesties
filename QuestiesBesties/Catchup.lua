@@ -2845,10 +2845,11 @@ function S.CatchupClear()
     QuestiesBestiesDB.catchup = nil; S.catchupLabel = nil
 end
 
--- Open the world map on a zone (Questie draws the pins there).
+-- Opens the world map on a zone, by way of the game itself where it can: an add-on that turns the map can get its later moves blocked in a fight
 function S.ShowZoneOnMap(uiMap)
     if not uiMap then return end
-    if OpenWorldMap then pcall(OpenWorldMap, uiMap)
+    if C_Map.OpenWorldMap then pcall(C_Map.OpenWorldMap, uiMap)
+    elseif OpenWorldMap then pcall(OpenWorldMap, uiMap)
     elseif WorldMapFrame then pcall(function() if not WorldMapFrame:IsShown() then ToggleWorldMap() end; WorldMapFrame:SetMapID(uiMap) end) end
 end
 

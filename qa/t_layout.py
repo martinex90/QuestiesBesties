@@ -58,16 +58,13 @@ for tab in ["catchup", "path", "sync"]:
 # the same tabs in a window dragged as big and as narrow as it goes
 for name, w, h in (("big", 760, 768), ("narrow", 380, 560)):
     do(f'QuestiesBestiesDB.opts.size = {{ {w}, {h} }}')
-    for tab in ["catchup", "path", "map", "sync"]:
+    for tab in ["catchup", "path", "sync"]:
         do(f'S.UI_Tab("{tab}"); S.UI_Update(); S.UI_Update()'); sim.pump(1)
         audit("QuestiesBestiesFrame", f"{name} main/{tab}")
 do('QuestiesBestiesDB.opts.size = nil; S.UI_Update()')
 # catch-up with a path started, then the Path tab in both views
 do('S.UI_Tab("catchup"); S.UI_Update(); S.CatchupStart("Brannoc Ashvale", 500); S.UI_Update()')
 audit("QuestiesBestiesFrame", "main/catchup+path")
-# the Map tab with the Catch-up list on it
-do('S.UI_ShowMap({ what = "list", who = "Brannoc Ashvale", zone = 500 })'); sim.pump(1); audit("QuestiesBestiesFrame", "main/map (list)")
-do('S.UI_ShowMap({ what = "path" })'); sim.pump(1); audit("QuestiesBestiesFrame", "main/map (path)")
 do('S.UI_Tab("catchup")')
 # the quest details window, with a short and a very long quest name
 do('S.UI_QuestDetails(1)'); audit("QuestiesBestiesDetails", "quest details")
