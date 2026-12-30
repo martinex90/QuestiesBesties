@@ -27,7 +27,7 @@ local function inMyGroup(name)
     return (UnitInParty and UnitInParty(n)) or (UnitInRaid and UnitInRaid(n)) and true or false
 end
 
--- The partners to say something about: the ones with the eye on, or only those in your group
+-- The partners to say something about: the ones who are switched on, or only those of them in your group
 local function knownSnaps()
     if not S.Opt("statusGroupOnly", false) then return S.ShownPartners() end
 

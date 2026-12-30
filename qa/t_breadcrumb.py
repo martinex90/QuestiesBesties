@@ -36,7 +36,7 @@ local all = {}; for id in pairs(Q) do all[id] = true end
 QuestiesBestiesDB.partners = { { name = "%s", on = true, k1 = "aa", k2 = "bb" }, { name = "%s", on = true, k1 = "cc", k2 = "dd" } }
 S.snaps["%s"] = { log = {}, completed = all, rank = {}, seq = 3, at = time(), level = 40, source = "live", name = "%s" }
 S.snaps["%s"] = { log = { [40] = { title = "See the Warden", objs = {} } }, completed = {}, rank = {}, seq = 3, at = time(), level = 40, source = "live", name = "%s" }
-EYES(S, "%s")''' % (BRAN, YSO, BRAN, BRAN, YSO, YSO, BRAN)); catchlist.open_all(do, sim.pump)
+TICK(S, "%s")''' % (BRAN, YSO, BRAN, BRAN, YSO, YSO, BRAN)); catchlist.open_all(do, sim.pump)
 def rows(): return [clean(r["text"]) for r in catchlist.rows(do)]
 def row(name): return next((r for r in catchlist.rows(do) if name in str(r["text"])), None)
 

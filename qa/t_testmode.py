@@ -81,7 +81,7 @@ check("no addon messages sent", sent == [], sent[:3])
 L.lua('SEND("QuestiesBesties", "PROF\\tOrc\\tred\\tHacked", "WHISPER", "Garrow Thane")'); sim.pump(2)
 check("incoming messages ignored", R.L.eval('function(S) return S.profiles["Vessa Marr"] == nil end')(R.S))
 # a /reload while on: the real data is put back before the game saves
-R.L.eval('function(S) local p = S.FindPartner("Brannoc Ashvale"); p.show = false end')(R.S)
+R.L.eval('function(S) local p = S.FindPartner("Brannoc Ashvale"); p.on = false end')(R.S)
 R.fire("PLAYER_LOGOUT")
 check("logout turns it off", R.L.eval('function(S) return S.testMode == nil end')(R.S))
 check("real saved table is back (same table)", R.ev('QuestiesBestiesDB == REAL_DB') is True)

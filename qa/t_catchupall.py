@@ -291,7 +291,7 @@ check("an error in it doesn't stop ours", len(g.legs()) == 3 and g.now() is not 
 
 # ---- the Catch-up tab
 g = Game(Q, bran); g.do('S.UI_Toggle(true); S.UI_Tab("catchup"); S.UI_Update()'); g.wait()
-g.do('EYES(S, "%s"); S.snaps["%s"].seq = 9; S.UI_Update()' % (BRAN, BRAN))
+g.do('TICK(S, "%s"); S.snaps["%s"].seq = 9; S.UI_Update()' % (BRAN, BRAN))
 plan = lambda: [(str(r.text.GetText(r.text)), str(r.meta.GetText(r.meta)), str(r.lvl.GetText(r.lvl))) for r in g.do('return S.UI_Page("catchup").planRows').values() if r.IsShown(r)]
 check("it says it's working on it", "Working out the path" in g.do('return S.UI_Page("catchup").planEmpty:GetText()'))
 g.wait(); p = plan()
@@ -336,13 +336,13 @@ g.do('S.CatchupStart("%s", 500)' % both); check("one zone works too", { q for _,
 g.do('S.RemovePartner = S.RemovePartner; S.snaps["%s"] = nil' % YSO); check("one of them removed: the other one's quests", zones(both) == zones(BRAN) and g.do('return S.CatchupLabel("%s")' % both) == g.do('return S.PartnerLabel("%s")' % BRAN), zones(both))
 check("no errors with several partners", g.P.errors() == 0)
 
-# the tab: everyone with the eye on, who did what
+# the tab: everyone who's ticked, who did what
 g = Game(P, [100, 101], order="theirs"); g.partner(YSO, [100, 102, 103], held=[104]); g.partner(BREG, [100, 103], cls="WARRIOR")
 g.P.lua('RAID_CLASS_COLORS = { WARRIOR = { r = .78, g = .61, b = .43 }, MAGE = { r = .25, g = .78, b = .92 } }; C_ClassColor = false')
 g.do('S.UI_Toggle(true); S.UI_Tab("catchup"); S.UI_Update()'); g.wait()
 menu = lambda: [(str(r.text.GetText(r.text)), bool(r.box.IsShown(r.box)), bool(r.check.IsShown(r.check))) for r in g.do('return QuestiesBestiesMenu1.rows').values() if r.IsShown(r)] if g.do('return QuestiesBestiesMenu1 ~= nil and QuestiesBestiesMenu1:IsShown()') else None
-# a click on somebody's eye, on the Sync tab
-tick = lambda name: (g.do('S.UI_Tab("sync"); S.UI_Update(); for _, r in ipairs(S.UI_Page("sync").rows) do if r:IsShown() and r.p and r.p.name:find("%s", 1, true) then r.eye:GetScript("OnClick")(r.eye) end end; S.UI_Tab("catchup"); S.UI_Update()' % name), g.wait())
+# a click on somebody's tick, on the Sync tab
+tick = lambda name: (g.do('S.UI_Tab("sync"); S.UI_Update(); for _, r in ipairs(S.UI_Page("sync").rows) do if r:IsShown() and r.p and r.p.name:find("%s", 1, true) then r.on:SetChecked(not r.on:GetChecked()); r.on:GetScript("OnClick")(r.on) end end; S.UI_Tab("catchup"); S.UI_Update()' % name), g.wait())
 press = lambda what: g.do('local b = S.UI_Page("catchup").%s; b:GetScript("OnClick")(b)' % what)
 # { quest: [your mark, a mark for each partner] }, "ok" for a tick, and the names on the chips
 by = lambda: { r["quest"]: catchlist.marks(r) for r in catchlist.rows(g.do) if r["quest"] }
@@ -350,17 +350,17 @@ heads = lambda: next([c["name"] for c in r["chips"]] for r in catchlist.rows(g.d
 check("everyone counts to begin with, and there's no menu for it", len(heads()) == 3 and g.do('return rawget(S.UI_Page("catchup"), "who") == nil'), heads())
 tick("Ysolde"); tick("Bregan")
 check("one partner: a mark for you and a chip for them", heads() == ["Brannoc"] and by()["Both Did"] == ["!", "ok"], (heads(), by()))
-tick("Ysolde"); check("somebody's eye on: they're there too", g.do('return S.CatchupWho()') == both, heads())
+tick("Ysolde"); check("somebody ticked: they're there too", g.do('return S.CatchupWho()') == both, heads())
 b = by(); check("a tick for who did it, a ! for who still can", b["Both Did"] == ["!", "ok", "ok"] and b["Only Bran"] == ["!", "ok", "!"] and b["Only Ysolde"] == ["!", "!", "ok"], b)
 check("a chip for each, in the same order everywhere", heads() == ["Brannoc", "Ysolde"], heads())
 tips = [str(t) for t in g.do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 100 and not r.chipLine then local out = {}; for _, c in ipairs(r.chips) do if c:IsShown() then GameTooltip._lines = {}; c:GetScript("OnEnter")(c); out[#out + 1] = GameTooltip._lines[1] end end return out end end').values()]
 check("each chip's tooltip is about its own partner", sum("has turned in" in t for t in tips) == 2 and sum("Ysolde" in t for t in tips) == 1, tips)
 tick("Bregan"); check("a third one gets a chip too", len(heads()) == 3 and "Bregan" in heads(), heads())
 press("order"); m = menu(); check("their order can't be chosen for several", "one partner at a time" in m[1][0] and g.do('return S.UI_Page("catchup").order.text:GetText()') == "Shortest", m)
-tick("Bran"); tick("Bregan"); check("an eye off takes one away", g.do('return S.CatchupWho()') == YSO and heads() == ["Ysolde"] and set(by()) == { "Both Did", "Only Ysolde" }, by())
+tick("Bran"); tick("Bregan"); check("a tick off takes one away", g.do('return S.CatchupWho()') == YSO and heads() == ["Ysolde"] and set(by()) == { "Both Did", "Only Ysolde" }, by())
 empty = lambda: g.do('local p = S.UI_Page("catchup"); return p.planEmpty:IsShown() and p.toSync:IsShown() and p.planEmpty:GetText() or nil')
-tick("Ysolde"); check("every eye off: it says so, with the way to the Sync tab", g.do('return S.CatchupWho() == nil') and "Click the eye" in str(empty()) and by() == {}, empty())
-check("the same on the game's map", "Click the eye" in g.do('return S.UI_GameMap(500, false).note'))
+tick("Ysolde"); check("everybody off: it says so, with the way to the Sync tab", g.do('return S.CatchupWho() == nil') and "Tick someone" in str(empty()) and by() == {}, empty())
+check("the same on the game's map", "Tick someone" in g.do('return S.UI_GameMap(500, false).note'))
 tick("Ysolde"); tick("Bran"); check("and on again", g.do('return S.CatchupWho()') == both and empty() is None, empty())
 g.wait(); p = plan()
 check("All zones: one path, with who did what under each stop", len(g.do('return S.CatchupOverview("%s").legs' % both)) == 2 and by()["Both Did"][1:] == ["ok", "ok"], p)
@@ -370,13 +370,13 @@ g.do('S.UI_Tab("catchup"); S.UI_Update()'); check("and the button says Restart",
 for i in range(3): g.partner("Extra%s Person" % "abc"[i], [100, 101] if i else [101])
 g.do('S.UI_Update()'); g.wait()
 b = by(); check("six of them: a chip each, also for who hasn't done it", len(heads()) == 6 and b["Both Did"][1:].count("ok") == 5 and b["Only Bran"][1:].count("ok") == 4 and len(b["Only Bran"]) == 7, (heads(), b))
-g.do('S.UI_Toggle(false); EYES(S, "%s"); EYES(S, S.CatchupJoin({ "%s", "%s", "Extraa Person" }))' % (BRAN, BRAN, YSO))
+g.do('S.UI_Toggle(false); TICK(S, "%s"); TICK(S, S.CatchupJoin({ "%s", "%s", "Extraa Person" }))' % (BRAN, BRAN, YSO))
 check("no errors on the tab with several", g.P.errors() == 0)
 
 # a tick while the first list is still being worked out: the new one comes, not the old one
 g = Game({ q: dict(name="Many %d" % q, zone=random.Random(q).choice([HERE, THERE, FAR]), giver=10) for q in range(300, 420) }, range(300, 400)); g.partner(YSO, range(350, 420))
 g.do('S.UI_Toggle(true); S.UI_Tab("catchup"); S.UI_Update()'); g.wait(5)
-g.do('EYES(S, "%s"); S.UI_Update()' % both); g.wait(5); g.do('EYES(S, "%s"); S.UI_Update()' % BRAN); g.wait(5); g.do('EYES(S, "%s"); S.UI_Update()' % both)
+g.do('TICK(S, "%s"); S.UI_Update()' % both); g.wait(5); g.do('TICK(S, "%s"); S.UI_Update()' % BRAN); g.wait(5); g.do('TICK(S, "%s"); S.UI_Update()' % both)
 g.wait(3000); legs = g.do('return S.CatchupOverview("%s").legs' % both)
 check("ticks while it's working: the list for the last ones", legs is not None and len({ int(q.qid) for l in legs.values() for q in l.quests.values() }) == 120 and "120 quests" in g.do('return S.UI_Page("catchup").summary:GetText()'), g.do('return S.UI_Page("catchup").summary:GetText()'))
 check("no errors", g.P.errors() == 0)

@@ -255,8 +255,8 @@ function methods.IsVisible(self) return visible(self) end
 function methods.IsMouseOver() return false end
 function methods.SetMouseClickEnabled(self, on) self._clicks = on end
 
--- the eye on for these partners ("Ann Lee+Bea Moss") and off for the others
-function EYES(S, who) for _, one in ipairs(S.Partners()) do one.show = false; for name in who:gmatch("[^+]+") do if name == one.name then one.show = true end end end end
+-- these partners ("Ann Lee+Bea Moss") switched on and the others off
+function TICK(S, who) for _, one in ipairs(S.Partners()) do one.on = false; for name in who:gmatch("[^+]+") do if name == one.name then one.on = true end end end end
 function methods.SetText(self, v) self._text = v == nil and "" or tostring(v); if self._scripts and self._scripts.OnTextChanged then self._scripts.OnTextChanged(self, false) end end
 function methods.GetText(self) return self._text end
 function methods.GetFontString(self) return rawget(self, "Text") end

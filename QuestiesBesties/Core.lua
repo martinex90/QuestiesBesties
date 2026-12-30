@@ -657,7 +657,7 @@ function S.ImportString(str)
 
     snap.source = "import"
 
-    if not S.AddPartner(snap.name, false) then return end
+    if not S.AddPartner(snap.name, true) then return end
 
     S.StoreSnap(snap.name, snap, str)
     msg("Imported " .. snap.name .. "'s quest log (level " .. snap.level .. ").")
@@ -1045,17 +1045,26 @@ function S.SetNickname(name, nick)
     QuestiesBestiesDB.nicknames[name] = (nick ~= "" and nick:sub(1, 16)) or nil
 end
 
--- Eye on the Sync page: this partner counts for Catch-up and shows in tooltips and the quest log (default on).
-function S.PartnerShown(p) return p and p.show ~= false end
+-- Switches a partner on or off (the tick on the Sync tab). On: you sync, and they count for Catch-up and show in tooltips and
+-- the quest log. Off: none of that; their quests are kept, and switching them on again catches up.
+function S.SwitchPartner(name, on)
+    local partner = S.FindPartner(name); if not partner then return end
 
--- The partners with the eye on whose quests we have (never yourself), sorted by name: { { name =, sn = their quests } }
+    partner.on = on and true or false
+
+    if on and S.PartnerOnline(partner.name) then S.RequestPartner(partner.name); S.ScheduleBroadcast() end
+    if S.UpdateQuestLogStatus then pcall(S.UpdateQuestLogStatus) end
+    if S.UI_Switched then S.UI_Switched() end
+end
+
+-- The partners that are switched on and whose quests we have (never yourself), sorted by name: { { name =, sn = their quests } }
 function S.ShownPartners()
     local out, me = {}, UnitName("player")
 
     for _, partner in ipairs(S.Partners()) do
         local snap = S.snaps[partner.name]
 
-        if type(snap) == "table" and type(snap.log) == "table" and partner.name ~= me and not S.IsMe(partner.name) and S.PartnerShown(partner) then out[#out + 1] = { name = partner.name, sn = snap } end
+        if type(snap) == "table" and type(snap.log) == "table" and partner.name ~= me and not S.IsMe(partner.name) and partner.on then out[#out + 1] = { name = partner.name, sn = snap } end
     end
 
     table.sort(out, function(a, b) return a.name < b.name end)
@@ -2492,7 +2501,7 @@ function S.PartnerSyncState(name)
     local partner = S.FindPartner(name)
 
     if not partner then return nil end
-    if not partner.on then return "off", "Sync disabled", .55, .53, .48 end
+    if not partner.on then return "off", "Switched off", .55, .53, .48 end
 
     local progress = S.sync and S.sync.prog
     local live = (S.pending and S.pending[partner.name]) or (progress and progress.who == partner.name and progress.t and GetTime() - progress.t < 6 and progress.got < progress.n)
@@ -3769,6 +3778,8 @@ frame:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4)
         end
 
         for i = #QuestiesBestiesDB.partners, 1, -1 do
+            QuestiesBestiesDB.partners[i].show = nil   -- up to 1.1.0 being shown was a switch of its own
+
             if sameName(QuestiesBestiesDB.partners[i].name, UnitName("player")) or S.IsMe(QuestiesBestiesDB.partners[i].name) then table.remove(QuestiesBestiesDB.partners, i) end
         end
 
@@ -4167,8 +4178,7 @@ SlashCmdList.QUESTIESBESTIES = function(input)
 
         if rest == "clear" or rest == "none" then for i = #S.Partners(), 1, -1 do S.RemovePartner(S.Partners()[i].name, true) end; msg("All partners removed.")
         elseif sub == "remove" or sub == "del" then S.RemovePartner(who, true); msg("Removed " .. who .. "."); S.UI_Update()
-        elseif sub == "off" then S.AddPartner(who, false); msg(who .. ": sync off.")
-        elseif sub == "on" then S.AddPartner(who, true); msg(who .. ": sync on.")
+        elseif sub == "off" or sub == "on" then S.AddPartner(who, sub == "on"); S.SwitchPartner(who, sub == "on"); msg(who .. ": switched " .. sub .. ".")
         elseif rest ~= "" then
             if S.AddPartner(rest, true) then
                 msg("Added partner " .. rest .. ". Your quests sync quietly whenever you're both online (add them as a friend so it can tell).")

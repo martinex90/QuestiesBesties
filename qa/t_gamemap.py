@@ -31,7 +31,7 @@ QuestiesBestiesDB.partners = { { name = "%s", on = true, k1 = "aa", k2 = "bb", c
 local all = {}; for id in pairs(Q) do all[id] = true end
 S.snaps["%s"] = { log = {}, completed = all, rank = {}, seq = 3, at = time(), level = 40, source = "live", name = "%s" }
 S.snaps["%s"] = { log = {}, completed = { [301] = true }, rank = {}, seq = 3, at = time(), level = 40, source = "live", name = "%s" }
-EYES(S, S.CatchupJoin({ "%s", "%s" })); QuestiesBestiesFrame:Hide()
+TICK(S, S.CatchupJoin({ "%s", "%s" })); QuestiesBestiesFrame:Hide()
 TAB, PANEL = QuestiesBestiesMapTab, QuestiesBestiesMapPanel
 CALLED = {}
 for _, name in ipairs({ "Hide", "Show", "SetPoint", "ClearAllPoints", "SetParent", "SetSize", "SetScale", "SetScript", "HookScript", "SetFrameLevel" }) do

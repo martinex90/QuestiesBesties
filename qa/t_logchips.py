@@ -1,4 +1,4 @@
-# Under a quest's title in the game's quest log and the NPC quest window: the chips of the Catch-up tab, for you and each partner with the eye on.
+# Under a quest's title in the game's quest log and the NPC quest window: the chips of the Catch-up tab, for you and each partner who's switched on.
 import os, sim, re
 ok = True
 def check(name, cond, extra=""):
@@ -51,8 +51,8 @@ do('QUEST = 307; S.UpdateQuestLogStatus()'); check("a quest an NPC offers: you c
 # --- the options
 do('QUEST = 305; QuestiesBestiesDB.opts.logNone = false; S.UpdateQuestLogStatus()'); check("without the ones who haven't started it", said() == [("You", "log"), ("Brannoc", "done"), ("Tovak", "log")], said())
 do('QUEST = 307; S.UpdateQuestLogStatus()'); check("nobody left: nothing, and the text is back up", block() is None and abs(text_top() - do('return GEOM.rect(QuestInfoTitleHeader)[2]') + 5) < .1, block())
-do('QUEST = 305; QuestiesBestiesDB.opts.logNone = nil; S.FindPartner("Tovak Stoneroot").show = false; S.UpdateQuestLogStatus()'); check("the eye off: not there", [n for n, _ in said()] == ["You", "Brannoc", "Mirelle"], said())
-do('S.FindPartner("Tovak Stoneroot").show = nil; QuestiesBestiesDB.opts.logStyle = "section"; S.UpdateQuestLogStatus()'); check("somebody who had an older look: chips", len(block()["chips"]) == 4, block())
+do('QUEST = 305; QuestiesBestiesDB.opts.logNone = nil; S.FindPartner("Tovak Stoneroot").on = false; S.UpdateQuestLogStatus()'); check("switched off: not there", [n for n, _ in said()] == ["You", "Brannoc", "Mirelle"], said())
+do('S.FindPartner("Tovak Stoneroot").on = true; QuestiesBestiesDB.opts.logStyle = "section"; S.UpdateQuestLogStatus()'); check("somebody who had an older look: chips", len(block()["chips"]) == 4, block())
 do('QuestiesBestiesDB.opts.logStatus = false; S.UpdateQuestLogStatus()'); check("turned off: nothing", block() is None); do('QuestiesBestiesDB.opts.logStatus = nil')
 # --- without Questie nobody knows who can pick it up
 P2, do2 = make(False)

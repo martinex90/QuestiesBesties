@@ -33,7 +33,7 @@ REAL = { FocusQuest = function(self, qid) ASKED[#ASKED + 1] = "focus " .. qid; i
 icons.ToggleQuestNotes = function(show) ASKED[#ASKED + 1] = show and "icons on" or "icons off" end
 QuestiesBestiesDB.partners = { { name = "%s", on = true, k1 = "aa", k2 = "bb", class = "HUNTER" } }
 S.snaps["%s"] = { log = {}, completed = { [400] = true, [401] = true, [402] = true }, rank = {}, seq = 3, at = time(), level = 40, source = "live", name = "%s" }
-EYES(S, "%s"); S.Refresh()''' % (BRAN, BRAN, BRAN, BRAN))
+TICK(S, "%s"); S.Refresh()''' % (BRAN, BRAN, BRAN, BRAN))
 def places(): return { int(p["qid"]): (str(p["kind"]), str(p["npc"]), (p["spawns"][1]["x"], p["spawns"][1]["y"]) if p["spawns"] else None) for p in do('return S.UI_GameMap(1500, false).places').values() }
 def wp(): w = L.globals().WP; return w and (round(w["x"]), round(w["y"]))
 asked = lambda: [str(a) for a in do('local a = ASKED; ASKED = {}; return a').values()]

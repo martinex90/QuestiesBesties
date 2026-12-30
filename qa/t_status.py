@@ -24,13 +24,13 @@ check("sync over: back to Up to date", state(R, "Brannoc Ashvale")[0] == "curren
 R.L.eval('function(S) S.AddPartner("Mirelle Duskwhisper", true) end')(R.S)
 check("never synced: Not synced yet", state(R, "Mirelle Duskwhisper")[1] == "Not synced yet", state(R, "Mirelle Duskwhisper"))
 R.L.eval('function(S) S.FindPartner("Mirelle Duskwhisper").on = false end')(R.S)
-check("sync switched off", state(R, "Mirelle Duskwhisper")[1] == "Sync disabled")
+check("sync switched off", state(R, "Mirelle Duskwhisper")[1] == "Switched off")
 # the Sync tab row shows it
 R.L.eval('function(S) S.UI_Toggle(true); S.UI_Tab("sync"); S.UI_Update() end')(R.S)
 rows = R.L.eval('''function(S) local t = {}
   for _, r in ipairs(S.UI_Page("sync").rows or {}) do if r:IsShown() and r.p then t[#t + 1] = r.p.name .. "=" .. (r.last:GetText() or "") end end
   return table.concat(t, ";") end''')(R.S)
-check("rows show it", "Up to date" in rows and "Sync disabled" in rows, rows)
+check("rows show it", "Up to date" in rows and "Switched off" in rows, rows)
 check("no 'synced ... ago' on the rows any more", "synced " not in rows, rows)
 # no player-facing jargon in the add-on's own text
 import re, glob, os

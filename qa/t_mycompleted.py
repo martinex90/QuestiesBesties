@@ -109,8 +109,8 @@ do('QuestiesBestiesDB.opts.size = { 380, 700 }; S.UI_Update(); S.UI_Update()'); 
 check("a narrow window: the numbers are under the zone", row("Riverglades", narrow)[2] == { "Brannoc": "4" } and row("Riverpaw Hollow", narrow)[2] == { "Brannoc": "2", "Ysolde": "1" }, narrow)
 check("and the line above the list keeps clear of the checkbox", do('local p = S.UI_Page("catchup"); return p.summary:GetLeft() + p.summary:GetStringWidth() <= p.mine:GetLeft() + 1'), do('local p = S.UI_Page("catchup"); return tostring(p.summary:GetLeft() + p.summary:GetStringWidth()) .. " " .. p.mine:GetLeft()'))
 do('QuestiesBestiesDB.opts.size = nil; S.UI_Update(); S.UI_Update()')
-check("the eye counts here too", (do('for _, p in ipairs(QuestiesBestiesDB.partners) do p.show = p.name ~= "%s" end' % BRAN), row("Riverpaw Hollow")[2])[1] == { "Ysolde": "1" }, rows())
-do('for _, p in ipairs(QuestiesBestiesDB.partners) do p.show = true end')
+check("the tick counts here too", (do('for _, p in ipairs(QuestiesBestiesDB.partners) do p.on = p.name ~= "%s" end' % BRAN), row("Riverpaw Hollow")[2])[1] == { "Ysolde": "1" }, rows())
+do('for _, p in ipairs(QuestiesBestiesDB.partners) do p.on = true end')
 
 # --- it keeps up
 

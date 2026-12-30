@@ -547,7 +547,7 @@ function S.CatchupState(name, qid)
     return "log", progress and progress:gsub("^(%d+) of (%d+) done$", "%1/%2") or nil
 end
 
--- Who to catch up to: the partners with the eye on (Sync tab) whose quests are here, together. Nil for nobody.
+-- Who to catch up to: the partners who are switched on (Sync tab) and whose quests are here, together. Nil for nobody.
 function S.CatchupWho()
     local names = {}
 

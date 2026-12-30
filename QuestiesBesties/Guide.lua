@@ -209,7 +209,7 @@ function S.TourRunning() return tour ~= nil end
 -- One-time tips: the first time a tab opens, if the tour didn't already cover it.
 local TIPS =
 {
-    catchup = { "Catch-up", "The quests your friends did that you haven't, zone by zone. Start path turns the list into steps you can follow. For one zone, open the game's map: our tab is on its edge. The eye on the Sync tab says which friends count." },
+    catchup = { "Catch-up", "The quests your friends did that you haven't, zone by zone. Start path turns the list into steps you can follow. For one zone, open the game's map: our tab is on its edge. It counts the friends who are ticked on the Sync tab." },
     path = { "Path", "Your next step is on the card, with the rest listed under it. Start one on the Catch-up tab. Auto arrow points at each step in turn." },
     sync = { "Sync", "Your partners. + Add invites a friend; they accept and your quest logs stay in step whenever you're both online. Right-click a partner for Offline sync and more." },
 }
@@ -416,7 +416,7 @@ local HELP =
         { h = "What syncs" },
         { p = "Your quest log, your finished quests (in the order you did them), and your level. The first sync sends everything; after that only changes go out. Auto sync runs at login, when a partner comes online or joins your group, and every 5 minutes. If something still looks wrong, right-click them > Sync now: you both send everything again. Sync all does that with everyone online." },
         { h = "The partner list" },
-        { l = { "Eye: who you see. With it off, a partner doesn't count for Catch-up and isn't on tooltips or in the quest log. They still sync.",
+        { l = { "The tick: you sync with them, and see them in Catch-up, tooltips and the quest log. Without it you do neither; their quests are kept, and ticking them again catches up.",
                 "Right-click: Sync now, Offline sync, quest sharing, nickname, remove.",
                 "Online needs them on your friends list, in your guild or in your group. Otherwise it says Can't tell; sync still works." } },
         { h = "Version notices" },
@@ -452,14 +452,14 @@ local HELP =
         { h = "Chains" },
         { p = "\"Step 2 of 4\" means the quest is part of a chain. A + at the end of the line means a partner is ahead of you in it: click the line to see the steps they did, or are on, that you haven't done." },
         { h = "Several partners" },
-        { p = "Everyone with the eye on (Sync tab) counts: the list has every quest at least one of them did." },
+        { p = "Everyone who's ticked on the Sync tab counts: the list has every quest at least one of them did." },
         { h = "What your friends still need" },
         { p = "Tick Show my completed quests: the quests you've done that they haven't join the list, in their own zone. The line of a zone says how many each of them still needs there. Your path stays the same." },
         { h = "Hiding a quest" },
         { p = "Right-click a quest to hide it: it leaves the list, the map and the path, and so do the quests that need it first. Hidden quests are on the last line of the list, where you can show them again. One you pick up comes back by itself." },
         { h = "Path order" },
         { l = { "Shortest: the shortest walk from where you stand, picking up before doing before turning in.",
-                "Their order: the order your partner finished them in, when only one has the eye on." } },
+                "Their order: the order your partner finished them in, when only one is ticked." } },
         { p = "The i in front of a quest opens its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log, and Focus shows in Questie where to do it. Start path sends the list to the Path tab. Show on map puts the list's numbers on the game's map." },
     } },
     { "path", "Path",
@@ -487,7 +487,7 @@ local HELP =
         { p = "Where your partners stand on a quest, shown where you're already looking." },
         { l = { "Tooltips: hover a quest giver, a turn-in or a map pin. They say Done, Ready (to turn in) or In log.",
                 "Quest log and the NPC quest window: under the quest's title, the same chips as on the Catch-up tab. Hover one to read how far that character is and what they still require." } },
-        { p = "Only partners with the eye on are shown. Options > Quest status picks where it shows." },
+        { p = "Only partners who are ticked on the Sync tab are shown. Options > Quest status picks where it shows." },
         { h = "Colour-blind mode" },
         { p = "Options > General > Accessibility. Adds a symbol or a word wherever red and green carry meaning, and keeps the labels on every status line." },
     } },

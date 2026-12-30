@@ -7,7 +7,7 @@ import math
 import os
 import sys
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 N = 1024
@@ -156,24 +156,6 @@ def white(mask):
     return im
 
 
-def eye(off=False):
-    """An almond eye with a pupil; crossed out when off."""
-    r, dy = 560, 300
-    a, b = Image.new("L", (N, N), 0), Image.new("L", (N, N), 0)
-    ImageDraw.Draw(a).ellipse((N / 2 - r, N / 2 - r + dy, N / 2 + r, N / 2 + r + dy), fill=255)
-    ImageDraw.Draw(b).ellipse((N / 2 - r, N / 2 - r - dy, N / 2 + r, N / 2 + r - dy), fill=255)
-    outer = ImageChops.darker(a, b)
-    m = ImageChops.subtract(outer, grow(outer, -62))
-    d = ImageDraw.Draw(m)
-    d.ellipse((N / 2 - 122, N / 2 - 122, N / 2 + 122, N / 2 + 122), fill=255)
-
-    if off:
-        d.line((250, 830, 830, 250), fill=0, width=190)
-        d.line((190, 834, 834, 190), fill=255, width=84)
-
-    return white(m)
-
-
 def save(im, name, size):
     """Uncompressed 32-bit TGA, rows from the top: the plain kind the game reads."""
     r, g, b, a = im.resize((size, size), Image.LANCZOS).split()
@@ -203,8 +185,6 @@ elif len(sys.argv) == 1:
     save(icon, "icon", 64)
     save(icon, "portrait", 128)     # the round corner of the main window
     save(star(), "star", 32)
-    save(eye(), "eye", 32)
-    save(eye(True), "eye-off", 32)
     icon.resize((400, 400), Image.LANCZOS).save(os.path.join(ROOT, "docs", "logo.png"))
 else:
     sys.exit(__doc__)

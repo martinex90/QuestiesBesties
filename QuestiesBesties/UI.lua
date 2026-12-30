@@ -868,12 +868,9 @@ local function SetStatus(tex, state)
 end
 
 -- The Sync tab: you, your partners, the last sync
--- Turns a partner's eye on or off
-local function toggleEye(partner)
-    partner.show = not S.PartnerShown(partner)
-
+-- A partner was switched on or off: Catch-up has another list
+function S.UI_Switched()
     if pages.catchup then pages.catchup.offset = 0; pages.catchup.unfolded = {} end
-    if S.UpdateQuestLogStatus then pcall(S.UpdateQuestLogStatus) end
 
     S.UI_Update()
 end
@@ -947,7 +944,7 @@ local function BuildSync(page)
     ph:SetJustifyH("LEFT"); ph:SetWordWrap(false); ph:SetTextColor(.54, .58, .66)
 
     -- icons instead of words, so it fits beside + Add
-    ph:SetText("|TInterface\\AddOns\\QuestiesBesties\\Media\\star:11:11:0:0:32:32:0:32:0:32:255:209:64|t favourite   |TInterface\\AddOns\\QuestiesBesties\\Media\\eye:11:11|t show   right-click: more")
+    ph:SetText("|TInterface\\AddOns\\QuestiesBesties\\Media\\star:11:11:0:0:32:32:0:32:0:32:255:209:64|t favourite   right-click: more")
 
     page.phint = ph
 
@@ -992,14 +989,16 @@ local function BuildSync(page)
         row.sel = row:CreateTexture(nil, "BACKGROUND"); row.sel:SetAllPoints(); row.sel:SetColorTexture(S.AR, S.AG, S.AB, .1); row.sel:Hide()
         row.line = row:CreateTexture(nil, "BACKGROUND", nil, 1); row.line:SetPoint("BOTTOMLEFT", 4, 0); row.line:SetPoint("BOTTOMRIGHT", -4, 0); row.line:SetHeight(1); row.line:SetColorTexture(1, 1, 1, .06)
 
-        -- eye: who you see, in Catch-up, tooltips and the quest log (sync on/off lives in the right-click menu)
-        row.eye = CreateFrame("Button", nil, row); row.eye:SetSize(18, 18); row.eye:SetPoint("LEFT", 6, 0)
-        row.eye.tex = row.eye:CreateTexture(nil, "ARTWORK"); row.eye.tex:SetAllPoints()
+        -- the tick: you sync with them, and see them in Catch-up, tooltips and the quest log
+        row.on = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate"); row.on:SetSize(22, 22); row.on:SetPoint("LEFT", 4, 0)
 
-        row.eye:SetScript("OnClick", function() if row.p then toggleEye(row.p) end end)
+        row.on:SetScript("OnClick", function(self) if row.p then S.SwitchPartner(row.p.name, self:GetChecked()) end end)
+        row.on:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine("Sync with " .. (row.p and S.PartnerLabel(row.p.name) or "them"), 1, 1, 1)
+            GameTooltip:AddLine("And show them in Catch-up, tooltips and the quest log.", .7, .74, .84, true); GameTooltip:Show()
+        end)
 
-        row.eye:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine("Show in Catch-up, tooltips and the quest log", 1, 1, 1); GameTooltip:AddLine((row.p and S.PartnerShown(row.p)) and "On. Click to leave them out." or "Off. Click to show them again.", .7, .74, .84, true); GameTooltip:Show() end)
-        row.eye:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row.on:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
         -- face, softly tinted with their colour, with a thin outline in it
         row.faceBack = row:CreateTexture(nil, "BORDER"); row.faceBack:SetSize(22, 22); row.faceBack:SetPoint("LEFT", 30, 0); row.faceBack:SetColorTexture(.05, .05, .08, 1)
@@ -1221,12 +1220,11 @@ function S.UI_PartnerMenu(name)
     local menu =
     {
         { text = label .. (label ~= name and ("  |cff8a93a8" .. name .. "|r") or ""), isTitle = true },
-        { text = "Sync now", func = function() S.SyncNow(name) end },
+        { text = "Sync now", disabled = not (partner and partner.on), func = function() S.SyncNow(name) end },
         { text = "Offline sync...", func = function() S.UI_Offline(name) end },
         { text = "Quest sharing...", disabled = not inGrp, func = function() if S.UI_ShareWindow then S.UI_ShareWindow(name) end end },
         { text = "Show detailed info", func = function() S.UI_PartnerInfo(name) end },
-        { text = "Show in Catch-up, tooltips and log", checked = partner and S.PartnerShown(partner), func = function() if partner then toggleEye(partner) end end },
-        { text = "Sync with " .. label, checked = partner and partner.on, func = function() if partner then partner.on = not partner.on; if partner.on and S.PartnerOnline(partner.name) then S.RequestPartner(partner.name); S.ScheduleBroadcast() end; S.UI_Update() end end },
+        { text = "Sync with " .. label, checked = partner and partner.on, func = function() if partner then S.SwitchPartner(name, not partner.on) end end },
         { text = (partner and S.IsFav(partner)) and "Remove from favourites" or "Add to favourites", disabled = not (partner and S.ValidGUID(partner.guid)) or (not S.IsFav(partner) and #S.Favs() >= S.MAX_FAVS), func = function() if partner then S.ToggleFav(partner) end end },
         { text = "Set nickname...", func = function() S.UI_SetNicknamePrompt(name) end },
         { text = "Clear nickname", disabled = S.Nickname(name) == nil, func = function() S.SetNickname(name, nil); S.UI_Update() end },
@@ -1298,10 +1296,7 @@ local function UpdateSync(page)
 
         row:ClearAllPoints(); row:SetPoint("TOPLEFT", page.listBox, "TOPLEFT", 2, y); row:SetPoint("RIGHT", page.listBox, "RIGHT", -8, 0)
 
-        local shown = S.PartnerShown(p)
-
-        row.eye.tex:SetTexture("Interface\\AddOns\\QuestiesBesties\\Media\\" .. (shown and "eye" or "eye-off"))
-        row.eye.tex:SetVertexColor(shown and 1 or .5, shown and 1 or .55, shown and 1 or .65, 1)
+        row.on:SetChecked(p.on)
 
         local online, how = S.PartnerStatus(p.name)
         local snap = S.snaps[p.name]
@@ -1857,7 +1852,7 @@ local function BuildOptions(outer)
         if preview and S.StatusPreview then preview:SetText("Tooltip preview:\n" .. S.StatusPreview()) end
     end
 
-    Note("In tooltips one line per status: Done, Ready, In log. Only partners with the eye on in the Sync tab are shown.")
+    Note("In tooltips one line per status: Done, Ready, In log. Only partners who are ticked on the Sync tab are shown.")
     Row("On quest givers and map pins", "tipStatus", true, refresh, "Hover a quest giver or turn-in NPC: their quests a partner has started or finished. On world map and minimap pins: under the quest's progress. Nothing is added for quests no one has started.")
     Row("Also on mobs and objects you need for quests", "tipMobs", false, refresh, "Off keeps mob tooltips clean. On adds the status under Questie's progress lines there too.")
     Choice("Tooltip style", { { "labels", "Labels (Done: Bran)" }, { "compact", "Colored names only" } }, function() return S.Opt("tipStyle", "labels") end,
@@ -1865,7 +1860,7 @@ local function BuildOptions(outer)
     Row("In the quest log and the NPC quest window", "logStatus", true, refresh)
     Row("Include partners who haven't started it", "logNone", true, refresh, "Quest log only.")
     Row("Show progress like 3/8", "statusProgress", true, refresh)
-    Row("Only people in my group right now", "statusGroupOnly", false, refresh, "Off: everyone with the eye on.")
+    Row("Only people in my group right now", "statusGroupOnly", false, refresh, "Off: everyone who's ticked on the Sync tab.")
 
     preview = page:CreateFontString(nil, "OVERLAY", S.FONT); preview:SetPoint("TOPLEFT", 4, y); preview:SetWidth(OPT_W - 14); preview:SetJustifyH("LEFT"); preview:SetTextColor(.6, .64, .74)
     y = y - 58
@@ -2040,7 +2035,7 @@ end
 
 -- What to say when there's nobody to catch up to
 local function nobodyText()
-    for _, partner in ipairs(S.Partners()) do if S.snaps[partner.name] then return "No partner is shown. Click the eye next to someone on the Sync tab." end end
+    for _, partner in ipairs(S.Partners()) do if S.snaps[partner.name] then return "Everyone is switched off. Tick someone on the Sync tab." end end
 
     return "Sync with a partner first. Their quests show up here."
 end
