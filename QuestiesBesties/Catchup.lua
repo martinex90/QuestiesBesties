@@ -2879,6 +2879,9 @@ local function theirDoable(qid, snap, classToken, raceToken)
     if not classOK(qid, classToken) then return false, classText(qid) or "wrong class" end
     if not theirRaceOK(qid, raceToken) then return false, raceText(qid) or "wrong race" end
 
+    -- their professions aren't synced, so it says what the quest takes instead of guessing that they have it
+    if type(Q(qid, "requiredSkill")) == "table" then return false, "Requires: " .. (professionText(qid, true) or "needs a profession"):gsub("^needs ", "") end
+
     -- it's gone once they've the quest after it, or the one it only leads to
     for _, field in ipairs({ "nextQuestInChain", "breadcrumbForQuestId" }) do
         local later = Q(qid, field)
@@ -2932,7 +2935,7 @@ end
 local canTake = {}
 
 -- Could this partner pick a quest up now, as far as we know? Second: why not, and the quest it waits for if it's that. By their level, class, race and finished quests,
--- and whether the quest is there for anybody (a holiday). Their professions and reputation aren't synced.
+-- and whether the quest is there for anybody (a holiday). Their professions and reputation aren't synced: one that takes a profession counts as no.
 function S.CatchupCan(who, qid)
     local snap, partner = S.snaps[who], S.FindPartner(who)
 

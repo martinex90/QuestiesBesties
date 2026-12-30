@@ -2356,6 +2356,7 @@ local CHIP_SAYS =
     objectives = { "%s is on this quest and requires the following objectives:", "%s are on this quest and require the following objectives:" },
     can = { "%s can pick up this quest.", "%s can pick up this quest." },
     level = { "%s requires level %s to pick up this quest.", "%s require level %s to pick up this quest." },
+    skill = { "%s requires %s to pick up this quest.", "%s require %s to pick up this quest." },
     quest = { "%s requires the following quest before picking up this one:", "%s require the following quest before picking up this one:" },
     cannot = { "This quest isn't available to %s.", "This quest isn't available to %s." },
     because = { "This quest isn't available to %s: %s.", "This quest isn't available to %s: %s." },
@@ -2396,6 +2397,10 @@ local function whyCannot(name, qid)
 
         return "quest", nil, { text }
     end
+
+    local skill = why and why:match("^Requires: (.+)$")
+
+    if skill then return "skill", skill end
 
     if why and why ~= S.PlainReason() then return "because", why end
 

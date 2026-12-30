@@ -53,6 +53,12 @@ says("you can too", 307, "You", "You can pick up this quest.")
 says("the level", 305, "Mirelle", "Mirelle Duskwhisper requires level 30 to pick up this quest.")
 says("an earlier quest", 308, "Ysolde", "Ysolde Fenwick requires the following quest before picking up this one:", "Offered")
 says("never", 309, "Ysolde", "This quest isn't available to Ysolde Fenwick: Druid only.")
+do('''QUESTIE_Q[312] = { name = "Moonglow Vest", zoneOrSort = 500, requiredLevel = 13, questLevel = 34, requiredSkill = { 165, 90 }, startedBy = { { 12 } }, finishedBy = { { 12 } } }
+    local import = QuestieLoader.ImportModule
+    QuestieLoader.ImportModule = function(self, n) if n == "QuestieProfessions" then return { GetProfessionName = function(_, id) return ({ [165] = "Leatherworking" })[id] end } end return import(self, n) end''')
+says("a quest for a profession: theirs isn't synced, so what it takes", 312, "Ysolde", "Ysolde Fenwick requires Leatherworking 90 to pick up this quest.")
+do('S.snaps["Ysolde Fenwick"].log[312] = { title = "Moonglow Vest", complete = false, objs = {} }')
+says("unless they've got the quest", 312, "Ysolde", "Ysolde Fenwick is on this quest."); do('S.snaps["Ysolde Fenwick"].log[312] = nil')
 do('local p = S.FindPartner("Ysolde Fenwick"); S.SetNickname("Ysolde Fenwick", "Yo")'); says("a nickname on the chip: the full name in the sentence", 305, "Yo", "Ysolde Fenwick can pick up this quest."); do('S.SetNickname("Ysolde Fenwick", "")')
 
 # --- you, where the chip doesn't stand for an offer: the details window
