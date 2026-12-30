@@ -22,3 +22,4 @@ UI.lua
 Status.lua
 Catchup.lua
 Guide.lua
+Mail.lua

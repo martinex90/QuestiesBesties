@@ -23,6 +23,8 @@ Or unzip the file from [Releases](https://github.com/martinex90/QuestiesBesties/
 2. **Catch-up** tab: **Start path**. It counts every friend who's ticked on the Sync tab. **Show my completed quests** adds what your friends still need. Right-click a quest to hide it.
 3. The **Path** tab takes you from there.
 
+Never online together? At a mailbox, **Send sync** mails your friends what they're missing, and **Read sync** takes in what they sent you.
+
 `/qb` opens the window, and `/qb help` explains the rest. The minimap button works too.
 
 ## Works with

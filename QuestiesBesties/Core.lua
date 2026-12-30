@@ -802,6 +802,8 @@ local function sameName(a, b)
     return squash(a) == squash(b)
 end
 
+S.SameName = sameName
+
 S.sync = { sent = 0, recv = 0, bytesOut = 0, bytesIn = 0, snapsIn = 0, snapsOut = 0, per = {} }
 
 -- Per-partner counters (persisted). bump("Brannoc", "sent", 1); for a group key every enabled partner in the group is credited.
@@ -2184,8 +2186,35 @@ end
 
 S.OFFLINE_PART = 1880   -- Discord cuts messages at 2000 characters
 
+-- What's different in your quests since a copy you sent: changed, removed and newly finished ones
+local function changesSince(state, entries, completed)
+    local changed, removed, newDone = {}, {}, {}
+
+    for qid, entry in pairs(entries) do if state.entries[qid] ~= entry then changed[#changed + 1] = entry end end
+    for qid in pairs(state.entries) do if not entries[qid] then removed[#removed + 1] = qid end end
+    for qid in pairs(completed) do if not state.done[qid] then newDone[#newDone + 1] = qid end end
+
+    return changed, removed, newDone
+end
+
+-- How many changes a partner lacks that aren't in the mail to them either; nil when they never got a copy
+function S.OfflineMissing(name)
+    local o = offState(name)
+    local state = o.pend and o.mailed == o.pend.seq and o.pend or o.base
+
+    if not state then return nil end
+
+    local changed, removed, newDone = changesSince(state, S.SnapshotPieces())
+
+    return #changed + #removed + #newDone
+end
+
+-- The string made last for a partner is in the mail to them
+function S.OfflineMailed(name) local o = offState(name); o.mailed = o.pend and o.pend.seq end
+
 -- Make the string for one partner. Returns a list of parts and an info table, or nil and a reason.
-function S.OfflineExport(name, forceFull)
+-- size: how long a part may be. dry: only to see how many parts it'd be, so nothing is noted as sent.
+function S.OfflineExport(name, forceFull, size, dry)
     local partner = S.FindPartner(name)
 
     if not partner then return nil, "They're not on your Sync list." end
@@ -2203,15 +2232,14 @@ function S.OfflineExport(name, forceFull)
 
     -- changes only when they hold a confirmed copy AND the string can be signed
     local base = (not forceFull and key) and o.base or nil
-    local seq, label = nextSeq(), nextLabel()
+    local seq, label
+
+    if dry then seq, label = GetServerTime(), date("%m.%d.%y-%H.%M.1") else seq, label = nextSeq(), nextLabel() end
+
     local kind, body, changes = "F", nil, 0
 
     if base then
-        local changed, removed, newDone = {}, {}, {}
-
-        for qid, entry in pairs(entries) do if base.entries[qid] ~= entry then changed[#changed + 1] = entry end end
-        for qid in pairs(base.entries) do if not entries[qid] then removed[#removed + 1] = qid end end
-        for qid in pairs(completed) do if not base.done[qid] then newDone[#newDone + 1] = qid end end
+        local changed, removed, newDone = changesSince(base, entries, completed)
 
         table.sort(changed); table.sort(removed); orderDone(newDone)
 
@@ -2222,12 +2250,14 @@ function S.OfflineExport(name, forceFull)
         body = S.MakeSnapshot(seq) .. "^" .. label .. "^o"
     end
 
-    o.pend = copyState(seq, entries, completed, level)
+    if not dry then
+        o.pend = copyState(seq, entries, completed, level)
 
-    -- if they import it, live sync carries on from this copy; if they don't, the next live sync sorts it out
-    syncState()["W:" .. partner.name] = copyState(seq, entries, completed, level)
+        -- if they import it, live sync carries on from this copy; if they don't, the next live sync sorts it out
+        syncState()["W:" .. partner.name] = copyState(seq, entries, completed, level)
 
-    logEntry("W:" .. partner.name, { seq = seq, label = label, base = base and base.seq or nil, at = time(), kind = base and "delta" or "full", body = base and body or nil, n = #body, offline = true })
+        logEntry("W:" .. partner.name, { seq = seq, label = label, base = base and base.seq or nil, at = time(), kind = base and "delta" or "full", body = base and body or nil, n = #body, offline = true })
+    end
 
     local ack = (S.snaps[partner.name] and S.snaps[partner.name].seq) or 0
     local carry = (kind == "F" and not partner.kok) and partner.k1 or ""
@@ -2241,12 +2271,15 @@ function S.OfflineExport(name, forceFull)
     if type(packed) ~= "string" or packed == "" then return nil, "Couldn't pack the string." end
 
     local id = ("%04x"):format(math.random(0, 65535))
-    local n = math.max(1, math.ceil(#packed / S.OFFLINE_PART))
+
+    size = size or S.OFFLINE_PART
+
+    local n = math.max(1, math.ceil(#packed / size))
     local parts = {}
 
-    for i = 1, n do parts[i] = ("QBO1:%d/%d:%s:%s"):format(i, n, id, packed:sub((i - 1) * S.OFFLINE_PART + 1, i * S.OFFLINE_PART)) end
+    for i = 1, n do parts[i] = ("QBO1:%d/%d:%s:%s"):format(i, n, id, packed:sub((i - 1) * size + 1, i * size)) end
 
-    S.sync.offOut = (S.sync.offOut or 0) + 1
+    if not dry then S.sync.offOut = (S.sync.offOut or 0) + 1 end
 
     return parts, { kind = kind, signed = key ~= nil, seq = seq, base = base and base.seq or nil, baseAt = base and base.at or nil, label = label, changes = changes, raw = #raw, chars = #packed, to = partner.name }
 end
@@ -2328,16 +2361,18 @@ function S.OfflineRead(packed)
 
     d.from = d.from:gsub("[|\t]", ""):sub(1, 30)
 
-    if d.kind == "D" then d.base, d.seq = tonumber(body:match("^(%d+)%^")), tonumber(body:match("^%d+%^(%d+)%^")) end
+    if d.kind == "D" then d.base, d.seq = tonumber(body:match("^(%d+)%^")), tonumber(body:match("^%d+%^(%d+)%^")) else d.seq = tonumber(body:match("%^=%^(%d+)%^")) end
 
     return d
 end
 
 -- Decide what to do with a string before touching anything:
 --   "ok"                  signed by this partner: import straight away
+--   "vouched"             not signed, but the game says it's from this partner (a letter): the same
 --   "confirm", warning    a full copy that isn't signed: ask the player first
 --   nil, reason           refuse
-function S.OfflineCheck(d)
+-- vouched: it came in a letter from the character it says it's from.
+function S.OfflineCheck(d, vouched)
     if d.proto ~= S.VERSION then
         return nil, "|cffff9b92Can't sync: update needed.|r This string was made by " .. (d.proto < S.VERSION and "an older" or "a newer") .. " version" .. (d.ver and (" (v" .. d.ver .. ")") or "") .. ". " .. (d.proto < S.VERSION and (d.from .. " needs to update.") or "Update yours.")
     end
@@ -2357,6 +2392,7 @@ function S.OfflineCheck(d)
     local key = sharedKey(partner)
 
     if key and d.sig ~= "" and d.sig == sign(key, d.header .. "\n" .. d.body) then return "ok" end
+    if vouched then return "vouched" end
     if d.kind == "D" then
         if not key then return nil, "Offline sync needs one live sync with " .. S.PartnerLabel(partner.name) .. " first (or a full copy each way). Ask them for a full copy: their Offline sync window > Full copy." end
 
@@ -2370,8 +2406,8 @@ function S.OfflineCheck(d)
     return "confirm", "This full copy isn't signed" .. (key and "" or " (you and " .. S.PartnerLabel(partner.name) .. " haven't swapped keys yet)") .. ", so there's no proof of who made it.\n\nOnly import it if they gave it to you directly. After this, their strings are signed."
 end
 
--- Do the import (after OfflineCheck said "ok", or the player confirmed). Returns true and a line for
--- the window, or nil and what went wrong.
+-- Do the import (after OfflineCheck said it's fine, or the player confirmed). Returns true and a line for
+-- the window, or nil, what went wrong, and true when it's only that you have this or something newer already.
 function S.OfflineApply(d, verdict)
     local partner = S.FindPartner(d.from)
 
@@ -2379,7 +2415,10 @@ function S.OfflineApply(d, verdict)
     if not partner then return nil, "Couldn't add " .. d.from .. " to your Sync list." end
 
     local who = S.PartnerLabel(partner.name)
+    local held = S.snaps[partner.name]
     local line
+
+    if held and held.seq and d.seq and d.seq <= held.seq then return nil, "You already have this update from " .. who .. ". Nothing to do.", true end
 
     if d.kind == "F" then
         local snap = S.ApplyFull(partner.name, d.body, nil, "offline")
@@ -2395,7 +2434,6 @@ function S.OfflineApply(d, verdict)
     else
         local res, a1, a2 = S.ApplyDelta(partner.name, d.body)
 
-        if res == "old" then return nil, "You already have this update from " .. who .. ". Nothing to do." end
         if res == "step" then
             return nil, "This string continues from " .. who .. "'s update #" .. tostring(a1) .. ", but you hold " .. (a2 and ("#" .. a2) or "nothing from them") .. ". Ask them for a full copy (their Offline sync window > Full copy)."
         end

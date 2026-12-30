@@ -425,8 +425,10 @@ local HELP =
     } },
     { "offline", "Offline sync",
     {
-        { p = "For when you and a partner are never online at the same time. Each of you makes a string and sends it to the other any way you like: Discord, a text, an email." },
-        { h = "How to" },
+        { p = "For when you and a partner are never online at the same time: by mail in the game, or with a string you send any way you like." },
+        { h = "By mail" },
+        { p = "At a mailbox, Send sync mails every friend who isn't online what they're missing from you. Hover it to see who that is and what the postage comes to. Letters that came for you show as Read sync: click it to take them in. They're thrown away after that." },
+        { h = "With a string" },
         { l = { "Right-click a partner > Offline sync.",
                 "Make string, then Ctrl+C. Long strings come in parts so each fits a Discord message; send every part.",
                 "Paste the string they send you into Their string and press Import. Parts can go in one after another, in any order." } },
