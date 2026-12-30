@@ -2045,6 +2045,31 @@ local function nobodyText()
     return "Sync with a partner first. Their quests show up here."
 end
 
+-- The small links behind some lines of the Catch-up list: other and hidden are headings, one is a hidden quest
+local LINKS =
+{
+    other = { text = "(hide)", title = "Hide unavailable quests", tip = "Leaves them out here and on the map. Options > Sync turns them back on.", click = function()
+        QuestiesBestiesDB.opts.catchupHideUnavailable = true
+
+        msg("Catch-up: unavailable quests are hidden. Options > Sync turns them back on.")
+
+        if QuestiesBestiesDB.catchup then local catchup = QuestiesBestiesDB.catchup; S.CatchupStart(catchup.who, catchup.zone, true) end
+
+        S.UI_Update()
+    end },
+    hidden = { text = "(show all)", title = "Show all of them in Catch-up again", click = function() S.HideQuest() end },
+    one = { text = "(show)", title = "Show it in Catch-up again", click = function(item) S.HideQuest(item.qid) end },
+}
+
+-- A right-click on a quest in the Catch-up list. details() opens its details.
+local function questMenu(item, details)
+    local hidden = S.QuestHidden(item.qid)
+
+    S.ShowMenu({ { text = item.name, isTitle = true },
+        { text = hidden and "Show in Catch-up again" or "Hide from Catch-up", disabled = not S.CanHideQuest(item.qid), func = function() S.HideQuest(item.qid, not hidden) end },
+        { text = "Quest details", func = details } }, "cursor")
+end
+
 local function BuildCatchup(page)
     local y = 0
 
@@ -2148,32 +2173,42 @@ local function BuildCatchup(page)
 
         row.chips = {}
 
-        -- a small "(hide)" right after the "Not available to you (N)" heading: turns on Options > Sync > hide unavailable quests
-        row.hide = CreateFrame("Button", nil, row); row.hide:SetPoint("LEFT", row.text, "RIGHT", 4, 0); row.hide:SetHeight(PH)
-        row.hide.label = row.hide:CreateFontString(nil, "OVERLAY", S.FONT); row.hide.label:SetPoint("LEFT", 0, 0); row.hide.label:SetText("(hide)"); row.hide.label:SetTextColor(.54, .58, .66)
+        -- a small link behind a line's text (LINKS): "(hide)" on Not available to you, "(show all)" on Hidden and "(show)" on a quest there
+        row.link = CreateFrame("Button", nil, row); row.link:SetHeight(PH); row.link:Hide()
+        row.link.label = row.link:CreateFontString(nil, "OVERLAY", S.FONT); row.link.label:SetPoint("LEFT", 0, 0); row.link.label:SetTextColor(.54, .58, .66)
 
-        row.hide:SetWidth((row.hide.label:GetStringWidth() or 22) + 4); row.hide:Hide()
-        row.hide:SetScript("OnClick", function()
-            QuestiesBestiesDB.opts.catchupHideUnavailable = true
+        row.link:SetScript("OnClick", function(self) if self.kind then self.kind.click(row.it) end end)
+        row.link:SetScript("OnEnter", function(self)
+            if not self.kind then return end
 
-            msg("Catch-up: unavailable quests are hidden. Options > Sync turns them back on.")
-
-            if QuestiesBestiesDB.catchup then local catchup = QuestiesBestiesDB.catchup; S.CatchupStart(catchup.who, catchup.zone, true) end
-
-            S.UI_Update()
-        end)
-
-        row.hide:SetScript("OnEnter", function(self)
             self.label:SetTextColor(.9, .92, 1)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine("Hide unavailable quests", 1, 1, 1)
-            GameTooltip:AddLine("Leaves them out here and on the map. Options > Sync turns them back on.", .56, .6, .7, true)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(self.kind.title, 1, 1, 1)
+
+            if self.kind.tip then GameTooltip:AddLine(self.kind.tip, .56, .6, .7, true) end
+
             GameTooltip:Show()
         end)
 
-        row.hide:SetScript("OnLeave", function(self) self.label:SetTextColor(.54, .58, .66); GameTooltip:Hide() end)
+        row.link:SetScript("OnLeave", function(self) self.label:SetTextColor(.54, .58, .66); GameTooltip:Hide() end)
 
-        -- a line with a + or - opens and closes wherever you click it; any other quest opens its details
-        row:SetScript("OnClick", function() if row.leg or row.opens then toggle() else details() end end)
+        -- Puts such a link behind this text, or takes it away
+        row.SetLink = function(kind, after)
+            row.link.kind = kind
+
+            row.link:SetShown(kind ~= nil)
+
+            if not kind then return end
+
+            row.link.label:SetText(kind.text); row.link:SetWidth((row.link.label:GetStringWidth() or 22) + 4)
+            row.link:ClearAllPoints(); row.link:SetPoint("LEFT", after, "RIGHT", 4, 0)
+        end
+
+        -- a line with a + or - opens and closes wherever you click it; any other quest opens its details. A right-click: its menu.
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row:SetScript("OnClick", function(_, btn)
+            if btn == "RightButton" and row.it then questMenu(row.it, details) elseif row.leg or row.opens then toggle() else details() end
+        end)
+
         row:SetScript("OnEnter", function(self) if row.it then S.UI_QuestTip(self, "ANCHOR_RIGHT", row.it, row.chainStep, row.chainOf) end end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -2705,7 +2740,9 @@ local function UpdateCatchup(page)
 
     page.mine:Show(); page.mine:SetChecked(S.Opt("catchupMine", false))
 
-    if #zones == 0 and #mine == 0 then page.planEmpty:SetText(caughtUp) return end
+    local hidden = S.CatchupHidden(who)
+
+    if #zones == 0 and #mine == 0 and #hidden == 0 then page.planEmpty:SetText(caughtUp) return end
 
     local plan = #zones > 0 and S.CatchupPlan(who, S.ALL_ZONES) or { groups = {}, legs = {}, total = 0 }
     local legs = plan.legs or {}
@@ -2749,7 +2786,7 @@ local function UpdateCatchup(page)
 
         put(row)
 
-        if not page.openChains[item.qid] or item.state == "done" then return end
+        if not page.openChains[item.qid] or item.state == "done" or item.hidden then return end
 
         row.open = stepsAhead(names, S.CatchupChain(who, item.qid, item.chain))
 
@@ -2814,6 +2851,15 @@ local function UpdateCatchup(page)
         for _, item in ipairs(stop.open and group.items or {}) do putQuest(item, item.why) end
     end
 
+    -- what you've hidden comes last
+    if #hidden > 0 then
+        local stop = { key = "hidden", open = page.unfolded.hidden == true }
+
+        put({ header = { key = "hidden", title = "Hidden", items = hidden }, stop = stop })
+
+        for _, item in ipairs(stop.open and hidden or {}) do putQuest(item) end
+    end
+
     -- lines for the chips under a quest when they don't fit on its row
     local columns, flat = listChips(page, items, most), {}
 
@@ -2838,7 +2884,7 @@ local function UpdateCatchup(page)
     local function opens(row)
         local item = row.it
 
-        return row.open ~= nil or not row.step and item.state ~= "other" and item.state ~= "done" and stepsAhead(names, S.CatchupChain(who, item.qid, item.chain)) ~= nil
+        return row.open ~= nil or not row.step and not item.hidden and item.state ~= "other" and item.state ~= "done" and stepsAhead(names, S.CatchupChain(who, item.qid, item.chain)) ~= nil
     end
 
     local visible = math.floor((page.plan:GetHeight() or 200) / page.PH)
@@ -2862,7 +2908,7 @@ local function UpdateCatchup(page)
 
         if row.x then r.info:SetPoint("LEFT", row.x - INFO_W, 0) end
 
-        r.hide:SetShown(row.header ~= nil and row.header.key == "other")
+        r.SetLink(row.header and LINKS[row.header.key], r.text)
         r.hl:SetAlpha(1)
         setFold(r, nil)
 
@@ -2887,9 +2933,10 @@ local function UpdateCatchup(page)
             -- your completed quests all count from the first one of their chain in the list: a chain that branches is longer from there
             for k, step in ipairs(item.root and chain or {}) do if step.qid == item.qid then r.chainStep, r.chainOf = k, #chain end end
 
-            fitRow(page, r, columns, row.x, (item.state == "done" and "|cff9c9a92" or S.TEXT_HEX) .. item.name .. "|r", levelText(item), chain and ("step %d of %d"):format(r.chainStep or chain.at, #chain) or nil, row.why)
+            fitRow(page, r, columns, row.x, ((item.state == "done" or item.hidden) and "|cff9c9a92" or S.TEXT_HEX) .. item.name .. "|r", levelText(item), chain and ("step %d of %d"):format(r.chainStep or chain.at, #chain) or nil, item.hidden and LINKS.one.text or row.why)
 
             if r.opens then setFold(r, row.open ~= nil) end
+            if item.hidden then r.meta:SetText(""); r.SetLink(LINKS.one, chain and r.step or r.lvl) end
         end
 
         fillChips(r, columns, (row.chips or not columns.most) and item, row.chips or 1, (row.chips or not columns.most) and row.need)
@@ -3070,6 +3117,13 @@ local function buildDetails()
 
     details.focus = S.UI_FocusButton(details); details.focus:SetPoint("TOPRIGHT", -12, -36)
 
+    -- in the same spot: Focus is for a quest in your log, this one for a quest that isn't
+    details.hide = Button(details, "Hide", 48); details.hide:SetPoint("TOPRIGHT", -12, -36)
+
+    details.hide:SetScript("OnClick", function() S.HideQuest(details.qid, not S.QuestHidden(details.qid)) end)
+    details.hide:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(S.QuestHidden(details.qid) and "Show it in Catch-up again" or "Hide it from Catch-up", 1, 1, 1); GameTooltip:Show() end)
+    details.hide:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
     details.chips, details.items, details.blocks = {}, {}, {}
 
     -- while the quest is in your log its summary is on a bar: the full text folds out under it, and scrolls when it's longer than
@@ -3240,7 +3294,8 @@ local function layoutDetails()
         local gives = details.gives
 
         details.focus:Set(details.qid)
-        details.name:SetWidth(DETAILS_W - 24 - (details.focus:IsShown() and 62 or 0))
+        details.hide:SetShown(S.CanHideQuest(details.qid)); details.hide:SetText(S.QuestHidden(details.qid) and "Show" or "Hide")
+        details.name:SetWidth(DETAILS_W - 24 - (details.focus:IsShown() and 62 or details.hide:IsShown() and 54 or 0))
 
         y = -38 - (details.name:GetStringHeight() or 14) - 6
         y = y - fillDetailChips(y) - 7

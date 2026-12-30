@@ -113,12 +113,12 @@ check("default: the options are off", do('return S.Opt("catchupHideGrey", false)
 # --- the small "hide" on the "Not available to you" heading
 do('S.UI_Options(); S.UI_Page("options").ShowTab("sync"); QuestiesBestiesOptions:Hide()'); catchlist.open_all(do, sim.pump); do('S.UI_Page("catchup").offset = 999; S.UI_Update()')
 heads = [str(v) for v in do('''local out = {}; local p = S.UI_Page("catchup")
-for _, r in ipairs(p.planRows) do if r:IsShown() and r.hide:IsShown() then out[#out + 1] = (r.text:GetText() or "") .. " | " .. (r.hide.label:GetText() or "") end end
+for _, r in ipairs(p.planRows) do if r:IsShown() and r.link:IsShown() then out[#out + 1] = (r.text:GetText() or "") .. " | " .. (r.link.label:GetText() or "") end end
 return out''').values()]
 check("only the Not available to you heading has a 'hide'", len(heads) == 1 and "Not available to you" in heads[0] and heads[0].endswith("| (hide)"), heads)
 check("...on the heading's own row, not a row of its own", not any(t.strip(" |") in ("hide", "Hide unavailable quests") for t in shown()), shown())
 P.chat()
-clicked = do('local p = S.UI_Page("catchup"); for _, r in ipairs(p.planRows) do if r:IsShown() and r.hide:IsShown() then r.hide._scripts.OnClick(r.hide, "LeftButton"); return true end end return false')
+clicked = do('local p = S.UI_Page("catchup"); for _, r in ipairs(p.planRows) do if r:IsShown() and r.link:IsShown() then r.link._scripts.OnClick(r.link, "LeftButton"); return true end end return false')
 check("clicking it turns the option on", clicked and do('return S.Opt("catchupHideUnavailable", false) == true'))
 chat = P.chat()
 check("...and chat says where to turn it back on", any("Options > Sync" in c for c in chat), chat)

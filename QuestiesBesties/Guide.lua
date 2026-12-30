@@ -455,10 +455,12 @@ local HELP =
         { p = "Everyone with the eye on (Sync tab) counts: the list has every quest at least one of them did." },
         { h = "What your friends still need" },
         { p = "Tick Show my completed quests: the quests you've done that they haven't join the list, in their own zone. The line of a zone says how many each of them still needs there. Your path stays the same." },
+        { h = "Hiding a quest" },
+        { p = "Right-click a quest to hide it: it leaves the list, the map and the path, and so do the quests that need it first. Hidden quests are on the last line of the list, where you can show them again. One you pick up comes back by itself." },
         { h = "Path order" },
         { l = { "Shortest: the shortest walk from where you stand, picking up before doing before turning in.",
                 "Their order: the order your partner finished them in, when only one has the eye on." } },
-        { p = "The i in front of a quest opens its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log, and Focus shows in Questie where to do it. Start path sends the list to the Path tab. Show on map puts the list's numbers on the Map tab." },
+        { p = "The i in front of a quest opens its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log, and Focus shows in Questie where to do it. Start path sends the list to the Path tab. Show on map puts the list's numbers on the game's map." },
     } },
     { "path", "Path",
     {

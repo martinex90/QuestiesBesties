@@ -673,6 +673,62 @@ local function markNeeded(qid, listed, needed, depth, completed)
     end
 end
 
+-- The quests you've hidden from Catch-up, by number; one you pick up or finish isn't hidden any more
+local hideCount = 0     -- goes up with every change, so the lists are made again
+
+local function hiddenQuests() QuestiesBestiesDB.hiddenQuests = QuestiesBestiesDB.hiddenQuests or {}; return QuestiesBestiesDB.hiddenQuests end
+
+function S.QuestHidden(qid) return hiddenQuests()[qid] == true end
+
+-- Hides a quest from Catch-up, or shows it again; without a number it shows all of them again
+function S.HideQuest(qid, hide)
+    if hide and not next(hiddenQuests()) then msg(name(qid) .. " is hidden. Hidden quests are at the bottom of the Catch-up list.") end
+    if qid then hiddenQuests()[qid] = hide or nil else QuestiesBestiesDB.hiddenQuests = {} end
+
+    hideCount = hideCount + 1
+
+    local catchup = QuestiesBestiesDB.catchup
+
+    if S.catchupLabel and catchup then S.CatchupStart(catchup.who, catchup.zone, true) end
+
+    S.UI_Update()
+end
+
+-- Is this quest hidden, or does it need one first that is? memo: what's known so far.
+local function heldBack(qid, memo, depth)
+    if S.log[qid] or S.IsFlaggedDone(qid) then return false end
+    if memo[qid] ~= nil then return memo[qid] end
+
+    memo[qid] = S.QuestHidden(qid)
+
+    if memo[qid] or depth > 30 then return memo[qid] end
+
+    local grp, pre = Q(qid, "preQuestGroup"), Q(qid, "preQuestSingle")
+
+    -- every quest of the group is needed, and one of the others
+    for _, preQid in ipairs(type(grp) == "table" and grp or {}) do if preQid > 0 and heldBack(preQid, memo, depth + 1) then memo[qid] = true end end
+
+    local open, held = false, false
+
+    for _, preQid in ipairs(type(pre) == "table" and pre or {}) do
+        if preQid > 0 then if heldBack(preQid, memo, depth + 1) then held = true else open = true end end
+    end
+
+    memo[qid] = memo[qid] or held and not open
+
+    return memo[qid]
+end
+
+-- Can this quest be hidden (or shown again)? One a partner in the list did, that you haven't done or picked up.
+function S.CanHideQuest(qid)
+    if S.log[qid] or S.IsFlaggedDone(qid) then return false end
+    if S.QuestHidden(qid) then return true end
+
+    for _, one in ipairs(S.ShownPartners()) do if one.sn.completed and one.sn.completed[qid] or one.sn.log[qid] then return true end end
+
+    return false
+end
+
 -- Zones: { { key=areaId, name=, map=uiMapId, quests={qid,...}, count= }, ... } sorted by name
 function S.CatchupZones(partner)
     local snap = snapOf(partner)
@@ -683,7 +739,7 @@ function S.CatchupZones(partner)
     S.Refresh()
 
     local hideGrey, hideUnavailable = S.Opt("catchupHideGrey", false), S.Opt("catchupHideUnavailable", false)
-    local options = tostring(S.Opt("catchupLog", false)) .. ":" .. tostring(hideGrey) .. ":" .. tostring(hideUnavailable)
+    local options = tostring(S.Opt("catchupLog", false)) .. ":" .. tostring(hideGrey) .. ":" .. tostring(hideUnavailable) .. ":" .. hideCount
     local myLevel = UnitLevel("player") or 0
     local stamp = (snap.seq or 0) .. ":" .. myStamp() .. ":" .. myLevel .. ":" .. options
     local c = cache[partner]
@@ -712,6 +768,16 @@ function S.CatchupZones(partner)
         for qid in pairs(snap.log or {}) do if not (snap.completed and snap.completed[qid]) then consider(qid) end end
     end
 
+    -- the ones you've hidden, and what needs one of those first
+    local hidden, held = {}, {}
+
+    for qid in pairs(hiddenQuests()) do if S.log[qid] or S.IsFlaggedDone(qid) then hiddenQuests()[qid] = nil end end
+
+    for qid in pairs(next(hiddenQuests()) and listed or {}) do
+        if S.QuestHidden(qid) then hidden[#hidden + 1] = qid end
+        if heldBack(qid, held, 0) then listed[qid] = nil end
+    end
+
     -- a grey quest stays when a listed quest that isn't grey needs it first: the start of a long chain shows where to begin
     if next(grey) then for qid in pairs(listed) do if not grey[qid] then markNeeded(qid, listed, needed, 0) end end end
 
@@ -738,7 +804,7 @@ function S.CatchupZones(partner)
 
     forgetGroups(partner)
 
-    cache[partner] = { stamp = stamp, zones = zones, plans = {} }
+    cache[partner] = { stamp = stamp, zones = zones, plans = {}, hidden = hidden }
 
     return zones
 end
@@ -1216,6 +1282,29 @@ function S.CatchupWhy(qid)
     fillState(item, zoneName(qid), {})
 
     if item.state ~= "inlog" then return item.why, item.afterId end
+end
+
+-- The quests you've hidden that these partners did: items like the ones in a plan, by name
+function S.CatchupHidden(partner)
+    local c = S.CatchupZones(partner) and cache[partner]
+
+    if not c or #c.hidden == 0 then return {} end
+
+    if not c.hiddenItems then
+        c.hiddenItems = {}
+
+        for i, qid in ipairs(c.hidden) do
+            local item = { qid = qid, name = name(qid), level = Q(qid, "requiredLevel") or 0, qlevel = Q(qid, "questLevel") or 0, zone = zoneName(qid), hidden = true }
+
+            fillState(item, item.zone, {})
+
+            c.hiddenItems[i] = item
+        end
+
+        table.sort(c.hiddenItems, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.qid < b.qid end)
+    end
+
+    return c.hiddenItems
 end
 
 -- The catch-up plan for one zone: the partner's quests you haven't done, sorted into groups
@@ -3145,7 +3234,7 @@ function S.ShareCandidates(partner)
     local reach = {}
 
     for qid, quest in pairs(snap.log or {}) do
-        if not S.log[qid] and not S.IsFlaggedDone(qid) then
+        if not S.log[qid] and not S.IsFlaggedDone(qid) and not S.QuestHidden(qid) then
             local ok, why = true, nil
 
             if questie then
