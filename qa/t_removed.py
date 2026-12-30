@@ -39,7 +39,7 @@ check("their add-on sent an invite by itself", count(b, "it's been sent an invit
 check("no pop-up", not prompt(a))
 call(b, "S.Invite(a)", ME); sim.pump(300)
 check("invited by hand and sent again: no pop-up either", not prompt(a) and not listed(a, HIM))
-check("one chat line says they're trying, and how to add them", count(a, "is trying to sync with you. To accept, add them in the Sync tab (+ Add)") == 1, said(a))
+check("one chat line says they want to, and where to accept", count(a, "wants to sync with you. You can accept on the Sync tab.") == 1, said(a))
 
 # It's remembered: after a reload it's still so
 sv = a.L.eval("function() local out = {} for n in pairs(QuestiesBestiesDB.removed or {}) do out[#out + 1] = n end return table.concat(out, ',') end")()
@@ -51,6 +51,7 @@ check("Options counts them", label(a).endswith(": 1"), label(a))
 allow(a); check("...and names them", any(HIM in r and "removed" in r for r in rows(a)), rows(a))
 check("a click allows them", menu(a, HIM) and label(a).endswith(": 0") and count(a, HIM + " can invite you again") == 1, (label(a), said(a)))
 check("not added by that", not listed(a, HIM))
+check("their invite was still open: the prompt comes right away", prompt(a)); a.lua('QuestiesBestiesInvite:Hide()'); sim.pump(400)
 check("nobody left: the button is off", not call(a, 'return S.UI_Page("options").kept:IsEnabled()'))
 call(b, "S.Invite(a)", ME); sim.pump(3)
 check("their next invite pops up", prompt(a))

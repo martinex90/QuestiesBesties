@@ -964,7 +964,7 @@ local function BuildSync(page)
 
     page.listBox:EnableMouseWheel(true)
     page.listBox:SetScript("OnMouseWheel", function(_, delta)
-        page.offset = math.max(0, math.min(page.offset - delta, #S.Partners() - page.VISIBLE))
+        page.offset = math.max(0, math.min(page.offset - delta, #S.Partners() - page.room))
 
         S.UI_Update()
     end)
@@ -978,6 +978,31 @@ local function BuildSync(page)
     page.sb:SetPoint("TOPRIGHT", page.listBox, "TOPRIGHT", -1, -2); page.sb:SetPoint("BOTTOMRIGHT", page.listBox, "BOTTOMRIGHT", -1, 2)
 
     page.more = page:CreateFontString(nil, "OVERLAY", S.FONT); page.more:SetPoint("TOPRIGHT", page.listBox, "BOTTOMRIGHT", -2, -1); page.more:SetTextColor(.5, .55, .65)   -- under the list, clear of + Add
+
+    -- A row for somebody who wants to sync and isn't on your list; they come above your partners
+    page.wants = {}
+
+    page.WantRow = function(i)
+        local row = page.wants[i]
+
+        if row then return row end
+
+        row = CreateFrame("Frame", nil, page.listBox); row:SetHeight(ROWH)
+        row.back = row:CreateTexture(nil, "BACKGROUND"); row.back:SetAllPoints(); row.back:SetColorTexture(S.AR, S.AG, S.AB, .1)
+        row.name = row:CreateFontString(nil, "OVERLAY", S.FONT); row.name:SetPoint("TOPLEFT", 8, -3); row.name:SetTextColor(S.TR, S.TG, S.TB)
+        row.st = row:CreateFontString(nil, "OVERLAY", S.FONT); row.st:SetPoint("TOPLEFT", 8, -17); row.st:SetTextColor(.6, .64, .74); row.st:SetText("Wants to sync with you")
+        row.no = Button(row, "Not now", 66); row.no:SetPoint("RIGHT", -4, 0)
+        row.yes = Button(row, "Accept", 62); row.yes:SetPoint("RIGHT", row.no, "LEFT", -4, 0)
+
+        for _, text in ipairs({ row.name, row.st }) do text:SetPoint("RIGHT", row.yes, "LEFT", -6, 0); text:SetJustifyH("LEFT"); text:SetWordWrap(false) end
+
+        row.yes:SetScript("OnClick", function() S.AcceptInvite(row.who, row.code) end)
+        row.no:SetScript("OnClick", function() S.DeclineInvite(row.who, row.code); S.UI_Update() end)
+
+        page.wants[i] = row
+
+        return row
+    end
 
     -- A partner row, made when first needed
     page.Row = function(i)
@@ -1231,6 +1256,8 @@ function S.UI_PartnerMenu(name)
         { text = "Remove partner", danger = true, func = function() S.RemovePartner(name, true); S.UI_Update() end },
     }
 
+    if S.PendingInvite(name) or S.NotLinked(name) or partner and partner.saidNo then table.insert(menu, 2, { text = "Invite again", func = function() S.Invite(name) end }) end
+
     S.ShowMenu(menu, "cursor")
 end
 
@@ -1271,6 +1298,7 @@ local function UpdateSync(page)
 
     -- rows: a window of VISIBLE partners starting at page.offset
     for _, row in ipairs(page.rows) do row:Hide() end
+    for _, row in ipairs(page.wants) do row:Hide() end
 
     fitWindow()
 
@@ -1280,14 +1308,31 @@ local function UpdateSync(page)
 
     page.listBox:SetHeight(page.VISIBLE * page.ROWH + 4)
 
-    page.offset = math.max(0, math.min(page.offset or 0, math.max(0, #partners - page.VISIBLE)))
-
-    page.empty:SetShown(#partners == 0)
-
     local y = page.rowsTop
     local shownRows = 0
+    local wants = {}
 
-    for i = page.offset + 1, math.min(#partners, page.offset + page.VISIBLE) do
+    for name, want in pairs(S.Wants()) do wants[#wants + 1] = { name = name, code = want.code, at = want.at } end
+
+    table.sort(wants, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.name < b.name end)
+
+    -- three at most, so your partners keep their room
+    for i = 1, math.min(#wants, 3) do
+        local row = page.WantRow(i); row.who, row.code = wants[i].name, wants[i].code
+
+        row:ClearAllPoints(); row:SetPoint("TOPLEFT", page.listBox, "TOPLEFT", 2, y); row:SetPoint("RIGHT", page.listBox, "RIGHT", -8, 0)
+
+        row.name:SetText(row.who); row.yes:SetEnabled(not S.PartnersFull()); row:Show()
+
+        y = y - page.ROWH
+    end
+
+    page.room = page.VISIBLE - math.min(#wants, 3)
+    page.offset = math.max(0, math.min(page.offset or 0, math.max(0, #partners - page.room)))
+
+    page.empty:SetShown(#partners == 0 and #wants == 0)
+
+    for i = page.offset + 1, math.min(#partners, page.offset + page.room) do
         local p = partners[i]
 
         shownRows = shownRows + 1
@@ -1357,13 +1402,13 @@ local function UpdateSync(page)
         row.line:SetShown(shownRows < page.VISIBLE)
         row:Show()
 
-        y = y - 30
+        y = y - page.ROWH
     end
 
     local above, below = page.offset, #partners - (page.offset + shownRows)
 
     page.more:SetText((above > 0 and ("^ " .. above .. "  ") or "") .. (below > 0 and (below .. " more v") or ""))
-    page.sb:Set(page.offset, page.VISIBLE, #partners)
+    page.sb:Set(page.offset, page.room, #partners)
 
     -- this session
     local v = page.v
@@ -1798,6 +1843,8 @@ local function BuildOptions(outer)
 
                 menu[#menu + 1] = { text = item.name .. "  |cff8a93a8" .. (item.hidden and "hidden" or "removed") .. "|r", func = function()
                     S.AllowAgain(item.name); S.msg(item.name .. " can invite you again. To invite them yourself, use + Add."); upd()
+
+                    local want = S.Wants()[item.name]; if want then S.UI_InvitePrompt(item.name, want.code) end   -- they already did
                 end }
             end
 
@@ -1806,7 +1853,7 @@ local function BuildOptions(outer)
             S.ShowMenu(menu, kept)
         end)
 
-        kept:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Removed or hidden people"); GameTooltip:AddLine("People you took off your Sync list, or hid with x in the Add window. You get no pop-up when they invite you. Allow them again here; adding them with + Add does it too.", 1, 1, 1, true); GameTooltip:Show() end)
+        kept:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Removed or hidden people"); GameTooltip:AddLine("People you took off your Sync list, or hid with x in the Add window. When they invite you there's no pop-up: people you removed get a row on the Sync tab, people you hid don't. Allow them again here; adding them with + Add does it too.", 1, 1, 1, true); GameTooltip:Show() end)
         kept:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
         upd(); kept.Sync = upd
@@ -3793,7 +3840,7 @@ function S.UI_AddPartner()
                         local age = S.InviteAge(item.name)
 
                         if item.partner then row.x:Hide() end
-                        if item.partner and not S.NotLinked(item.name) then
+                        if item.partner and not S.NotLinked(item.name) and not age then
                             row.inv:SetText("Added"); row.inv:Disable()
                         elseif age and age < S.INVITE_AGAIN then
                             row.inv:SetText("Sent"); row.inv:Disable()
@@ -3801,8 +3848,8 @@ function S.UI_AddPartner()
                             again = math.min(again or S.INVITE_AGAIN, S.INVITE_AGAIN - age)
                         else
                             -- an invite can get lost (they were on a loading screen): it can go again after a minute
-                            row.inv:SetText(age and "Resend" or "Invite"); row.inv:SetEnabled(item.partner or not full)
-                            row.inv:SetScript("OnClick", function() S.Invite(item.name); frame.refresh() end)
+                            row.inv:SetText(age and "Resend" or S.Wants()[item.name] and "Accept" or "Invite"); row.inv:SetEnabled(item.partner or not full)
+                            row.inv:SetScript("OnClick", function() S.AddAndInvite(item.name); frame.refresh() end)
                         end
                     end
                 end
@@ -3850,6 +3897,11 @@ local function showInvite()
     invWin.no:SetScript("OnClick", function() invWin.answered = true; invWin:Hide(); S.DeclineInvite(item.from, item.code) end)
     invWin:SetHeight(70 + (invWin.text:GetStringHeight() or 24))
     invWin:Show()
+end
+
+-- An invite was answered in another place: its prompt can go
+function S.UI_InviteDone(name)
+    if invWin and invWin:IsShown() and invWin.item and S.SameName(invWin.item.from, name) then invWin.answered = true; invWin:Hide() end
 end
 
 -- Someone invited you to sync. Without a code: their invite didn't come, but they have you on their list.

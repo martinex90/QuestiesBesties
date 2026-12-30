@@ -2546,6 +2546,8 @@ function S.PartnerSyncState(name)
 
     if live then return "syncing", "Syncing...", .95, .77, .42 end
     if S.LastSynced(partner.name) then return "current", S.Mark("good") .. "Up to date", .49, .89, .64 end
+    if partner.saidNo then return "no", "Said not now", .55, .53, .48 end
+    if S.PendingInvite(partner.name) then return "invited", "Invited, no answer yet", .95, .77, .42 end
 
     return "never", "Not synced yet", .55, .53, .48
 end
@@ -2565,6 +2567,25 @@ function S.Invites()
     for n, v in pairs(t) do if type(v) ~= "table" or not v.at or time() - v.at > S.INVITE_TTL then t[n] = nil end end
 
     return t
+end
+
+-- Who wants to sync with you and has no answer yet, for a day: { [name] = { code = their invite's, if it came, at = } }
+function S.Wants()
+    if not QuestiesBestiesDB then return {} end
+
+    local t = QuestiesBestiesDB.wants or {}; QuestiesBestiesDB.wants = t
+
+    for n, want in pairs(t) do if time() - want.at > S.INVITE_TTL or S.IsBlocked(n) or S.FindPartner(n) then t[n] = nil end end
+
+    return t
+end
+
+local function noteWant(name, code)
+    local t = S.Wants()
+
+    t[name] = { code = code or t[name] and t[name].code, at = time() }
+
+    if S.UI_Update then S.UI_Update() end
 end
 
 -- The open invite to someone, however their name was typed: the name it's kept under and the invite
@@ -2710,7 +2731,7 @@ if hooksecurefunc and SetItemRef then
     hooksecurefunc("SetItemRef", function(link)
         local who = type(link) == "string" and link:match("^garrmission:besties:invite:(.+)$")
 
-        if who and S.Invite then S.Invite(who) end
+        if who and S.AddAndInvite then S.AddAndInvite(who) end
     end)
 end
 
@@ -2887,6 +2908,13 @@ function S.Invite(name, auto)
     if S.UI_Update then S.UI_Update() end
 end
 
+-- Puts someone on your list and invites them. When they want to sync themselves, that's a yes from both already.
+function S.AddAndInvite(name)
+    for n, want in pairs(S.Wants()) do if sameName(n, name) then S.AcceptInvite(n, want.code) return end end
+
+    if S.AddPartner(name, true) then S.Invite(name) end
+end
+
 -- A partner's add-on doesn't know us (a new PC starts with an empty list): invite them, once a session.
 -- Not when an invite went out in the last 10 minutes, nor after they said "Not now" to one.
 function S.InviteBack(partner)
@@ -2910,6 +2938,8 @@ local function link(name, note)
 
     partner.saidNo = nil; notLinked[partner.name] = nil
 
+    if S.UI_InviteDone then S.UI_InviteDone(name) end
+
     msg(note)
     S.SendKey(name, true)   -- again, even if it went out this session: a copy that didn't know us dropped it
     C_Timer.After(1.5, function() S.SyncWith(name, "full") end)
@@ -2930,25 +2960,32 @@ end
 -- Saying no to an invite (and staying quiet about them for the session). It's remembered, so a sync they try later doesn't
 -- ask again: "told" when they know, "tell" when that waits for an invite of theirs, for its code.
 function S.DeclineInvite(name, code)
-    declined[name] = true
+    declined[name] = true; S.Wants()[name] = nil
+
+    if S.UI_InviteDone then S.UI_InviteDone(name) end
 
     QuestiesBestiesDB.notNow = QuestiesBestiesDB.notNow or {}; QuestiesBestiesDB.notNow[name] = code and "told" or "tell"
 
     if code then send("INVNO\t" .. code, { chan = "WHISPER", target = name }) end
 end
 
--- Someone who isn't on your list wants to sync, so they have you on theirs. Once a session: the same prompt as for an invite,
--- which may have come while you weren't there, or a line in chat when you took them off or said no before.
-local function knock(short, whispered)
+-- Someone who isn't on your list wants to sync. They get a row on the Sync tab, and once a session it's said: with the same prompt
+-- as for an invite, or a line in chat when you took them off or said no before.
+local function knock(short, code)
+    local refused = declined[short] or (QuestiesBestiesDB.notNow or {})[short]
+
+    -- after a no their add-on may still try by itself: only a new invite counts
+    if code or not refused then noteWant(short, code) end
+
     S.knocked = S.knocked or {}
 
     if S.knocked[short] then return end
 
     S.knocked[short] = true
 
-    if whispered and S.UI_InvitePrompt and not S.WasRemoved(short) and not declined[short] and not (QuestiesBestiesDB.notNow or {})[short] then S.UI_InvitePrompt(short) return end
+    if S.UI_InvitePrompt and not S.WasRemoved(short) and not refused then S.UI_InvitePrompt(short) return end
 
-    msg(short .. " is trying to sync with you. To accept, add them in the Sync tab (+ Add).")
+    msg(short .. " wants to sync with you. " .. (S.Wants()[short] and "You can accept on the Sync tab." or "To accept, add them in the Sync tab (+ Add)."))
 end
 
 local acceptedAt = {}   -- name -> time() we last said an invite was accepted for you
@@ -2999,8 +3036,11 @@ function S.OnDiscovery(short, text, chan)
         if S.FindPartner(short) then acceptForYou(short, code) return true end
         if S.FindInvite(short) then S.AcceptInvite(short, code) return true end   -- you invited each other: that's a yes from both
         if (QuestiesBestiesDB.notNow or {})[short] == "tell" then S.DeclineInvite(short, code) return true end
-        if declined[short] then return true end
-        if S.WasRemoved(short) then knock(short) return true end
+        if declined[short] then noteWant(short, code) return true end
+        if S.WasRemoved(short) then knock(short, code) return true end
+
+        noteWant(short, code)
+
         if S.UI_InvitePrompt then S.UI_InvitePrompt(short, code) end
 
         return true
@@ -3176,7 +3216,7 @@ local function onAddonMessage(prefix, text, chan, sender)
     if not listed then
         -- not on your Sync list: nothing is taken from them, but say once that they're trying,
         -- and tell their copy (at most once a minute) so it stops sending and explains
-        if asks then knock(short, chan == "WHISPER") end
+        if asks and chan == "WHISPER" then knock(short) end
 
         S.notpAt = S.notpAt or {}
 
@@ -4228,7 +4268,7 @@ SlashCmdList.QUESTIESBESTIES = function(input)
     elseif cmd == "import" then S.UI_ShowImport()
     elseif cmd == "map" then S.UI_PathMap()
     elseif cmd == "add" then if S.UI_AddPartner then S.UI_AddPartner() end
-    elseif cmd == "invite" then if rest ~= "" then S.Invite(rest) else msg("Use /qb invite Name") end
+    elseif cmd == "invite" then if rest ~= "" then S.AddAndInvite(rest) else msg("Use /qb invite Name") end
     elseif cmd == "partner" or cmd == "partners" then
         local sub, who = rest:match("^(%a+)%s+(.+)$")
 
