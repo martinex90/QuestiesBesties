@@ -720,6 +720,9 @@ local function heldBack(qid, memo, depth)
     return memo[qid]
 end
 
+-- Your two options for leaving quests out of the list: low-level ones, and ones you can't take. Both are on unless you turn them off.
+local function hideOptions() return S.Opt("catchupHideGrey", true), S.Opt("catchupHideUnavailable", true) end
+
 -- Can this quest be hidden (or shown again)? One a partner in the list did, that you haven't done or picked up.
 function S.CanHideQuest(qid)
     if S.log[qid] or S.IsFlaggedDone(qid) then return false end
@@ -739,7 +742,7 @@ function S.CatchupZones(partner)
 
     S.Refresh()
 
-    local hideGrey, hideUnavailable = S.Opt("catchupHideGrey", false), S.Opt("catchupHideUnavailable", false)
+    local hideGrey, hideUnavailable = hideOptions()
     local options = tostring(S.Opt("catchupLog", false)) .. ":" .. tostring(hideGrey) .. ":" .. tostring(hideUnavailable) .. ":" .. hideCount
     local myLevel = UnitLevel("player") or 0
     local stamp = (snap.seq or 0) .. ":" .. myStamp() .. ":" .. myLevel .. ":" .. options
@@ -782,8 +785,13 @@ function S.CatchupZones(partner)
     -- a grey quest stays when a listed quest that isn't grey needs it first: the start of a long chain shows where to begin
     if next(grey) then for qid in pairs(listed) do if not grey[qid] then markNeeded(qid, listed, needed, 0) end end end
 
+    local low = 0
+
     for qid in pairs(listed) do
-        local zone = (needed[qid] or not grey[qid]) and zoneOf(qid)
+        local shown = needed[qid] or not grey[qid]
+        local zone = shown and zoneOf(qid)
+
+        if not shown then low = low + 1 end
 
         if zone then
             byZone[zone] = byZone[zone] or {}
@@ -805,7 +813,7 @@ function S.CatchupZones(partner)
 
     forgetGroups(partner)
 
-    cache[partner] = { stamp = stamp, zones = zones, plans = {}, hidden = hidden }
+    cache[partner] = { stamp = stamp, zones = zones, plans = {}, hidden = hidden, low = low }
 
     return zones
 end
@@ -1284,6 +1292,9 @@ function S.CatchupWhy(qid)
 
     if item.state ~= "inlog" then return item.why, item.afterId end
 end
+
+-- How many quests the list leaves out because they're low-level for you
+function S.CatchupLowLevel(partner) return S.CatchupZones(partner) and cache[partner] and cache[partner].low or 0 end
 
 -- The quests you've hidden that these partners did: items like the ones in a plan, by name
 function S.CatchupHidden(partner)
@@ -3398,7 +3409,7 @@ function S.ShareCandidates(partner)
 
     if not snap then return out end
 
-    local hideGrey, hideUnavailable = S.Opt("catchupHideGrey", false), S.Opt("catchupHideUnavailable", false)
+    local hideGrey, hideUnavailable = hideOptions()
     local myLevel, theirLevel = UnitLevel("player") or 0, snap.level or 0
     local myRange = hideGrey and greyRange()
     local theirRange = hideGrey and (askRange(UnitQuestTrivialLevelRange, partner) or myRange)   -- the ranges differ little by level

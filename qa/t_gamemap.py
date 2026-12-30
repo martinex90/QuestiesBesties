@@ -158,6 +158,15 @@ check("nothing of ours runs when the map opens or closes", list(bad.values()) ==
 check("none of the game's frames is touched", list(do('return CALLED').values()) == [] and not do('return next(WorldMapFrame._scripts) or next(QuestMapFrame._scripts) or next(WorldMapFrame:GetCanvas()._scripts)'), list(do('return CALLED').values()))
 check("no errors", errors() == (0, []), errors())
 
+P.L.execute(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "audit.lua"), encoding="utf-8").read())
+# --- the whole first name is on every chip, whatever the size of the letters; a long nickname too
+def names(where, show):
+    bad, seen = [], 0
+    for scale in (.86, .93, 1, 1.07, 1.13, 1.25, 1.4):
+        P.L.execute("FONT_SCALE = %s" % scale); do(show); sim.pump(2); out, n = do("return CUT_NAMES()"); seen += n; bad += ["%s: %s" % (scale, x) for x in out.values()]
+    P.L.execute("FONT_SCALE = 1"); do(show); check("whole names on the chips " + where, seen > 10 and not bad, (seen, bad[:4]))
+names("on the map's tab", "S.UI_Update()")
+
 # --- a client without that map
 P2 = sim.Player("Ysolde Fen", [], [], level=38, account=ACC, questie=True, tomtom=True, pre='QuestMapFrame = false')
 check("a client without the quest log in its map goes without the tab", P2.L.eval('rawget(_G, "QuestiesBestiesMapTab") == nil') and P2.errors() == 0, P2.chat())

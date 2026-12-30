@@ -1,4 +1,4 @@
-# The Quest sharing window and the two hide options (Options > Sync, both off by default). Unavailable: whatever can't be taken
+# The Quest sharing window and the two hide options (Options > Sync, both on by default). Unavailable: whatever can't be taken
 # now. Low-level: grey for the one who'd take it, so your own quests go by your partner's level.
 import sim
 ok = True
@@ -32,6 +32,8 @@ def lists():
     return ({int(v.qid) for v in c.theirs.values()}, {int(v.qid) for v in c.mine.values()}, (int(c.hidden.theirs), int(c.hidden.mine)))
 def option(key, on): do('QuestiesBestiesDB.opts = QuestiesBestiesDB.opts or {}; QuestiesBestiesDB.opts.%s = %s' % (key, "true" if on else "false"))
 ALL = ({40, 41, 42, 43, 44}, {50, 51, 52}, (0, 0))
+check("nothing set: both are on", lists() == ({40, 43, 44}, {50}, (2, 2)), lists())
+option("catchupHideUnavailable", False); option("catchupHideGrey", False)
 check("both off: everything is listed", lists() == ALL, lists())
 option("catchupHideUnavailable", True)
 check("hide unavailable: what neither of you can take is out", lists() == ({40, 41, 43, 44}, {50, 51}, (1, 1)), lists())

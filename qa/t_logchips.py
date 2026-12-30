@@ -54,6 +54,16 @@ do('QUEST = 307; S.UpdateQuestLogStatus()'); check("nobody left: nothing, and th
 do('QUEST = 305; QuestiesBestiesDB.opts.logNone = nil; S.FindPartner("Tovak Stoneroot").on = false; S.UpdateQuestLogStatus()'); check("switched off: not there", [n for n, _ in said()] == ["You", "Brannoc", "Mirelle"], said())
 do('S.FindPartner("Tovak Stoneroot").on = true; QuestiesBestiesDB.opts.logStyle = "section"; S.UpdateQuestLogStatus()'); check("somebody who had an older look: chips", len(block()["chips"]) == 4, block())
 do('QuestiesBestiesDB.opts.logStatus = false; S.UpdateQuestLogStatus()'); check("turned off: nothing", block() is None); do('QuestiesBestiesDB.opts.logStatus = nil')
+# --- the whole first name is on every chip, whatever the size of the letters; a long nickname too
+def names(where, show):
+    bad, seen = [], 0
+    for scale in (.86, .93, 1, 1.07, 1.13, 1.25, 1.4):
+        P.L.execute("FONT_SCALE = %s" % scale); do(show); sim.pump(2); out, n = do("return CUT_NAMES()"); seen += n; bad += ["%s: %s" % (scale, x) for x in out.values()]
+    P.L.execute("FONT_SCALE = 1"); do(show); check("whole names on the chips " + where, seen > 10 and not bad, (seen, bad[:4]))
+do('S.SetNickname("Brannoc Ashvale", "Wolfwhisperer Bo"); QUEST = 305; QuestiesBestiesFrame:Hide()')
+names("in the quest log", "S.UpdateQuestLogStatus()"); do('QUEST = 307'); names("in an NPC's window", "S.UpdateQuestLogStatus()")
+names("in the quest details", "S.UpdateQuestLogStatus(); QuestiesBestiesDetails:Hide(); S.UI_QuestDetails(305)"); do('QuestiesBestiesDetails:Hide()')
+
 # --- without Questie nobody knows who can pick it up
 P2, do2 = make(False)
 check("without Questie: a dash for who hasn't started it", said(do2) == [("You", "log"), ("Brannoc", "done"), ("Mirelle", "cannot"), ("Tovak", "log")], said(do2))

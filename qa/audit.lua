@@ -159,3 +159,23 @@ function PADS(win, name)
 
     return ("%-22s size %.0fx%.0f  pad L%.0f R%.0f T%.0f B%.0f  | bottom row: %s"):format(name, wr[3] - wr[1], wr[4] - wr[2], L - wr[1], wr[3] - R, wr[4] - T, B - wr[2], table.concat(row, "  "))
 end
+
+-- The names on the chips that show: which ones are cut short or run into what's behind them, and how many there are
+function CUT_NAMES()
+    local out, count = {}, 0
+
+    for _, chip in ipairs(FRAMES) do
+        if rawget(chip, "mark") and rawget(chip, "icon") and rawget(chip, "name") and rawget(chip, "state") and GEOM.visible(chip) then
+            local name, slot = chip.name, chip.name._w
+            local room = chip:GetWidth() - 4 - (chip.icon:IsShown() and 13 or chip.mark:GetStringWidth() + 4)
+
+            count = count + 1
+
+            if slot and slot > 0 and slot < name:GetStringWidth() or name:GetStringWidth() > room then
+                out[#out + 1] = ("%s %s: %.1f wide, room for %.1f"):format(name:GetText(), chip.mark:GetText() or "", name:GetStringWidth(), slot and slot > 0 and math.min(slot, room) or room)
+            end
+        end
+    end
+
+    return out, count
+end

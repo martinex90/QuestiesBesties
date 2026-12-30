@@ -11,6 +11,7 @@ ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catc
 P = sim.Player("Kaelith Emberfall", [], [6], level=38, account=ACC, questie=True, tomtom=True)
 L, S = P.L, P.S
 def do(code): return L.eval("function(S) " + code + " end")(S)
+do('QuestiesBestiesDB.opts = QuestiesBestiesDB.opts or {}; QuestiesBestiesDB.opts.catchupHideGrey, QuestiesBestiesDB.opts.catchupHideUnavailable = false, false')     # both on by default
 # you're level 38; grey is more than 8 levels under you
 do('''
 local Q = QUESTIE_Q

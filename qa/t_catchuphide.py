@@ -1,4 +1,4 @@
-# Catch-up's two list options in Options > Sync, both off by default. "Hide unavailable quests" (also a small "hide" on the
+# Catch-up's two list options in Options > Sync, both on by default. "Hide unavailable quests" (also a small "hide" on the
 # "Not available to you" heading) leaves out that whole group: another class or race, a profession, replaced and the rest.
 # "Hide low-level (grey) quests" leaves out quests the game shows grey, from its own trivial range, except where a listed
 # quest that isn't grey needs them first (the start of a long chain). Zone counts always match the list.
@@ -91,24 +91,38 @@ return false''' % label)
 # The Catch-up tab's rows, as "text | details"
 def shown(): return [(str(r["text"]) + " | " + str(r["meta"])) for r in catchlist.rows(do)]
 
-# --- defaults: everything listed, unavailable quests under "Not available to you"
+# --- nothing set: both on
+items, total = plan(); zs = zones()
+check("default: no quests you can't take, and no low-level ones", items and not ({10, 11, 17, 20, 24, 27} & set(items)) and not ({700, 800} & set(zs)), (sorted(items), zs))
+check("default: Options shows both on", do('''S.UI_Options(); S.UI_Page("options").ShowTab("sync"); local n = 0
+for _, f in ipairs(FRAMES) do if f._kind == "CheckButton" and f.text and (f.text:GetText() == "Hide unavailable quests" or f.text:GetText() == "Hide low-level (grey) quests") and f:GetChecked() then n = n + 1 end end
+QuestiesBestiesOptions:Hide(); return n''') == 2)
+do('KEEP = S.snaps["Brannoc Ashvale"].completed; S.snaps["Brannoc Ashvale"].completed = { [20] = true }; S.snaps["Brannoc Ashvale"].seq = 40; S.UI_Toggle(true); S.UI_Tab("catchup"); S.UI_Update()')
+empty = lambda: str(do('return S.UI_Page("catchup").planEmpty:GetText()'))
+check("only low-level ones left: it doesn't say you're caught up everywhere", empty().startswith("You're caught up with Brannoc, except for 1 low-level quest.") and "Options > Sync" in empty(), empty())
+do('S.snaps["Brannoc Ashvale"].completed = {}; S.snaps["Brannoc Ashvale"].seq = 41; S.UI_Update()')
+check("nothing left at all: everywhere", empty() == "You're caught up with Brannoc everywhere.", empty())
+do('S.snaps["Brannoc Ashvale"].completed = KEEP; S.snaps["Brannoc Ashvale"].seq = 3; QuestiesBestiesFrame:Hide()')
+
+# --- both off: everything listed, unavailable quests under "Not available to you"
+do('QuestiesBestiesDB.opts.catchupHideGrey, QuestiesBestiesDB.opts.catchupHideUnavailable = false, false')
 items, total = plan()
 zs = zones()
 # the class reason's wording belongs to t_classquests.py; here only the group and that there is a reason
-check("default: another class's quest under Not available to you, with a reason", items.get(10, ("",))[0] == "other" and items[10][1] != "", items.get(10))
-check("default: the quest behind it too, with the same reason", items.get(11, ("",))[0] == "other" and items[11][1] == items.get(10, ("", ""))[1], items.get(11))
-check("default: 'another quest replaced it'", items.get(24) == ("other", "another quest replaced it"), items.get(24))
-check("default: a profession quest says 'needs a profession'", items.get(17) == ("other", "needs a profession"), items.get(17))
-check("default: a reason without plain words keeps Questie's", items.get(27) == ("other", "Odd requirement"), items.get(27))
-check("default: the zone with only a warrior quest is listed", zs.get(800) == 1, zs)
+check("both off: another class's quest under Not available to you, with a reason", items.get(10, ("",))[0] == "other" and items[10][1] != "", items.get(10))
+check("both off: the quest behind it too, with the same reason", items.get(11, ("",))[0] == "other" and items[11][1] == items.get(10, ("", ""))[1], items.get(11))
+check("both off: 'another quest replaced it'", items.get(24) == ("other", "another quest replaced it"), items.get(24))
+check("both off: a profession quest says 'needs a profession'", items.get(17) == ("other", "needs a profession"), items.get(17))
+check("both off: a reason without plain words keeps Questie's", items.get(27) == ("other", "Odd requirement"), items.get(27))
+check("both off: the zone with only a warrior quest is listed", zs.get(800) == 1, zs)
 items800, _ = plan(800)
-check("default: a warrior quest above your level is unavailable, not 'level too high'", items800 and items800.get(23, ("",))[0] == "other", items800)
-check("default: grey quests show", 20 in items and 700 in zs, (sorted(items), zs))
+check("both off: a warrior quest above your level is unavailable, not 'level too high'", items800 and items800.get(23, ("",))[0] == "other", items800)
+check("both off: grey quests show", 20 in items and 700 in zs, (sorted(items), zs))
 good, bad = counts_match()
-check("default: every zone's count matches its list", good, bad)
+check("both off: every zone's count matches its list", good, bad)
 qids = path()
-check("default: no path step for unavailable quests", qids and not (qids & {10, 11, 17, 24, 27}), sorted(qids))
-check("default: the options are off", do('return S.Opt("catchupHideGrey", false) == false and S.Opt("catchupHideUnavailable", false) == false'))
+check("both off: no path step for unavailable quests", qids and not (qids & {10, 11, 17, 24, 27}), sorted(qids))
+check("both off: the options are off", do('return S.Opt("catchupHideGrey", false) == false and S.Opt("catchupHideUnavailable", false) == false'))
 
 # --- the small "hide" on the "Not available to you" heading
 do('S.UI_Options(); S.UI_Page("options").ShowTab("sync"); QuestiesBestiesOptions:Hide()'); catchlist.open_all(do, sim.pump); do('S.UI_Page("catchup").offset = 999; S.UI_Update()')

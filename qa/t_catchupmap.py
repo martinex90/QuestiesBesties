@@ -11,6 +11,7 @@ ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catc
 P = sim.Player("Kaelith Emberfall", [(305, "In My Log")], [6], level=38, account=ACC, questie=True, tomtom=True)
 L, S = P.L, P.S
 def do(code): return L.eval("function(S) " + code + " end")(S)
+do('QuestiesBestiesDB.opts = QuestiesBestiesDB.opts or {}; QuestiesBestiesDB.opts.catchupHideGrey, QuestiesBestiesDB.opts.catchupHideUnavailable = false, false')     # both on by default
 do('''
 local Q, N = QUESTIE_Q, QUESTIE_N
 for id in pairs(Q) do Q[id] = nil end

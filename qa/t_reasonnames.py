@@ -10,6 +10,7 @@ ACC = 'QuestiesBestiesAccountDB = { welcomed = true, tour = true, hints = { catc
 P = sim.Player("Kaelith Emberfall", [], [6], level=38, account=ACC, questie=True, tomtom=True)
 L, S = P.L, P.S
 def do(code): return L.eval("function(S) " + code + " end")(S)
+do('QuestiesBestiesDB.opts = QuestiesBestiesDB.opts or {}; QuestiesBestiesDB.opts.catchupHideGrey, QuestiesBestiesDB.opts.catchupHideUnavailable = false, false')     # both on by default
 # the stub player is a Troll hunter (class flag 4). Class flags: Warrior 1, Paladin 2, Hunter 4, Priest 16, Mage 128, Warlock 256, Druid 1024.
 do('''
 local Q = QUESTIE_Q

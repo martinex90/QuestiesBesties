@@ -28,7 +28,8 @@ quests = lambda g: [q for _, q in g.steps()]
 g = Game(Q, bran); tab(g); openall(g); r = rows(g)
 check("every zone and quest you can start has a button", all(x["go"] == "go" for x in r if "Needs another" not in x["text"] and x["text"][:2] not in ("2.", "3.")), [(x["text"], x["go"]) for x in r])
 check("a heading has none", go(g, "Needs another") == "", go(g, "Needs another"))
-check("all in the same spot, clear of what's behind them", len({ x["x"] for x in r if x["go"] }) == 1 and all(x["ends"] <= x["next"] for x in r), r)
+left = lambda kind: { x["x"] for x in r if x["go"] and bool(x["qid"]) == kind }
+check("a zone's in one spot, a quest's under its name, clear of what's behind them", len(left(False)) == 1 and len(left(True)) == 1 and min(left(True)) - min(left(False)) == 20 and all(x["ends"] <= x["next"] for x in r), r)
 check("the tooltips say what they do", "Start path|The quests listed here that you can do now, in Riverglades." in row(g, "1.  ")["tip"] and "Takes you to this quest." in row(g, "Loner Here")["tip"], (row(g, "1.  "), row(g, "Loner Here")))
 
 # --- a zone
@@ -36,7 +37,7 @@ g.chat(); check("a click on a zone's button", press(g, "1.  ")); said = " ".join
 check("only that zone's steps", quests(g) and set(quests(g)) == { 51, 54 } and maps(g) == { 1500 } and ("turnin", 51) not in g.steps(), g.steps())
 check("it says so, and you stay on the tab", "in Riverglades" in label(g) and re.search(r"Catch-up path: \d+ steps in Riverglades", said) and g.do("return S.UI_CurrentTab()") == "catchup", (label(g), said))
 check("its button is a stop button now, the only one", on(g) == [row(g, "1.  ")["text"]], on(g))
-check("Start path is still there for all zones", top(g) == "Start path", top(g))
+check("Start path is still there for all zones", top(g) == "Start path for all zones", top(g))
 press(g, "Loner Far"); check("another line's button switches to that", set(quests(g)) == { 55 } and on(g) == ["Loner Far"] and label(g).endswith(": Loner Far"), (g.steps(), on(g), label(g)))
 check("the stop button's tooltip", row(g, "Loner Far")["tip"].startswith("Stop path"), row(g, "Loner Far"))
 press(g, "Loner Far"); check("the stop button ends the path", g.steps() == [] and label(g) is None and on(g) == [] and go(g, "Loner Far") == "go", (g.steps(), label(g)))
@@ -45,6 +46,7 @@ press(g, "Loner Far"); check("the stop button ends the path", g.steps() == [] an
 g.chat(); press(g, "Needs What He Skipped"); said = " ".join(clean(c) for c in g.chat())
 check("a quest that needs one your friend skipped: that one first", [q for q in dict.fromkeys(quests(g))] == [99, 56] and "with 1 quest you need first" in said, (g.steps(), said))
 g = Game(Q, bran); tab(g); openall(g); fold(g, "Chain One"); r = rows(g)
+x = lambda n: next(y["x"] for y in r if n in y["text"]); check("and are in further than the quest they're under", x("Chain Two") - x("Chain One") == 20, r)
 check("the steps of an open chain have one too", all(go(g, n) == "go" for n in ("Chain Two", "Chain Three")), [(x["text"], x["go"]) for x in r])
 press(g, "Chain Three"); check("a later step of a chain: what comes before it, then that quest", [q for q in dict.fromkeys(quests(g))] == [51, 52, 53] and g.early()[0] == [] and g.steps()[-1][1] == 53, g.steps())
 check("its tooltip says so", "by way of the ones you need first" in (press(g, "Chain Three"), row(g, "Chain Three"))[1]["tip"], row(g, "Chain Three"))
@@ -56,7 +58,7 @@ g = Game(Q, bran); tab(g); openall(g); fold(g, "Chain One"); press(g, "Chain Two
 reload(g); check("after a /reload it's the same path, from where you are", [q for q in dict.fromkeys(quests(g))] == [51, 52] and ("pickup", 51) not in g.steps() and label(g).endswith(": Chain Two"), (g.steps(), label(g)))
 g.turnin(51); g.take(52); g.chat(); g.turnin(52); said = " ".join(clean(c) for c in g.chat())
 check("the quest is done: the path is, too", g.now() is None and "Path complete" in said and "Next zone" not in said, (g.now(), said))
-tab(g); check("no stop button is left, and Start path is back", on(g) == [] and top(g) == "Start path", (on(g), top(g)))
+tab(g); check("no stop button is left, and Start path is back", on(g) == [] and top(g) == "Start path for all zones", (on(g), top(g)))
 g = Game(Q, bran); tab(g); press(g, "1.  "); before = g.steps(); reload(g); check("a zone's path after a /reload", g.steps() == before and maps(g) == { 1500 }, (before, g.steps()))
 g.chat(); g.take(54); g.turnin(54); g.take(51); g.chat(); said = " ".join(clean(c) for c in (g.turnin(51), g.chat())[1])
 check("a zone done: it says where there's more", g.now() is None and "Next zone: Riverpaw Hollow, 1 quest you can do now" in " ".join(clean(c) for c in [g.do("return (S.CatchupNext())")]), (g.now(), said, g.do("return (S.CatchupNext())")))
@@ -75,7 +77,7 @@ check("a stop that only has something once you've been to another has none", [x[
 # --- Start path above the list
 g = Game(Q, bran); tab(g); g.do('S.UI_Page("catchup").start:Click()'); g.wait(); tab(g)
 check("Start path takes all zones", len(g.legs()) == 4 and top(g) == "Stop path" and on(g) == [], (g.legs(), top(g), on(g)))
-press(g, "1.  "); check("a zone's button during it: only that zone", maps(g) == { 1500 } and top(g) == "Start path" and len(on(g)) == 1, (maps(g), top(g), on(g)))
+press(g, "1.  "); check("a zone's button during it: only that zone", maps(g) == { 1500 } and top(g) == "Start path for all zones" and len(on(g)) == 1, (maps(g), top(g), on(g)))
 g.do('S.UI_Page("catchup").start:Click()'); g.wait(); tab(g); g.do('S.UI_Page("catchup").start:Click()'); check("Stop path ends it", g.steps() == [] and label(g) is None)
 g = Game(Q, bran); g.start(zone=HERE); tab(g); check("a path from the game's map has its stop button here", len(on(g)) == 1 and on(g)[0].startswith("1.  Riverglades"), on(g))
 FIT = '''local p = S.UI_Page("catchup"); local s, b, m = p.summary, p.start, p.mine

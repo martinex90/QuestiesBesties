@@ -1,6 +1,6 @@
 # Catch-up's list says how far you and each partner are with every quest, in chips coloured by it, and a quest that's part of a chain opens to show all
 # of its steps: those in another zone, those you've done and those nobody has done yet, branches indented.
-import sim, re, catchlist
+import os, sim, re, catchlist
 ok = True
 def check(name, cond, extra=""):
     global ok
@@ -181,7 +181,7 @@ check("they're indented under the quest", len({ x["left"] for x in steps }) == 1
 # --- a step's hover and details
 tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.it and r.it.qid == 61 and not r.chainStep then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
 check("hover the quest: its place in the chain", "Step 2 of 7 of its chain" in tip, tip)
-do('QuestiesBestiesDB.opts.size = { 540, 700 }; S.UI_Update(); S.UI_Update()')
+do('QuestiesBestiesDB.opts.size = { 580, 700 }; S.UI_Update(); S.UI_Update()')
 tip = [clean(t) for t in do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.chainStep == 3 then r:GetScript("OnEnter")(r); return GameTooltip._lines or {} end end').values()]
 check("hover a step: where it starts, and nothing about people", any(t.startswith("Starts at  Far Guy") for t in tip) and not any(n in t for n in ("You", "Brannoc", "Ysolde") for t in tip), tip)
 def chips_say(step):
@@ -237,6 +237,17 @@ do('S.snaps["%s"].completed[110] = true; S.snaps["%s"].log[111] = { title = "The
 check("how far a partner is with one of them", [m[2] for _, _, m in wreck()] == ["log", "-", "-"], wreck())
 do('QuestiesBestiesDB.opts.size = { 380, 700 }; S.UI_Update(); S.UI_Update()'); check("a narrow window: the number stays", [s.replace("step ", "") for _, s, _ in wreck()] == ["2 of 5", "3 of 5", "4 of 5"], wreck())
 do('QuestiesBestiesDB.opts.size = nil; S.UI_Update(); S.UI_Update()')
+
+P.L.execute(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "audit.lua"), encoding="utf-8").read())
+# --- the whole first name is on every chip, whatever the size of the letters; a long nickname too
+def names(where, show):
+    bad, seen = [], 0
+    for scale in (.86, .93, 1, 1.07, 1.13, 1.25, 1.4):
+        P.L.execute("FONT_SCALE = %s" % scale); do(show); sim.pump(2); out, n = do("return CUT_NAMES()"); seen += n; bad += ["%s: %s" % (scale, x) for x in out.values()]
+    P.L.execute("FONT_SCALE = 1"); do(show); check("whole names on the chips " + where, seen > 10 and not bad, (seen, bad[:4]))
+do('S.SetNickname("%s", "Wolfwhisperer")' % YSO)
+for w in (380, 580, 920): names("on the Catch-up tab, %d wide" % w, "QuestiesBestiesDB.opts.size = { %d, 700 }; S.UI_Update(); S.UI_Update()" % w)
+do('S.SetNickname("%s", nil); QuestiesBestiesDB.opts.size = nil; S.UI_Update()' % YSO)
 
 # --- a circle in the data never hangs
 do('''QUESTIE_Q[80] = { name = "Round", zoneOrSort = 500, requiredLevel = 30, questLevel = 36, preQuestSingle = { 81 }, startedBy = { { 10 } }, finishedBy = { { 10 } } }
