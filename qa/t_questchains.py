@@ -162,6 +162,13 @@ end
 return out.n .. " " .. table.concat(out, ", ")''')
 # the stop, the group under it and those four quests
 check("the game's framed bar behind a row that opens, and only there, with the + inside it", bars() == "6 ", bars())
+tints = do('''local out = {}
+for _, r in ipairs(S.UI_Page("catchup").planRows) do
+    if r:IsShown() and r.tint:IsShown() ~= r.fold:IsShown() then return "tint without a +, or the other way round: " .. (r.text:GetText() or "?") end
+    if r:IsShown() and r.tint:IsShown() then local c = r.tint._color; out[r.it and "quest" or "heading"] = c[4] end
+end
+return (out.heading or 0) .. " " .. (out.quest or 0)''')
+check("in a colour that stands out, a heading's more than a quest's", tints == "0.24 0.12", tints)
 check("a click on it", not fold(72) and fold(61) and icons()[61] == "minus", icons())
 steps = [x for x in listed() if x["chain"]]; r = rows()
 check("the + shows the steps where a partner is ahead, in order, with their own numbers", [(clean(x["text"]), x["step"]) for x in steps] == [("Baying Gnolls", "step 3 of 7"), ("Left Branch", "step 4 of 7"), ("Right Branch", "step 5 of 7")], steps)

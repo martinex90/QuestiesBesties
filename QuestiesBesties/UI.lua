@@ -1972,12 +1972,19 @@ local TEXT_X = 8
 -- What the i in front of a quest's name takes, and its picture: the game's own, or a magnifying glass on a client without that one
 local INFO_W, INFO_ATLAS, INFO_FILE = 20, "glueannouncementpopup-icon-info", "Interface\\Common\\UI-Searchbox-Icon"
 
+-- The gold laid over the bar of a row that opens, as the game's bar is about as dark as the window: how much for a heading or
+-- zone, and for a quest
+local HEADING_TINT, QUEST_TINT = .24, .12
+
 -- Gives a row or heading that opens what the game's own lists have: a framed bar behind it, and a + or - at the end (setFold
 -- shows them). onClick: for the + or -.
 local function addFold(row, height, onClick)
     row.bar = row:CreateTexture(nil, "BACKGROUND"); row.barGlow = row:CreateTexture(nil, "HIGHLIGHT"); row.barGlow:SetBlendMode("ADD"); row.barGlow:SetAlpha(.4)
 
     for _, texture in ipairs({ row.bar, row.barGlow }) do texture:SetPoint("LEFT"); texture:SetPoint("RIGHT"); texture:SetHeight(math.min(height - 2, 20)); texture:Hide() end
+
+    -- inside the bar's frame
+    row.tint = row:CreateTexture(nil, "BACKGROUND", nil, 1); row.tint:SetPoint("TOPLEFT", row.bar, 2, -2); row.tint:SetPoint("BOTTOMRIGHT", row.bar, -2, 2); row.tint:Hide()
 
     row.fold = CreateFrame("Button", nil, row); row.fold:SetPoint("RIGHT", 0, 0); row.fold:SetSize(FOLD_W - 4, height); row.fold:Hide()
     row.fold.icon = row.fold:CreateTexture(nil, "ARTWORK"); row.fold.icon:SetPoint("CENTER", 0, 0)
@@ -2681,12 +2688,13 @@ local function stepsAhead(names, chain)
     return #ahead > 0 and ahead or nil
 end
 
--- Shows a row's + (closed) or - (open) and the bar behind it, or neither for nil
-local function setFold(r, open)
+-- Shows a row's + (closed) or - (open) and the bar behind it, or neither for nil. heading: it's one, or a zone, not a quest.
+local function setFold(r, open, heading)
     local atlas = C_Texture and C_Texture.GetAtlasInfo
     local framed = open ~= nil and (atlas and atlas("common-button-list-collapseExpand")) ~= nil
 
     r.fold:SetShown(open ~= nil)
+    r.tint:SetShown(open ~= nil); r.tint:SetColorTexture(1, .79, .4, heading and HEADING_TINT or QUEST_TINT)
 
     for _, texture in ipairs({ r.bar, r.barGlow }) do
         if framed then texture:SetAtlas("common-button-list-collapseExpand") end
@@ -2957,15 +2965,15 @@ local function UpdateCatchup(page)
         if row.chips then fitRow(page, r, nil, 4, "")
         elseif row.header then
             fitRow(page, r, nil, TEXT_X, "|cffffd100" .. row.header.title .. " (" .. #row.header.items .. ")|r")
-            setFold(r, row.stop.open)
+            setFold(r, row.stop.open, true)
         elseif row.leg then
             local leg = row.leg
 
             fitRow(page, r, row.need and columns or nil, TEXT_X, row.n .. ".  |cfff3c56b" .. leg.title .. "|r", spanText(leg.levels), nil, ("%d step%s"):format(#leg.steps, #leg.steps == 1 and "" or "s"), COUNT_X)
-            setFold(r, row.stop.open)
+            setFold(r, row.stop.open, true)
         elseif row.zone then
             fitRow(page, r, columns, TEXT_X, "|cfff3c56b" .. row.zone.name .. "|r", spanText(row.zone.levels))
-            setFold(r, row.stop.open)
+            setFold(r, row.stop.open, true)
         elseif row.step then
             -- a step of an open chain, with its zone when that's another one
             fitRow(page, r, columns, row.x, S.TEXT_HEX .. item.name .. "|r", levelText(item), ("step %d of %d"):format(row.step, row.of), item.zone ~= row.from.zone and item.zone or nil)
@@ -3305,7 +3313,7 @@ local function layoutDetails()
     details.summary:SetText(story and "" or summary)
     more:SetShown(story ~= nil); more.text:SetText(summary ~= "" and summary or "Full text"); more:SetHeight(math.max(ROW, math.ceil(more.text:GetStringHeight() or 12) + 10))
     body.text:SetText(story or "")
-    setFold(more, details.open == true)
+    setFold(more, details.open == true, true)
 
     -- Puts a paragraph there, if it says something
     local function put(text, gap)
