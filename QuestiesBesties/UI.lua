@@ -2286,7 +2286,13 @@ local function BuildCatchup(page)
             end
         end
 
-        row.go:SetScript("OnClick", function(self) if self.on then S.StopFollowing() else S.CatchupGo(S.CatchupWho(), self.pick) end; S.UI_Update() end)
+        row.go:SetScript("OnClick", function(self)
+            if self.on then S.StopFollowing()
+            elseif S.CatchupGo(S.CatchupWho(), self.pick) then return S.UI_Tab("path") end
+
+            S.UI_Update()
+        end)
+
         row.go:SetScript("OnEnter", function(self)
             row:LockHighlight(); GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(self.on and "Stop path" or "Start path", 1, 1, 1)
 

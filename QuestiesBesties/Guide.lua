@@ -463,7 +463,7 @@ local HELP =
         { h = "Path order" },
         { l = { "Shortest: the shortest walk from where you stand, picking up before doing before turning in.",
                 "Their order: the order your partner finished them in, when only one is ticked." } },
-        { p = "The i in front of a quest opens its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log, and Focus shows in Questie where to do it. Start path for all zones sends the whole list to the Path tab. The button in front of a zone or quest starts a path for just that one, with the quests you need first; click it again to stop. Show on map puts the list's numbers on the game's map." },
+        { p = "The i in front of a quest opens its details: what it asks, its rewards, and where it starts and ends. Its full text is there too once it's in your log, and Focus shows in Questie where to do it. Start path for all zones sends the whole list to the Path tab. The button in front of a zone or quest does that for just that one, with the quests you need first; back on this tab, click it again to stop. Show on map puts the list's numbers on the game's map." },
     } },
     { "path", "Path",
     {

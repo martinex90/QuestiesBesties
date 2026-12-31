@@ -15,7 +15,7 @@ def rows(g): return [dict(text=clean(r[1]), go={ "common-dropdown-icon-play": "g
 def row(g, text): return next((r for r in rows(g) if text in r["text"]), None)
 def go(g, text): return (row(g, text) or {}).get("go")
 def press(g, text):
-    done = g.do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.go:IsShown() and (r.text:GetText() or ""):find("%s", 1, true) then r.go:Click() return true end end' % text); g.wait(); g.do('S.UI_Update()'); return bool(done)
+    done = g.do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and r.go:IsShown() and (r.text:GetText() or ""):find("%s", 1, true) then r.go:Click() return true end end' % text); g.wait(); g.went = g.do("return S.UI_CurrentTab()"); tab(g); return bool(done)   # went: the tab the click left you on
 def fold(g, text): g.do('for _, r in ipairs(S.UI_Page("catchup").planRows) do if r:IsShown() and (r.text:GetText() or ""):find("%s", 1, true) then r.fold:Click() return end end' % text); g.do('S.UI_Update()')
 def openall(g): g.do('local p = S.UI_Page("catchup"); for _, l in ipairs(S.CatchupPlan(S.CatchupWho(), "all").legs or {}) do for i = 1, 4 do p.unfolded[l.map .. ":" .. i] = true end end; p.unfolded.locked = true; p.unfolded.level = true; p.unfolded.other = true; S.UI_Update()')
 label = lambda g: g.do('return S.catchupLabel')
@@ -35,12 +35,16 @@ check("the tooltips say what they do", "Start path|The quests listed here that y
 # --- a zone
 g.chat(); check("a click on a zone's button", press(g, "1.  ")); said = " ".join(clean(c) for c in g.chat())
 check("only that zone's steps", quests(g) and set(quests(g)) == { 51, 54 } and maps(g) == { 1500 } and ("turnin", 51) not in g.steps(), g.steps())
-check("it says so, and you stay on the tab", "in Riverglades" in label(g) and re.search(r"Catch-up path: \d+ steps in Riverglades", said) and g.do("return S.UI_CurrentTab()") == "catchup", (label(g), said))
+check("it says so, and takes you to the Path tab", "in Riverglades" in label(g) and re.search(r"Catch-up path: \d+ steps in Riverglades", said) and g.went == "path", (label(g), said, g.went))
+check("back on Catch-up, what was open still is", [x["text"] for x in rows(g)] == [x["text"] for x in r], ([x["text"] for x in r], [x["text"] for x in rows(g)]))
 check("its button is a stop button now, the only one", on(g) == [row(g, "1.  ")["text"]], on(g))
 check("Start path is still there for all zones", top(g) == "Start path for all zones", top(g))
-press(g, "Loner Far"); check("another line's button switches to that", set(quests(g)) == { 55 } and on(g) == ["Loner Far"] and label(g).endswith(": Loner Far"), (g.steps(), on(g), label(g)))
+press(g, "Loner Far"); check("another line's button switches to that", set(quests(g)) == { 55 } and g.went == "path" and on(g) == ["Loner Far"] and label(g).endswith(": Loner Far"), (g.steps(), on(g), label(g)))
 check("the stop button's tooltip", row(g, "Loner Far")["tip"].startswith("Stop path"), row(g, "Loner Far"))
-press(g, "Loner Far"); check("the stop button ends the path", g.steps() == [] and label(g) is None and on(g) == [] and go(g, "Loner Far") == "go", (g.steps(), label(g)))
+press(g, "Loner Far"); check("the stop button ends the path, and you stay on the tab", g.went == "catchup" and g.steps() == [] and label(g) is None and on(g) == [] and go(g, "Loner Far") == "go", (g.steps(), label(g)))
+
+g.chat(); g.do('S.UI_Page("catchup").planRows[1].SetGo({ quests = { 1 }, name = "Not There" }); S.UI_Page("catchup").planRows[1].go:Click()'); said = " ".join(clean(c) for c in g.chat())
+check("one that can't start leaves you where you are, and says why", g.do("return S.UI_CurrentTab()") == "catchup" and g.steps() == [] and "You can't do Not There yet." in said, (g.steps(), said)); tab(g)
 
 # --- a quest with others before it
 g.chat(); press(g, "Needs What He Skipped"); said = " ".join(clean(c) for c in g.chat())
