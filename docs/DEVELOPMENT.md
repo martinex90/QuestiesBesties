@@ -205,7 +205,7 @@ Syncs quest logs between any number of partners, plans what to catch up on (Catc
       - The game takes one letter at a time and ignores a second until `MAIL_SEND_SUCCESS` or `MAIL_FAILED`, so `sendNext` goes on from there. No answer for 10 seconds: the button waits for a click and goes on where it was, which also covers a game that wants a click for every letter.
       - `SendMail` takes along whatever is on the Send Mail tab, so nothing goes while there's an item, money or a text there.
       - Read sync takes the newest complete text of each friend and throws away its letters and that friend's older ones. The game says who a letter is from, so one from a partner needs no signature (`vouched` in `S.OfflineCheck`); somebody who isn't on the list is asked about; a letter that names somebody else is left alone.
-      - Not tried in the game yet: several letters from one click, and whether long texts without spaces come through whole. Test: `qa/t_mail.py`, with a post office of its own.
+      - In the game one click sends several letters. Not tried there yet: whether long texts without spaces come through whole. Test: `qa/t_mail.py`, with a post office of its own.
     - A copy that isn't newer than the one you hold is never taken in, a full one neither.
     - Live and offline share `S.ApplyFull` and `S.ApplyDelta`.
     - Lesson: a missing checksum let a truncated string import half a quest history. Every string now carries one, signed or not.
