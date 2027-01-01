@@ -1210,9 +1210,9 @@ function S.UI_PartnerTooltip(owner, partner, attention)
     end
 
     do
-        local ks = S.KeyState(partner.name)
+        local ready = S.HasSynced(partner.name)
 
-        GameTooltip:AddDoubleLine("Offline sync", ks == "signed" and "ready (keys swapped)" or "needs one live sync", .56, .6, .7, ks == "signed" and .49 or .95, ks == "signed" and .89 or .77, ks == "signed" and .64 or .42)
+        GameTooltip:AddDoubleLine("Offline sync", ready and "ready" or "needs one live sync", .56, .6, .7, ready and .49 or .95, ready and .89 or .77, ready and .64 or .42)
     end
 
     if snap and snap.level then GameTooltip:AddDoubleLine("Level", tostring(snap.level), .56, .6, .7, .9, .92, 1) end
@@ -1862,6 +1862,9 @@ local function BuildOptions(outer)
 
         y = y - 28
     end
+
+    Section("Sync by mail")
+    Row("Mail my friends when I open a mailbox", "mailAuto", false, nil, "Sends your changes to friends who aren't online, when you've handed in a quest since the last letter. Each letter costs the usual postage. Off: click Send sync at the mailbox. Letters you get are always read by themselves.")
 
     Section("Catch-up")
 
@@ -4807,14 +4810,16 @@ local function offlineStatus(f)
         return
     end
 
-    f.make:SetEnabled(true); f.full:SetEnabled(true)
+    local who, ready = S.PartnerLabel(name), S.HasSynced(name)
 
-    local who = S.PartnerLabel(name)
+    f.make:SetEnabled(ready); f.full:SetEnabled(ready)
 
-    if S.KeyState(name) == "signed" then
+    if not ready then
+        f.keyLine:SetText("|cfff3c56b" .. S.Mark("warn", true) .. "Sync live with " .. who .. " first.|r Once you've done that while you're both online, offline sync works too.")
+    elseif S.KeyState(name) == "signed" then
         f.keyLine:SetText("|cff7ee2a2" .. S.Mark("good", true) .. "Signed.|r You and " .. who .. " have swapped keys, so strings are checked on both sides.")
     else
-        f.keyLine:SetText("|cfff3c56b" .. S.Mark("warn", true) .. "Offline sync needs one live sync|r to swap keys. Until then you can send a full copy; " .. who .. " gets a warning to confirm.")
+        f.keyLine:SetText("|cfff3c56b" .. S.Mark("warn", true) .. "Not signed|r until your next live sync. Until then you can send a full copy; " .. who .. " is asked to confirm it.")
     end
 end
 
@@ -4934,7 +4939,7 @@ function S.UI_Offline(name, text)
         frame.make = Button(frame, "Make string", 96); frame.make:SetPoint("TOPLEFT", 14, -198)
 
         frame.make:SetScript("OnClick", function() offlineMake(frame, false) end)
-        frame.make:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Make string"); GameTooltip:AddLine("Everything that changed since the last copy your partner confirmed. If they hold nothing yet, or you haven't swapped keys, it is a full copy.", 1, 1, 1, true); GameTooltip:Show() end)
+        frame.make:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Make string"); GameTooltip:AddLine("Everything that changed since the last copy your partner confirmed. Without a shared key it's a full copy.", 1, 1, 1, true); GameTooltip:Show() end)
         frame.make:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
         frame.full = Button(frame, "Full copy", 80); frame.full:SetPoint("LEFT", frame.make, "RIGHT", 4, 0)

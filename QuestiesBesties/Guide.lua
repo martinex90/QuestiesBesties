@@ -117,7 +117,7 @@ local STEPS =
 {
     { tab = "sync", title = "Add a friend",
         target = function(page) return page.add end, pad = 4,
-        body = "Click |cffffd100+ Add|r and type a friend's character name, or pick someone it found in your party, guild or friends list (Battle.net too).\n\nThey get a prompt to accept. After that your quest logs sync by themselves whenever you're both online. Never online together? Right-click a partner for Offline sync." },
+        body = "Click |cffffd100+ Add|r and type a friend's character name, or pick someone it found in your party, guild or friends list (Battle.net too).\n\nThey get a prompt to accept. After that your quest logs sync by themselves whenever you're both online. Rarely online together? Friends can get your quests by mail too: look for Send sync at a mailbox." },
     { tab = "catchup", title = "Catch up",
         target = function(page) return page.plan end, pad = 3,
         body = "The quests your friends did that you haven't, zone by zone in the best order. Click a zone to see its quests.\n\n|cffffd100Start path for all zones|r turns that list into steps. The button in front of a zone or quest does that for just that one.",
@@ -425,9 +425,10 @@ local HELP =
     } },
     { "offline", "Offline sync",
     {
-        { p = "For when you and a partner are never online at the same time: by mail in the game, or with a string you send any way you like." },
+        { p = "For when you and a partner are rarely online at the same time: by mail in the game, or with a string you send any way you like. It works once you've synced live: be online together one time first." },
         { h = "By mail" },
-        { p = "At a mailbox, Send sync mails every friend who isn't online what they're missing from you. Hover it to see who that is and what the postage comes to. Letters that came for you show as Read sync: click it to take them in. They're thrown away after that." },
+        { p = "At a mailbox, Send sync mails every friend who isn't online what they're missing from you. Hover it to see who that is and what the postage comes to. Options > Sync can do it by itself whenever you've handed in quests." },
+        { p = "Letters that came for you are read when you open a mailbox, and thrown away after that. One that can't be read yet stays, with a Read sync button to try again." },
         { h = "With a string" },
         { l = { "Right-click a partner > Offline sync.",
                 "Make string, then Ctrl+C. Long strings come in parts so each fits a Discord message; send every part.",
@@ -435,9 +436,8 @@ local HELP =
         { h = "What is in a string" },
         { p = "Only what changed since the last copy your partner confirmed, or everything if they hold nothing yet. If their side says a string doesn't continue from the update they have, press Full copy and send that instead." },
         { h = "Signing" },
-        { p = "Strings are signed with a key only the two of you hold, so nobody else can feed you a fake quest log. The key is swapped by itself at your next live sync." },
-        { p = "Before that, you can still send a full copy. It arrives unsigned and your partner is asked to confirm it. That first full copy carries your half of the key; once each of you has imported one from the other, strings are signed." },
-        { p = "A key swapped by string is only as private as the place you pasted it. A live sync is the safer way to swap." },
+        { p = "Strings are signed with a key only the two of you hold, so nobody else can feed you a fake quest log. The key is swapped by itself when you sync live." },
+        { p = "If one of you lost it, you can still send a full copy. It arrives unsigned and your partner is asked to confirm it. Your next live sync swaps the key again." },
     } },
     { "catchup", "Catch-up",
     {
